@@ -41,7 +41,7 @@ internal fun ComposeSettingsScreen(
             CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.EditNote,
-                title = "Sent by Monomail signature",
+                title = "Sent by Devmail signature",
                 subtitle = "Append signature to outgoing emails",
                 checked = settings.addSignature,
                 onCheckedChange = { viewModel.setAddSignature(it) }

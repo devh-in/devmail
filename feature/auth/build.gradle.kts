@@ -63,9 +63,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material.icons)
 
-    // MSAL (Microsoft Authentication Library)
-    implementation("com.microsoft.identity.client:msal:5.4.0")
-
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

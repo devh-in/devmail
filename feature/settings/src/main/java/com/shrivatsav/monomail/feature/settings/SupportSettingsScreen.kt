@@ -42,7 +42,7 @@ internal fun SupportSettingsScreen(
         SettingsCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GroupLabel(text = "Donate")
-                SupportButton(label = "Buy me a coffee", onClick = { uriHandler.openUri("https://ko-fi.com/N4N2W53M5") }, primary = true) { m ->
+                SupportButton(label = "Buy me a coffee", onClick = { uriHandler.openUri("https://devh.in") }, primary = true) { m ->
                     if (kofiIcon != null) Icon(painter = kofiIcon, contentDescription = null, modifier = m, tint = Color.Unspecified)
                     else Icon(Icons.Rounded.FavoriteBorder, contentDescription = null, modifier = m)
                 }
@@ -60,7 +60,7 @@ internal fun SupportSettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     IconButton(
-                        onClick = { uriHandler.openUri("https://github.com/shrivatsav-org/monomail") },
+                        onClick = { uriHandler.openUri("https://devh.in") },
                         modifier = Modifier.weight(1f).height(48.dp),
                         colors = IconButtonDefaults.iconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -69,7 +69,7 @@ internal fun SupportSettingsScreen(
                         Icon(Icons.Rounded.Star, contentDescription = "GitHub", tint = MaterialTheme.colorScheme.onSurface)
                     }
                     IconButton(
-                        onClick = { uriHandler.openUri("https://discord.gg/tZgpycdm") },
+                        onClick = { uriHandler.openUri("https://devh.in") },
                         modifier = Modifier.weight(1f).height(48.dp),
                         colors = IconButtonDefaults.iconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -81,7 +81,7 @@ internal fun SupportSettingsScreen(
                         onClick = {
                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, "Check out Monomail — a private, open-source email client: https://github.com/shrivatsav-org/monomail")
+                                putExtra(android.content.Intent.EXTRA_TEXT, "Check out Devmail — a private, open-source email client: https://devh.in")
                             }
                             context.startActivity(android.content.Intent.createChooser(intent, "Share via"))
                         },

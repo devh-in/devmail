@@ -14,7 +14,6 @@ import com.shrivatsav.monomail.core.data.settings.FontScale
 import com.shrivatsav.monomail.core.data.settings.SettingsDataStore
 import com.shrivatsav.monomail.core.network.provider.IncompleteProviderResponseException
 import com.shrivatsav.monomail.core.network.provider.ProviderContentException
-import com.shrivatsav.monomail.core.network.remote.RetrofitClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -322,7 +321,6 @@ class EmailDetailViewModel @Inject constructor(
         var cause = this
         while (cause != null) {
             if (cause is jakarta.mail.AuthenticationFailedException ||
-                cause is RetrofitClient.AuthFailedException ||
                 cause is retrofit2.HttpException && cause.code() in setOf(401, 403)
             ) return false
             cause = cause.cause

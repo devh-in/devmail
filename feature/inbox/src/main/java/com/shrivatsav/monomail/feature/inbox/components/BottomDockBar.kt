@@ -1,34 +1,34 @@
 package com.shrivatsav.monomail.feature.inbox.components
 
-import com.shrivatsav.monomail.feature.inbox.*
-
-import com.shrivatsav.monomail.model.InboxTab
-
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import com.shrivatsav.monomail.ui.theme.cornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shrivatsav.monomail.core.data.settings.AppSettings
 import com.shrivatsav.monomail.core.data.settings.DockConfig
 import com.shrivatsav.monomail.core.data.settings.DockTabId
-import com.shrivatsav.monomail.core.data.settings.AppSettings
-import com.shrivatsav.monomail.ui.theme.MonoTween
+import com.shrivatsav.monomail.model.InboxTab
 
 @Composable
 internal fun BottomDockBar(
@@ -38,185 +38,30 @@ internal fun BottomDockBar(
     appSettings: AppSettings,
     onTabClick: (InboxTab) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFolders: () -> Unit,
+    foldersSelected: Boolean = false,
 ) {
-    var showRemainingTabs by remember { mutableStateOf(false) }
-    val allTabs = DockTabId.entries.filter { it != DockTabId.UNIFIED }
-    val primaryIds = dockConfig.primaryTabs
-    val remainingIds = allTabs.filter { it !in primaryIds }
-    val filteredRemainingIds = remainingIds.filter { it.toInboxTab() != currentTab }
-    var dockRowHeightPx by remember { mutableStateOf(0f) }
-    val density = LocalDensity.current
+    val primary = dockConfig.primaryTabs.filter { it != DockTabId.UNIFIED }.distinct().take(2)
+        .ifEmpty { listOf(DockTabId.INBOX, DockTabId.SENT) }
+    val selected = if (foldersSelected) primary.size else primary.indexOfFirst {
+        it.toInboxTab() == currentTab || (it == DockTabId.INBOX && currentTab == InboxTab.UNIFIED)
+    }.takeIf { it >= 0 } ?: primary.size
+    val labels = primary.map { it.label(unifiedInboxEnabled) } +
+        listOf("Folders")
+    val select: (Int) -> Unit = { index ->
+        if (index == primary.size) onOpenFolders() else onTabClick(primary[index].toInboxTab())
+    }
+    Box(modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        ExpressivePillNavigationBar(
+            visibleTabs = labels.indices.toList(), selectedTab = selected, onTabSelected = select,
+            labels = labels, icons = primary.map { it.icon(unifiedInboxEnabled) } + Icons.Rounded.Folder
+        )
 
-    Box(
-        modifier = modifier.wrapContentSize()
-    ) {
-        AnimatedVisibility(
-            visible = showRemainingTabs && filteredRemainingIds.isNotEmpty(),
-            enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(MonoTween.fadeIn),
-            exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(MonoTween.fadeOut),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = androidx.compose.ui.unit.max(0.dp, (dockRowHeightPx / density.density).dp - 12.dp))
-        ) {
-            Surface(
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
-                shape = cornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shadowElevation = 8.dp,
-            ) {
-                Row(modifier = Modifier.padding(4.dp).horizontalScroll(rememberScrollState())) {
-                    filteredRemainingIds.forEach { dockTabId ->
-                        val tab = dockTabId.toInboxTab()
-                        RemainingTabItem(
-                            icon = dockTabId.icon(unifiedInboxEnabled),
-                            label = dockTabId.label(unifiedInboxEnabled),
-                            isActive = tab == currentTab,
-                            onClick = {
-                                onTabClick(tab)
-                                showRemainingTabs = false
-                            },
-                            scale = appSettings.navScale,
-                            modifier = Modifier.width((76 * appSettings.navScale).dp)
-                        )
-                    }
-                }
-            }
-        }
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onGloballyPositioned { coordinates ->
-                    dockRowHeightPx = coordinates.size.height.toFloat()
-                }
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PrimaryDockRow(
-                currentTab = currentTab,
-                primaryIds = primaryIds,
-                unifiedInboxEnabled = unifiedInboxEnabled,
-                appSettings = appSettings,
-                onTabClick = { tab ->
-                    onTabClick(tab)
-                    showRemainingTabs = false
-                },
-            )
-            if (filteredRemainingIds.isNotEmpty()) {
-                MoreTabsButton(
-                    showRemainingTabs = showRemainingTabs,
-                    navScale = appSettings.navScale,
-                    onClick = { showRemainingTabs = !showRemainingTabs }
-                )
-            }
-        }
     }
 }
 
 
-@Composable
-private fun PrimaryDockRow(
-    currentTab: InboxTab,
-    primaryIds: List<DockTabId>,
-    unifiedInboxEnabled: Boolean,
-    appSettings: AppSettings,
-    onTabClick: (InboxTab) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            shape = cornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 4.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                primaryIds.forEach { dockTabId ->
-                    val tab = dockTabId.toInboxTab()
-                    DockTab(
-                        isActive = tab == currentTab,
-                        icon = dockTabId.icon(unifiedInboxEnabled),
-                        label = dockTabId.label(unifiedInboxEnabled),
-                        contentDescription = dockTabId.label(unifiedInboxEnabled),
-                        onClick = { onTabClick(tab) },
-                        scale = appSettings.navScale
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoreTabsButton(
-    showRemainingTabs: Boolean,
-    navScale: Float,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = cornerShape(24.dp),
-        color = if (showRemainingTabs) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp,
-        onClick = onClick,
-        modifier = Modifier
-            .size((42 * navScale).dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                if (showRemainingTabs) Icons.Rounded.KeyboardArrowUp
-                else Icons.Rounded.KeyboardArrowDown,
-                contentDescription = if (showRemainingTabs) "Collapse" else "More tabs",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size((22 * navScale).dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun RemainingTabItem(
-    icon: ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    scale: Float,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = cornerShape(14.dp),
-        color = if (isActive) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        onClick = onClick,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (isActive) MaterialTheme.colorScheme.onSurface
-                       else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                modifier = Modifier.size((22 * scale).dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-private fun DockTabId.toInboxTab(): InboxTab = when (this) {
+internal fun DockTabId.toInboxTab(): InboxTab = when (this) {
     DockTabId.UNIFIED -> InboxTab.UNIFIED
     DockTabId.INBOX -> InboxTab.INBOX
     DockTabId.SENT -> InboxTab.SENT

@@ -56,6 +56,7 @@ class PushNotificationManagerImpl @Inject constructor(
     }
 
     override suspend fun unregisterForPushNotifications(account: UserProfile) {
+        if (account.provider == "imap") return
         val result = pushBackendClient.unregisterDevice(
             accountId = account.id,
             email = account.email,

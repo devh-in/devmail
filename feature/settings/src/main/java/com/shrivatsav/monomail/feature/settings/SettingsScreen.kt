@@ -225,7 +225,7 @@ private fun SettingsHubScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }.forEach { section ->
+            SettingsSection.entries.filter { it != SettingsSection.SUPPORT && (it != SettingsSection.DEVELOPER || settings.isDeveloperMode) }.forEach { section ->
                 CategoryCard(
                     icon = section.icon,
                     title = section.title,
@@ -250,27 +250,7 @@ private fun SettingsHubScreen(
                         }
                     }
                 )
-                CardDivider()
-                InfoRow(
-                    icon = Icons.Rounded.Language,
-                    title = "Website",
-                    value = "",
-                    onClick = { uriHandler.openUri("https://monomail.millosaurs.me") }
-                )
-                CardDivider()
-                InfoRow(
-                    icon = Icons.Rounded.PrivacyTip,
-                    title = "Privacy Policy",
-                    value = "",
-                    onClick = { onNavigateToLegal("privacy") }
-                )
-                CardDivider()
-                InfoRow(
-                    icon = Icons.Rounded.Gavel,
-                    title = "Terms of Service",
-                    value = "",
-                    onClick = { onNavigateToLegal("tos") }
-                )
+
             }
             Spacer(Modifier.height(24.dp))
 

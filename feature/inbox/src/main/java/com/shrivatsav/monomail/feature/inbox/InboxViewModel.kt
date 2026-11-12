@@ -298,7 +298,7 @@ class InboxViewModel @Inject constructor(
                     }
                 }
                 if (!settings.hasSeenWelcomePrompt && authManager.currentUser != null) {
-                    _showWelcomePrompt.value = true
+                    _showWelcomePrompt.value = false
                 }
                 if (!settings.unifiedInboxEnabled && _currentTab.value == InboxTab.UNIFIED) {
                     _currentTab.value = InboxTab.INBOX

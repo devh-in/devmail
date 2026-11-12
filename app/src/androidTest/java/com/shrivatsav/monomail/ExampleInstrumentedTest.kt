@@ -15,6 +15,6 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.shrivatsav.monomail", appContext.packageName)
+        assertEquals("in.devh.mail", appContext.packageName)
     }
 }

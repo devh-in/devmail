@@ -79,28 +79,7 @@ class SettingsViewModel @Inject constructor(
     private val _latestVersionUrl = MutableStateFlow<String?>(null)
     val latestVersionUrl = _latestVersionUrl.asStateFlow()
     fun checkForUpdates(currentVersion: String) {
-        if (_updateState.value == UpdateState.CHECKING) return
-        _updateState.value = UpdateState.CHECKING
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val response = URI("https://api.github.com/repos/shrivatsav-org/monomail/releases/latest").toURL().readText()
-                val json = JSONObject(response)
-                val tagName = json.getString("tag_name").removePrefix("v")
-                val htmlUrl = json.getString("html_url")
-                withContext(Dispatchers.Main) {
-                    if (isVersionGreater(tagName, currentVersion)) {
-                        _latestVersionUrl.value = htmlUrl
-                        _updateState.value = UpdateState.UPDATE_AVAILABLE
-                    } else {
-                        _updateState.value = UpdateState.UP_TO_DATE
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    _updateState.value = UpdateState.ERROR
-                }
-            }
-        }
+        _updateState.value = UpdateState.UP_TO_DATE
     }
     private fun isVersionGreater(latest: String, current: String): Boolean {
         val lParts = latest.split(".").mapNotNull { it.toIntOrNull() }

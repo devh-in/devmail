@@ -30,7 +30,6 @@ import com.shrivatsav.monomail.core.network.provider.IncompleteProviderResponseE
 import com.shrivatsav.monomail.core.network.provider.SendAsAlias
 import com.shrivatsav.monomail.core.network.provider.SendEmailOptions
 import com.shrivatsav.monomail.core.network.provider.SendEmailResult
-import com.shrivatsav.monomail.core.network.remote.RetrofitClient
 import com.shrivatsav.monomail.model.InboxTab
 import com.shrivatsav.monomail.util.cleanSubject
 import kotlinx.coroutines.Dispatchers
@@ -94,19 +93,7 @@ class EmailRepository(
 
     suspend fun getActiveProvider(): EmailProvider? {
         val activeAccount = accountManager.getActiveAccount() ?: return null
-        if (!isGmailApiAllowed(activeAccount)) return null
         return providerFactory(activeAccount)
-    }
-    /** Gmail API accounts only resolve a provider while the Play Store license
-     *  verdict is LICENSED (paid app). GitHub builds have no Gmail API at all;
-     *  IMAP and Outlook are unaffected. */
-    private suspend fun isGmailApiAllowed(account: UserProfile): Boolean {
-        if (account.provider != "gmail") return true
-        if (com.shrivatsav.monomail.core.data.BuildConfig.IS_GITHUB_BUILD) {
-            Log.w("EmailRepo", "Gmail API not available on this build; use IMAP")
-            return false
-        }
-        return true
     }
     fun getDatabase(): AppDatabase = database
     suspend fun searchThreads(
@@ -149,7 +136,6 @@ class EmailRepository(
     }
     suspend fun getProviderForAccount(accountId: String): EmailProvider? {
         val account = accountManager.getAccounts().find { it.id == accountId } ?: return null
-        if (!isGmailApiAllowed(account)) return null
         return providerFactory(account)
     }
 
@@ -459,7 +445,7 @@ class EmailRepository(
                 }
             }
             Result.success(listResponse.nextPageToken)
-        } catch (e: RetrofitClient.AuthFailedException) {
+        } catch (e: jakarta.mail.AuthenticationFailedException) {
             Log.w("EmailRepo", "Auth failed during refreshInbox for ${accountId ?: "active"}: ${e.message}")
             Result.failure(Exception("Session expired. Please sign in again."))
         } catch (e: Exception) {
@@ -1051,7 +1037,7 @@ class EmailRepository(
                 }
             }
             Result.success(Unit)
-        } catch (e: RetrofitClient.AuthFailedException) {
+        } catch (e: jakarta.mail.AuthenticationFailedException) {
             Log.w("EmailRepo", "Auth failed during markThreadsAsRead: ${e.message}")
             Result.failure(Exception("Session expired. Please sign in again."))
         } catch (e: Exception) {
@@ -1101,7 +1087,7 @@ class EmailRepository(
                     for (threadId in trashIds) {
                         try {
                             provider.permanentlyDeleteThread(threadId)
-                        } catch (e: RetrofitClient.AuthFailedException) {
+                        } catch (e: jakarta.mail.AuthenticationFailedException) {
                             android.util.Log.w("EmailRepo", "Auth expired, stopping batch delete", e)
                             break
                         } catch (e: Exception) {

@@ -12,7 +12,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import com.shrivatsav.monomail.core.pgp.BuildConfig
 object SecurityUtil {
     private const val KEY_ALIAS = "monomail_data_keystore_alias"
     private const val PREFS_NAME = "monomail_secure_prefs"
@@ -105,22 +104,4 @@ object SecurityUtil {
         }
     }
 
-    fun saveCustomGoogleClientId(context: Context, clientId: String) {
-        val prefs = getSecurePrefs(context)
-        prefs.edit().putString("custom_google_client_id", clientId).apply()
-    }
-
-    fun clearCustomGoogleClientId(context: Context) {
-        val prefs = getSecurePrefs(context)
-        prefs.edit().remove("custom_google_client_id").apply()
-    }
-
-    fun getGoogleClientId(context: Context): String {
-        val prefs = getSecurePrefs(context)
-        val customId = prefs.getString("custom_google_client_id", null)
-        if (!customId.isNullOrBlank()) {
-            return customId
-        }
-        return BuildConfig.GOOGLE_CLIENT_ID
-    }
 }

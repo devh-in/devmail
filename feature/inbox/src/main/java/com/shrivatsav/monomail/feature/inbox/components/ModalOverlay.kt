@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.shrivatsav.monomail.core.data.auth.UserProfile
 
 internal enum class ModalType { PROFILE, SWITCH_ACCOUNT, ADD_ACCOUNT }
@@ -133,12 +132,10 @@ private fun ModalContentBody(
     ) {
         when (modal) {
             ModalType.ADD_ACCOUNT -> {
-                val vm: com.shrivatsav.monomail.feature.auth.SignInViewModel = hiltViewModel()
-                com.shrivatsav.monomail.feature.auth.ProviderSelectionDialog(
-                    viewModel = vm,
-                    onSuccess = { callbacks.onDismiss() },
-                    onNavigateToImapSetup = callbacks.onNavigateToImapSetup,
-                )
+                LaunchedEffect(Unit) {
+                    callbacks.onDismiss()
+                    callbacks.onNavigateToImapSetup(null, null)
+                }
             }
             ModalType.PROFILE -> {
                 if (userProfile != null) {

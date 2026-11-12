@@ -364,7 +364,7 @@ class ComposeViewModel @Inject constructor(
             val fullBody = buildString {
                 append(current.body)
                 if (settings.addSignature) {
-                    append("<br><br><p>Sent by <a href=\"https://play.google.com/store/apps/details?id=com.shrivatsav.monomail\">Monomail</a></p>")
+                    append("<br><br><p>Sent by <a href=\"https://devh.in\">Devmail</a></p>")
                 }
                 if (current.originalBody != null) {
                     append("<br><br><blockquote>")
@@ -451,7 +451,7 @@ class ComposeViewModel @Inject constructor(
             val fullBody = buildString {
                 append(current.body)
                 if (settings.addSignature) {
-                    append("<br><br><p>Sent by <a href=\"https://play.google.com/store/apps/details?id=com.shrivatsav.monomail\">Monomail</a></p>")
+                    append("<br><br><p>Sent by <a href=\"https://devh.in\">Devmail</a></p>")
                 }
                 if (current.originalBody != null) {
                     append("<br><br><blockquote>")

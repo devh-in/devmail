@@ -59,21 +59,9 @@ dependencies {
     // WorkManager
     implementation(libs.androidx.work.runtime)
 
-    // Auth dependencies
-    "playstoreImplementation"(libs.androidx.credentials)
-    "playstoreImplementation"(libs.androidx.credentials.play.services)
-    "playstoreImplementation"(libs.google.identity.googleid)
-    "playstoreImplementation"(libs.google.play.services.auth)
-
-    // Play Integrity licensing (Play builds only)
-    "playstoreImplementation"("com.google.android.play:integrity:1.6.0")
-
     // Room
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-
-    // MSAL (Microsoft Authentication Library)
-    implementation("com.microsoft.identity.client:msal:5.4.0")
 
     // Hilt
     implementation(libs.hilt.android)

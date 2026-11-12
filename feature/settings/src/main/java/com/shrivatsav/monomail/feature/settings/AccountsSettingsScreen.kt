@@ -1,19 +1,11 @@
 package com.shrivatsav.monomail.feature.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -22,20 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import com.shrivatsav.monomail.core.network.provider.imap.ImapAccountConfig
 import com.shrivatsav.monomail.core.data.auth.AuthManager
 import com.shrivatsav.monomail.core.data.auth.UserProfile
-import com.shrivatsav.monomail.security.SecurityUtil
-import com.shrivatsav.monomail.core.network.provider.imap.EffectiveSmtp
 import com.shrivatsav.monomail.ui.theme.MonoOpacity
 import com.shrivatsav.monomail.ui.theme.cornerShape
 
@@ -58,26 +44,18 @@ internal fun AccountsSettingsScreen(
             SettingsCard {
                 accounts.forEachIndexed { index, account ->
                     val isReauthNeeded = reauthInfo?.email == account.email
-                    val statusText = if (isReauthNeeded) "Session Expired" else "Connected"
+                    val statusText = if (isReauthNeeded) "Sign in required" else "Connected"
                     val statusColor = if (isReauthNeeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                    val isImap = account.provider.lowercase() == "imap"
-
-                    val providerIcon = when (account.provider.lowercase()) {
-                        "gmail" -> Icons.Rounded.Email
-                        "outlook" -> Icons.Rounded.ForwardToInbox
-                        "imap" -> Icons.Rounded.Storage
-                        else -> Icons.Rounded.AccountCircle
-                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = isImap) { selectedImapAccount = account }
+                            .clickable { selectedImapAccount = account }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = providerIcon,
+                            imageVector = Icons.Rounded.Storage,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
@@ -118,8 +96,6 @@ internal fun AccountsSettingsScreen(
         }
     }
 
-    // Resolve the selected account against the live list so the dialog
-    // re-reads the config after a save (the tap-time snapshot would stay stale).
     selectedImapAccount?.let { selected ->
         val current = accounts.firstOrNull { it.id == selected.id } ?: selected
         ImapAccountDetailDialog(
@@ -136,123 +112,13 @@ private fun ImapAccountDetailDialog(
     authManager: AuthManager,
     onDismiss: () -> Unit
 ) {
-    val config: ImapAccountConfig? = remember(account) {
-        try {
-            val configJson = SecurityUtil.decryptString(account.accessToken)
-            if (configJson != null) ImapAccountConfig.fromJson(configJson) else null
-        } catch (e: Exception) { null }
-    }
-    val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
     val reauthInfo by authManager.reauthNeeded.collectAsState()
-    val isReauthNeeded = reauthInfo?.email == account.email
-    var editing by remember { mutableStateOf(false) }
-
-    // Field state is keyed on (config, editing) so entering edit mode always
-    // starts from the saved config — cancelling or saving discards stale edits.
-    var imapHost by remember(config, editing) { mutableStateOf(config?.imapHost ?: "") }
-    var imapPortStr by remember(config, editing) { mutableStateOf(config?.imapPort?.toString() ?: "") }
-    var imapMode by remember(config, editing) { mutableStateOf(config?.let(::imapSecurityMode) ?: SecurityMode.SSL) }
-    var smtpHost by remember(config, editing) { mutableStateOf(config?.smtpHost ?: "") }
-    var smtpPortStr by remember(config, editing) { mutableStateOf(config?.smtpPort?.takeIf { it > 0 }?.toString() ?: "") }
-    var smtpMode by remember(config, editing) { mutableStateOf(config?.let(::smtpSecurityMode) ?: SecurityMode.SSL) }
-    var displayName by remember(account.displayName, editing) { mutableStateOf(account.displayName) }
-
-    val imapPort = imapPortStr.toIntOrNull()
-    val smtpPort = smtpPortStr.toIntOrNull()
-    val imapPortError = imapPortStr.isNotEmpty() && (imapPort == null || imapPort !in 1..65535)
-    val smtpPortError = smtpPortStr.isNotEmpty() && (smtpPort == null || smtpPort !in 1..65535)
-    val portsValid = !imapPortError && !smtpPortError
-
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
-            when {
-                config == null -> Text(
-                    "Could not decrypt IMAP configuration",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                else -> AnimatedContent(
-                    targetState = editing,
-                    transitionSpec = {
-                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 8 })
-                            .togetherWith(fadeOut(tween(150)))
-                    },
-                    label = "account-detail-mode"
-                ) { isEditing ->
-                    if (isEditing) {
-                        AccountEditContent(
-                            account = account,
-                            isReauthNeeded = isReauthNeeded,
-                            displayName = displayName,
-                            onDisplayNameChange = { displayName = it },
-                            imapHost = imapHost,
-                            onImapHostChange = { imapHost = it },
-                            imapPortStr = imapPortStr,
-                            onImapPortChange = { imapPortStr = it.filter(Char::isDigit) },
-                            imapPortError = imapPortError,
-                            imapMode = imapMode,
-                            onImapMode = { imapMode = it; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-                            smtpHost = smtpHost,
-                            onSmtpHostChange = { smtpHost = it },
-                            smtpPortStr = smtpPortStr,
-                            onSmtpPortChange = { smtpPortStr = it.filter(Char::isDigit) },
-                            smtpPortError = smtpPortError,
-                            smtpMode = smtpMode,
-                            onSmtpMode = { smtpMode = it; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                        )
-                    } else {
-                        AccountDetailContent(account = account, isReauthNeeded = isReauthNeeded, config = config)
-                    }
-                }
-            }
+            AccountDetailContent(account, reauthInfo?.email == account.email, ImapAccountConfig.devh(account.email))
         },
-        confirmButton = {
-            if (editing) {
-                TextButton(onClick = { editing = false }) {
-                    Text("Cancel")
-                }
-                TextButton(
-                    onClick = {
-                        val saved = config ?: return@TextButton
-                        val (imapSsl, imapStartTls) = imapMode.toFlags()
-                        val (smtpSsl, smtpStartTls) = smtpMode.toFlags()
-                        val newConfig = saved.copy(
-                            imapHost = imapHost.trim().ifBlank { saved.imapHost },
-                            imapPort = imapPort ?: saved.imapPort,
-                            imapSsl = imapSsl,
-                            imapStartTls = imapStartTls,
-                            smtpHost = smtpHost.trim(),
-                            smtpPort = smtpPort ?: 0,
-                            smtpSsl = smtpSsl,
-                            smtpStartTls = smtpStartTls
-                        )
-                        scope.launch {
-                            val encrypted = SecurityUtil.encryptString(newConfig.toJson())
-                            if (encrypted != null) {
-                                authManager.updateAccount(account.copy(accessToken = encrypted, displayName = displayName.trim()))
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                editing = false
-                            }
-                        }
-                    },
-                    enabled = portsValid
-                ) {
-                    Text("Save")
-                }
-            } else {
-                TextButton(onClick = { editing = true }, enabled = config != null) {
-                    Text("Edit")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
 
@@ -299,7 +165,7 @@ private fun AccountIdentityHeader(account: UserProfile, isReauthNeeded: Boolean)
                         )
                 )
                 Text(
-                    text = if (isReauthNeeded) "Session expired" else "Connected",
+                    text = if (isReauthNeeded) "Sign in required" else "Connected",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
                 )
@@ -341,7 +207,7 @@ private fun AccountDetailContent(
         ConfigSectionCard(title = "IMAP", icon = Icons.Rounded.MoveToInbox) {
             ConfigRow("Host", config.imapHost, mono = true)
             ConfigRow("Port", config.imapPort.toString(), mono = true)
-            ConfigRow("Security", imapSecurityMode(config).label)
+            ConfigRow("Security", "TLS")
             if (config.username.isNotBlank() && config.username != account.email) {
                 ConfigRow("Server user", config.username, mono = true)
             }
@@ -350,81 +216,7 @@ private fun AccountDetailContent(
         ConfigSectionCard(title = "SMTP", icon = Icons.Rounded.Send) {
             ConfigRow("Host", config.smtpHost.ifBlank { "Uses IMAP host" }, mono = true)
             ConfigRow("Port", if (config.smtpPort > 0) config.smtpPort.toString() else "Auto", mono = true)
-            ConfigRow("Security", smtpSecurityMode(config).label)
-        }
-    }
-}
-
-/** Edit view: same cards, host/port fields + security mode chips. */
-@Composable
-private fun AccountEditContent(
-    account: UserProfile,
-    isReauthNeeded: Boolean,
-    displayName: String,
-    onDisplayNameChange: (String) -> Unit,
-    imapHost: String,
-    onImapHostChange: (String) -> Unit,
-    imapPortStr: String,
-    onImapPortChange: (String) -> Unit,
-    imapPortError: Boolean,
-    imapMode: SecurityMode,
-    onImapMode: (SecurityMode) -> Unit,
-    smtpHost: String,
-    onSmtpHostChange: (String) -> Unit,
-    smtpPortStr: String,
-    onSmtpPortChange: (String) -> Unit,
-    smtpPortError: Boolean,
-    smtpMode: SecurityMode,
-    onSmtpMode: (SecurityMode) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        AccountIdentityHeader(account, isReauthNeeded)
-
-        ConfigSectionCard(title = "Identity", icon = Icons.Rounded.Person) {
-            EditField(value = displayName, onValueChange = onDisplayNameChange, label = "Display Name", placeholder = account.email)
-        }
-
-        ConfigSectionCard(title = "IMAP", icon = Icons.Rounded.MoveToInbox) {
-            EditField(value = imapHost, onValueChange = onImapHostChange, label = "IMAP Host")
-            EditField(
-                value = imapPortStr,
-                onValueChange = onImapPortChange,
-                label = "IMAP Port",
-                number = true,
-                isError = imapPortError,
-                supportingText = if (imapPortError) "Enter a port from 1 to 65535" else null
-            )
-            SecurityModeChips(label = "Security", mode = imapMode, onSelect = onImapMode)
-        }
-
-        ConfigSectionCard(title = "SMTP", icon = Icons.Rounded.Send) {
-            EditField(
-                value = smtpHost,
-                onValueChange = onSmtpHostChange,
-                label = "SMTP Host",
-                placeholder = "Use IMAP host"
-            )
-            EditField(
-                value = smtpPortStr,
-                onValueChange = onSmtpPortChange,
-                label = "SMTP Port",
-                number = true,
-                placeholder = "Auto",
-                isError = smtpPortError,
-                supportingText = if (smtpPortError) "Enter a port from 1 to 65535" else null
-            )
-            SecurityModeChips(label = "Security", mode = smtpMode, onSelect = onSmtpMode)
-            Text(
-                "587 usually pairs with STARTTLS, 465 with SSL. Leaving the port blank auto-derives it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-            )
+            ConfigRow("Security", "TLS")
         }
     }
 }
@@ -497,93 +289,3 @@ private fun ConfigRow(label: String, value: String, mono: Boolean = false) {
         )
     }
 }
-
-@Composable
-private fun EditField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String? = null,
-    number: Boolean = false,
-    isError: Boolean = false,
-    supportingText: String? = null
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
-        singleLine = true,
-        isError = isError,
-        supportingText = supportingText?.let { { Text(it) } },
-        keyboardOptions = if (number) {
-            KeyboardOptions(keyboardType = KeyboardType.Number)
-        } else {
-            KeyboardOptions.Default
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-    )
-}
-
-/** One concept, three choices — replaces the old SSL/STARTTLS switch pair. */
-@Composable
-private fun SecurityModeChips(
-    label: String,
-    mode: SecurityMode,
-    onSelect: (SecurityMode) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecurityMode.entries.forEach { candidate ->
-                FilterChip(
-                    selected = mode == candidate,
-                    onClick = { onSelect(candidate) },
-                    label = { Text(candidate.label) }
-                )
-            }
-        }
-    }
-}
-
-private enum class SecurityMode(val label: String) {
-    NONE("None"),
-    STARTTLS("STARTTLS"),
-    SSL("SSL");
-
-    fun toFlags(): Pair<Boolean, Boolean> = when (this) {
-        NONE -> false to false
-        STARTTLS -> false to true
-        SSL -> true to false
-    }
-}
-
-private fun imapSecurityMode(config: ImapAccountConfig): SecurityMode = when {
-    config.imapSsl && !config.imapStartTls -> SecurityMode.SSL
-    config.imapStartTls -> SecurityMode.STARTTLS
-    else -> SecurityMode.NONE
-}
-
-private fun smtpSecurityMode(config: ImapAccountConfig): SecurityMode = when {
-    config.smtpSsl && !config.smtpStartTls -> SecurityMode.SSL
-    config.smtpStartTls -> SecurityMode.STARTTLS
-    else -> SecurityMode.NONE
-}
-
-private val EffectiveSmtp.protocolLabel: String
-    get() = when {
-        useSsl -> "SSL"
-        startTls -> "STARTTLS"
-        else -> "none"
-    }

@@ -30,6 +30,8 @@ import coil.compose.AsyncImage
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import com.shrivatsav.monomail.core.data.auth.UserProfile
@@ -58,6 +60,7 @@ data class SearchDisplayState(
     val unifiedInboxEnabled: Boolean = false,
     val accounts: List<UserProfile> = emptyList(),
     val userProfile: UserProfile? = null,
+    val placeholder: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -73,6 +76,7 @@ internal fun InboxSearchBar(
     bulkSelection: BulkSelectionState = BulkSelectionState(),
     unifiedInboxEnabled: Boolean = false,
     onFocusChange: ((Boolean) -> Unit)? = null,
+    placeholder: String? = null,
 ) {
     val containerColor by animateColorAsState(
         targetValue = when {
@@ -102,7 +106,7 @@ internal fun InboxSearchBar(
                         BulkSelectionContent(bulkSelection)
                     } else {
                         // No toast overlay; always show search input
-                        SearchInputContent(query, onQueryChange, onServerSearch, actions, SearchDisplayState(isRefreshing, unifiedInboxEnabled, accounts, userProfile), onFocusChange)
+                        SearchInputContent(query, onQueryChange, onServerSearch, actions, SearchDisplayState(isRefreshing, unifiedInboxEnabled, accounts, userProfile, placeholder), onFocusChange)
                     }
                 }
             },
@@ -184,6 +188,7 @@ private fun SearchInputContent(
         }
     }
     SearchBarDefaults.InputField(
+        modifier = Modifier.fillMaxWidth(),
         query = query,
         onQueryChange = onQueryChange,
         onSearch = { onServerSearch(query) },
@@ -192,29 +197,21 @@ private fun SearchInputContent(
         interactionSource = interactionSource,
         placeholder = {
             Text(
-                if (display.isRefreshing) "Syncing..." else if (display.unifiedInboxEnabled) "Search all accounts..." else "Search in mail",
+                if (display.isRefreshing) "Syncing..." else if (display.placeholder != null) display.placeholder else if (display.unifiedInboxEnabled) "Search all accounts..." else "Search in mail",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             )
         },
-        leadingIcon = {
-            if (display.isRefreshing) {
-                LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.onSurface)
-            } else {
-                Icon(
-                    painter = painterResource(com.shrivatsav.monomail.feature.inbox.R.drawable.ic_monomail_mark),
-                    contentDescription = "Monomail",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        },
+        leadingIcon = if (display.isRefreshing) {
+            { LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.onSurface) }
+        } else null,
         trailingIcon = { SearchTrailingIcon(actions, display) }
     )
 }
 
 @Composable
 private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplayState) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier) {
         if (actions.scheduledCount > 0) {
             BadgedBox(badge = {
                 Badge(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) {
@@ -224,11 +221,6 @@ private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplay
                 IconButton(onClick = actions.onScheduledClick, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Rounded.CalendarMonth, contentDescription = "Scheduled", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(25.dp))
                 }
-            }
-        }
-        if (actions.showMarkAllRead) {
-            IconButton(onClick = actions.onMarkAllRead, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "Mark all as read", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(25.dp))
             }
         }
         if (display.unifiedInboxEnabled && display.accounts.size > 1) {
@@ -315,30 +307,18 @@ private fun AvatarButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    if (userProfile != null && !userProfile.photoUrl.isNullOrEmpty()) {
-        AsyncImage(
-            model = userProfile.photoUrl,
-            contentDescription = "Profile",
-            modifier = modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClick)
-        )
-    } else {
-        val initial = userProfile?.displayName?.firstOrNull()?.uppercase() ?: "?"
-        Box(
-            modifier = modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                initial,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.background
-            )
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = "Profile" }) {
+        if (!userProfile?.photoUrl.isNullOrEmpty()) {
+            AsyncImage(model = userProfile?.photoUrl, contentDescription = "Profile",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(32.dp).clip(CircleShape))
+        } else {
+            Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface),
+                contentAlignment = Alignment.Center) {
+                Text(userProfile?.displayName?.firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.background)
+            }
         }
     }
 }

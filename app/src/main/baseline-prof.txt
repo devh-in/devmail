@@ -82,8 +82,6 @@ Lcom/shrivatsav/monomail/ui/screens/inbox/InboxState;
 Lcom/shrivatsav/monomail/ui/screens/inbox/InboxTab;
 
 # ── Sign-In Flow ──────────────────────────────────────────────────────
-Lcom/shrivatsav/monomail/ui/screens/auth/SignInScreen;
-Lcom/shrivatsav/monomail/ui/screens/auth/SignInViewModel;
 
 # ── Background Worker ─────────────────────────────────────────────────
 Lcom/shrivatsav/monomail/data/worker/ActionQueueManager;

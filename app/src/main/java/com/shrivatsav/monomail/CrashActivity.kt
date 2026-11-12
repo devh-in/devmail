@@ -94,7 +94,7 @@ fun CrashScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "Monomail Crashed",
+                text = "Devmail Crashed",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground

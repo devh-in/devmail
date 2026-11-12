@@ -27,11 +27,6 @@ class AccountManager(private val context: Context) {
         private const val TAG = "AccountManager"
         private val KEY_ACCOUNTS_JSON = stringPreferencesKey("accounts_json")
         private val KEY_ACTIVE_ACCOUNT_ID = stringPreferencesKey("active_account_id")
-        private val KEY_USER_ID      = stringPreferencesKey("user_id")
-        private val KEY_EMAIL        = stringPreferencesKey("email")
-        private val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
-        private val KEY_PHOTO_URL    = stringPreferencesKey("photo_url")
-        private val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")
     }
     private val gson = Gson()
 
@@ -53,26 +48,11 @@ class AccountManager(private val context: Context) {
             }
             val type = object : TypeToken<List<UserProfile>>() {}.type
             try {
-                return gson.fromJson(decryptedJson, type)
+                return gson.fromJson<List<UserProfile>>(decryptedJson, type).filter { it.provider == "imap" }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to deserialize accounts data", e)
                 return emptyList()
             }
-        }
-        val legacyEmail = prefs[KEY_EMAIL]
-        val legacyToken = prefs[KEY_ACCESS_TOKEN]
-        if (legacyEmail != null && legacyToken != null) {
-            val profile = UserProfile(
-                id = prefs[KEY_USER_ID] ?: legacyEmail,
-                displayName = prefs[KEY_DISPLAY_NAME] ?: "User",
-                email = legacyEmail,
-                photoUrl = prefs[KEY_PHOTO_URL],
-                accessToken = legacyToken,
-                provider = "gmail",
-                refreshToken = ""
-            )
-            context.dataStore.edit { it[KEY_ACCOUNTS_JSON] = SecurityUtil.encryptString(gson.toJson(listOf(profile))) }
-            return listOf(profile)
         }
         return emptyList()
     }
@@ -85,29 +65,28 @@ class AccountManager(private val context: Context) {
                 if (decryptedJson == null) {
                     Log.w(TAG, "Failed to decrypt accounts in addAccount — treating as corrupt")
                     _decryptionFailed.value = true
-                    return@edit
+                    error("Could not decrypt saved accounts")
                 }
                 gson.fromJson(decryptedJson, Array<UserProfile>::class.java).toMutableList()
             } else {
                 mutableListOf()
             }
-            if (accounts.size >= 10) {
-                Log.w(TAG, "Account limit reached (10) — refusing to add more")
-                return@edit
-            }
             val index = accounts.indexOfFirst { it.email == profile.email && it.provider == profile.provider }
+            check(index != -1 || accounts.count { it.provider == "imap" } < 10) { "Account limit reached (10)" }
             if (index != -1) {
                 accounts[index] = profile
             } else {
                 accounts.add(profile)
             }
-            // Serialize defensively: catch and log serialization errors instead of crashing
+            // Propagate save failures so sign-in cannot succeed without saved credentials.
             try {
                 val serialized = gson.toJson(accounts)
                 prefs[KEY_ACCOUNTS_JSON] = SecurityUtil.encryptString(serialized)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to serialize/encrypt accounts on add", e)
+                throw e
             }
+            ProviderCache.invalidate(profile.id)
         }
     }
     suspend fun removeAccount(accountId: String) {
@@ -140,7 +119,7 @@ class AccountManager(private val context: Context) {
         }
         val type = object : TypeToken<List<UserProfile>>() {}.type
         val accounts: List<UserProfile> = try {
-            gson.fromJson(decryptedJson, type)
+            gson.fromJson<List<UserProfile>>(decryptedJson, type).filter { it.provider == "imap" }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to deserialize accounts in getActiveAccount", e)
             return null
@@ -152,52 +131,6 @@ class AccountManager(private val context: Context) {
     suspend fun setActiveAccountId(accountId: String) {
         context.dataStore.edit { prefs ->
             prefs[KEY_ACTIVE_ACCOUNT_ID] = accountId
-        }
-    }
-    suspend fun updateAccountToken(accountId: String, newToken: String) {
-        context.dataStore.edit { prefs ->
-            val json = prefs[KEY_ACCOUNTS_JSON]
-            if (json != null) {
-                val decryptedJson = SecurityUtil.decryptString(json)
-                if (decryptedJson == null) {
-                    Log.w(TAG, "Failed to decrypt accounts in updateAccountToken — treating as corrupt")
-                    _decryptionFailed.value = true
-                    return@edit
-                }
-                val accounts = gson.fromJson(decryptedJson, Array<UserProfile>::class.java).toMutableList()
-                val index = accounts.indexOfFirst { it.id == accountId }
-                if (index != -1) {
-                    accounts[index] = accounts[index].copy(accessToken = newToken)
-                    try { prefs[KEY_ACCOUNTS_JSON] = SecurityUtil.encryptString(gson.toJson(accounts)) } catch (e: Exception) { Log.e(TAG, "Failed to serialize accounts", e) }
-                }
-                // Providers cache config/token at construction; drop the cached
-                // instance so the next access rebuilds with the new settings.
-                ProviderCache.invalidate(accountId)
-            }
-        }
-    }
-    suspend fun updateAccount(updated: UserProfile) {
-        context.dataStore.edit { prefs ->
-            val json = prefs[KEY_ACCOUNTS_JSON]
-            if (json != null) {
-                val decryptedJson = SecurityUtil.decryptString(json)
-                if (decryptedJson == null) {
-                    Log.w(TAG, "Failed to decrypt accounts in updateAccount — treating as corrupt")
-                    _decryptionFailed.value = true
-                    return@edit
-                }
-                val type = object : TypeToken<List<UserProfile>>() {}.type
-                val accounts: MutableList<UserProfile> = gson.fromJson(decryptedJson, type)
-                val index = accounts.indexOfFirst { it.id == updated.id }
-                if (index != -1) {
-                    accounts[index] = updated
-                    val newJson = gson.toJson(accounts)
-                    val encrypted = SecurityUtil.encryptString(newJson)
-                    if (encrypted != null) {
-                        prefs[KEY_ACCOUNTS_JSON] = encrypted
-                    }
-                }
-            }
         }
     }
     suspend fun clearAll() {
@@ -239,7 +172,7 @@ class AccountManager(private val context: Context) {
             return@map emptyList()
         }
         val type = object : TypeToken<List<UserProfile>>() {}.type
-        try { gson.fromJson(decryptedJson, type) } catch (e: Exception) { emptyList() }
+        try { gson.fromJson<List<UserProfile>>(decryptedJson, type).filter { it.provider == "imap" } } catch (e: Exception) { emptyList() }
     }
     val activeAccountFlow: Flow<UserProfile?> = context.dataStore.data.map { prefs ->
         val json = prefs[KEY_ACCOUNTS_JSON] ?: return@map null
@@ -250,7 +183,7 @@ class AccountManager(private val context: Context) {
             return@map null
         }
         val type = object : TypeToken<List<UserProfile>>() {}.type
-        val accounts: List<UserProfile> = try { gson.fromJson(decryptedJson, type) } catch (e: Exception) { emptyList() }
+        val accounts: List<UserProfile> = try { gson.fromJson<List<UserProfile>>(decryptedJson, type).filter { it.provider == "imap" } } catch (e: Exception) { emptyList() }
         if (accounts.isEmpty()) return@map null
         val activeId = prefs[KEY_ACTIVE_ACCOUNT_ID]
         accounts.find { it.id == activeId } ?: accounts.first()

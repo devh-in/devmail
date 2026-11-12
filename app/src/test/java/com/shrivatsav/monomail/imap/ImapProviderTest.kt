@@ -201,39 +201,30 @@ class ImapProviderTest {
     // ===================== ImapAccountConfig =====================
 
     @Test
-    fun presetForHost_gmail() {
-        val config = ImapAccountConfig.presetForHost("user@gmail.com")
-        assertNotNull(config)
-        assertEquals("imap.gmail.com", config?.imapHost)
-        assertEquals(993, config?.imapPort)
-        assertTrue(config?.isGmail() ?: false)
+    fun devhConfig_usesFixedTlsEndpoints() {
+        val config = ImapAccountConfig.devh("naveenxd@devh.in")
+        assertEquals("naveenxd@devh.in", config.username)
+        assertEquals("mail.devh.in", config.imapHost)
+        assertEquals(993, config.imapPort)
+        assertTrue(config.imapSsl)
+        assertFalse(config.imapStartTls)
+        assertEquals("mail.devh.in", config.smtpHost)
+        assertEquals(465, config.smtpPort)
+        assertTrue(config.smtpSsl)
+        assertFalse(config.smtpStartTls)
+        assertEquals("mail.devh.in", config.effectiveSmtp().host)
+        assertEquals(465, config.effectiveSmtp().port)
+        assertTrue(config.effectiveSmtp().useSsl)
+        assertFalse(config.effectiveSmtp().startTls)
     }
 
     @Test
-    fun presetForHost_yahoo() {
-        val config = ImapAccountConfig.presetForHost("user@yahoo.com")
-        assertNotNull(config)
-        assertEquals("imap.mail.yahoo.com", config?.imapHost)
-    }
-
-    @Test
-    fun presetForHost_outlook() {
-        val config = ImapAccountConfig.presetForHost("user@outlook.com")
-        assertNotNull(config)
-        assertEquals("outlook.office365.com", config?.imapHost)
-    }
-
-    @Test
-    fun presetForHost_unknown() {
-        val config = ImapAccountConfig.presetForHost("user@example.com")
-        assertNull(config)
-    }
-
-    @Test
-    fun presetForHost_caseInsensitive() {
-        val config = ImapAccountConfig.presetForHost("USER@GMAIL.COM")
-        assertNotNull(config)
-        assertEquals("imap.gmail.com", config?.imapHost)
+    fun devhConfig_keepsUsernameForHostedDomains() {
+        val config = ImapAccountConfig.devh("user@another-domain.in")
+        assertEquals("user@another-domain.in", config.username)
+        assertEquals("mail.devh.in", config.imapHost)
+        assertEquals("mail.devh.in", config.smtpHost)
+        assertEquals(config, ImapAccountConfig.fromJson(config.toJson()))
     }
 
     // ===================== sinceDate boundary tests =====================

@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
@@ -105,8 +107,24 @@ fun InboxScreen(
         }
     }
 
-    var threadToDelete by remember { mutableStateOf<EmailThread?>(null) }
     val appSettings by viewModel.appSettingsState.collectAsState()
+    var activeModal by remember { mutableStateOf<ModalType?>(null) }
+    var showFolders by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showFolders) {
+        androidx.activity.compose.BackHandler { showFolders = false }
+        FoldersScreen(
+            unifiedInboxEnabled = unifiedInboxEnabled, appSettings = appSettings,
+            userProfile = userProfile, accounts = accounts, currentTab = immediateTab,
+            onOpenProfile = { showFolders = false; activeModal = ModalType.PROFILE },
+            onFolderClick = {
+                viewModel.switchTab(it)
+                showFolders = false
+            }
+        )
+        return
+    }
+
+    var threadToDelete by remember { mutableStateOf<EmailThread?>(null) }
     val searchFilters by viewModel.searchFilters.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
 
@@ -115,7 +133,6 @@ fun InboxScreen(
     val hapticFeedback = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     var longPressedThread by remember { mutableStateOf<EmailThread?>(null) }
-    var activeModal by remember { mutableStateOf<ModalType?>(null) }
     var showSnoozePicker by remember { mutableStateOf(false) }
     var snoozeThread by remember { mutableStateOf<EmailThread?>(null) }
     var showPerformanceWarningDialog by remember { mutableStateOf(false) }
@@ -486,7 +503,9 @@ fun InboxScreen(
                                     LazyColumn(
                                         state = listState,
                                         modifier = Modifier
-                                            .fillMaxSize(),
+                                            .fillMaxSize()
+                                            .nestedScroll(NavigationBarState.navScrollConnection)
+                                            .hazeSource(NavigationBarState.backdrop),
                                         contentPadding = PaddingValues(bottom = 100.dp)
                                     ) {
                                         itemsIndexed(displayItems, key = { _, it -> itemKeyFn(it) }) { index, displayItem ->
@@ -697,10 +716,10 @@ fun InboxScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp)
                     ) {
                         BottomFabArea(
                             immediateTab = immediateTab,
+                            onOpenFolders = { showFolders = true },
                             appSettings = appSettings,
                             unifiedInboxEnabled = unifiedInboxEnabled,
                             navActions = navActions,
@@ -858,7 +877,7 @@ fun InboxScreen(
 
             val HeaderBlock: @Composable () -> Unit = {
                 Text(
-                    text = "Welcome to Monomail",
+                    text = "Welcome to Devmail",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -919,7 +938,7 @@ fun InboxScreen(
 
             val SupportBlock: @Composable () -> Unit = {
                 Text(
-                    "Support Monomail",
+                    "Support Devmail",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -933,7 +952,7 @@ fun InboxScreen(
                     SupportCard(
                         modifier = Modifier.weight(1f),
                         label = "Buy me a coffee",
-                        onClick = { uriHandler.openUri("https://ko-fi.com/N4N2W53M5") }
+                        onClick = { uriHandler.openUri("https://devh.in") }
                     ) {
                         if (kofiIcon != null) {
                             Icon(
@@ -949,7 +968,7 @@ fun InboxScreen(
                     SupportCard(
                         modifier = Modifier.weight(1f),
                         label = "Star on GitHub",
-                        onClick = { uriHandler.openUri("https://github.com/shrivatsav-org/monomail") }
+                        onClick = { uriHandler.openUri("https://devh.in") }
                     ) {
                         Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(22.dp))
                     }
@@ -959,7 +978,7 @@ fun InboxScreen(
                 SupportCard(
                     modifier = Modifier.fillMaxWidth(),
                     label = "Join Discord",
-                    onClick = { uriHandler.openUri("https://discord.gg/tZgpycdm") }
+                    onClick = { uriHandler.openUri("https://devh.in") }
                 ) {
                     Icon(
                         imageVector = remember {
@@ -990,22 +1009,22 @@ fun InboxScreen(
                 ) {
                     TooltipIconButton(
                         icon = Icons.Rounded.Share,
-                        contentDescription = "Share Monomail",
+                        contentDescription = "Share Devmail",
                         onClick = {
                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(
                                     android.content.Intent.EXTRA_TEXT,
-                                    "Check out Monomail - a private, open-source email client: https://github.com/shrivatsav-org/monomail"
+                                    "Check out Devmail - a private, open-source email client: https://devh.in"
                                 )
                             }
-                            context.startActivity(android.content.Intent.createChooser(intent, "Share Monomail"))
+                            context.startActivity(android.content.Intent.createChooser(intent, "Share Devmail"))
                         }
                     )
                     TooltipIconButton(
                         icon = Icons.Rounded.BugReport,
                         contentDescription = "Report Issue",
-                        onClick = { uriHandler.openUri("https://github.com/shrivatsav-org/monomail/issues") }
+                        onClick = { uriHandler.openUri("https://devh.in") }
                     )
                     TooltipIconButton(
                         icon = Icons.Rounded.AccountBalanceWallet,
@@ -1193,6 +1212,7 @@ fun InboxScreen(
 @Composable
 private fun BottomFabArea(
     immediateTab: InboxTab,
+    onOpenFolders: () -> Unit,
     appSettings: com.shrivatsav.monomail.core.data.settings.AppSettings,
     unifiedInboxEnabled: Boolean,
     navActions: InboxNavActions,
@@ -1208,16 +1228,17 @@ private fun BottomFabArea(
     ) {
         BottomDockBar(
             currentTab = tabForDock,
+            onOpenFolders = onOpenFolders,
             dockConfig = appSettings.dockConfig,
             unifiedInboxEnabled = unifiedInboxEnabled,
             appSettings = appSettings,
             onTabClick = { viewModel.switchTab(it) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = 12.dp, top = 12.dp)
+                .padding(bottom = 88.dp, top = 12.dp, end = 16.dp)
         ) {
             AnimatedContent(
                 targetState = when (immediateTab) {
@@ -1880,12 +1901,12 @@ private val allReleaseNotes = listOf(
         "Completed a major architectural overhaul, modularizing the application",
         "Abstracted authentication logic to support specific flavor builds",
         "Fixed a critical crash on launch related to missing HiltWorker processing",
-        "Restored the custom Monomail notification icon",
+        "Restored the custom Devmail notification icon",
         "Settings screen now accurately displays the application version"
     )),
     ReleaseNotes(version = "1.7.24", changes = listOf(
         "Optimized build times with configuration caching",
-        "Fixed MSAL sign-in for release builds",
+        "Email and password sign-in for mail.devh.in",
         "Enhanced FAB positioning in dock bar",
         "Improved Discord icon theming",
         "Various UI polish and bug fixes"

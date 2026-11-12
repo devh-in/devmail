@@ -32,7 +32,6 @@ abstract class ValidatePlaystoreReleaseConfigTask : DefaultTask() {
 
         val releaseSecrets = loadProperties(File(rootDirectory, "secrets.properties"))
         val requiredSecrets = mapOf(
-            "GOOGLE_CLIENT_ID" to releaseSecrets.getProperty("GOOGLE_CLIENT_ID"),
             "PUSH_BACKEND_URL" to releaseSecrets.getProperty("PUSH_BACKEND_URL")
         )
         val invalidSecrets = requiredSecrets.filterValues { it.isMissingOrPlaceholder() }.keys
@@ -56,11 +55,6 @@ abstract class ValidatePlaystoreReleaseConfigTask : DefaultTask() {
         check(googleServicesFile.isFile && !googleServicesFile.readText().isMissingOrPlaceholder()) {
             "A non-placeholder app/src/playstore/google-services.json is required for Play Store releases."
         }
-
-        val msalConfigFile = File(rootDirectory, "app/src/playstoreRelease/res/raw/msal_config.json")
-        check(msalConfigFile.isFile && !msalConfigFile.readText().isMissingOrPlaceholder()) {
-            "A non-placeholder Play Store release MSAL configuration is required."
-        }
     }
 }
 
@@ -77,7 +71,6 @@ val secrets = Properties()
 if (secretsFile.exists()) {
     secrets.load(FileInputStream(secretsFile))
 }
-val googleClientId = secrets.getProperty("GOOGLE_CLIENT_ID") ?: ""
 val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL") ?: "https://monomail-push.yourdomain.workers.dev"
 
 val keystoreFile = rootProject.file("keystore.properties")
@@ -94,7 +87,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.shrivatsav.monomail"
+        applicationId = "in.devh.mail"
         minSdk = 26
         targetSdk = 37
         versionCode = 94
@@ -107,13 +100,11 @@ android {
     productFlavors {
         create("github") {
             dimension = "distribution"
-            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"\"")
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "true")
         }
         create("playstore") {
             dimension = "distribution"
-            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "false")
         }
@@ -221,11 +212,7 @@ dependencies {
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
-    // Auth
-    "playstoreImplementation"(libs.androidx.credentials)
-    "playstoreImplementation"(libs.androidx.credentials.play.services)
-    "playstoreImplementation"(libs.google.identity.googleid)
-    "playstoreImplementation"(libs.google.play.services.auth)
+    // Push notifications
     "playstoreImplementation"(libs.firebase.messaging)
 
     // Local modules
@@ -270,9 +257,6 @@ dependencies {
         exclude(group = "jakarta.xml.soap")
     }
     implementation("org.eclipse.angus:angus-activation:2.0.2")
-
-    // MSAL for Outlook Auth
-    implementation("com.microsoft.identity.client:msal:5.4.0")
 
     // Security & Encryption
     implementation(libs.androidx.security.crypto)

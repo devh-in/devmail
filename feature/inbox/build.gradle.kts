@@ -49,6 +49,8 @@ android {
 }
 
 dependencies {
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
+    testImplementation(libs.junit)
     implementation(project(":core:model"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:database"))

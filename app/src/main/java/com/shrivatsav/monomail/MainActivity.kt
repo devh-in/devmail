@@ -31,7 +31,6 @@ import com.shrivatsav.monomail.core.data.settings.SyncFrequency
 import com.shrivatsav.monomail.ui.navigation.NavGraph
 import com.shrivatsav.monomail.ui.theme.MonoMailTheme
 import com.shrivatsav.monomail.core.data.worker.EmailSyncWorker
-import com.shrivatsav.monomail.worker.GraphSubscriptionRenewalWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -177,23 +176,7 @@ class MainActivity : ComponentActivity() {
             ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
             workRequest
         )
-        scheduleRenewalWorker()
+        WorkManager.getInstance(this).cancelUniqueWork("GraphSubscriptionRenewalWork")
     }
     
-    private fun scheduleRenewalWorker() {
-        val renewalWorkRequest = PeriodicWorkRequestBuilder<GraphSubscriptionRenewalWorker>(
-            24, TimeUnit.HOURS
-        )
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .build()
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "GraphSubscriptionRenewalWork",
-            ExistingPeriodicWorkPolicy.KEEP,
-            renewalWorkRequest
-        )
-    }
 }

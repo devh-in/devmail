@@ -8,7 +8,6 @@ import com.shrivatsav.monomail.core.database.local.PendingActionStatus
 import com.shrivatsav.monomail.core.database.local.PendingActionType
 import com.shrivatsav.monomail.core.network.provider.EmailProvider
 import com.shrivatsav.monomail.core.network.provider.ResourceNotFoundException
-import com.shrivatsav.monomail.core.network.remote.RetrofitClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -127,7 +126,7 @@ class ActionQueueManager @Inject constructor(
         } catch (e: ResourceNotFoundException) {
             Log.w(tag, "Resource gone for ${action.id} — already applied locally, deleting")
             pendingActionDao.delete(action.id)
-        } catch (e: RetrofitClient.AuthFailedException) {
+        } catch (e: jakarta.mail.AuthenticationFailedException) {
             Log.w(tag, "Auth failure for ${action.id}, marking FAILED")
             pendingActionDao.updateStatus(action.id, PendingActionStatus.FAILED)
         } catch (e: Exception) {

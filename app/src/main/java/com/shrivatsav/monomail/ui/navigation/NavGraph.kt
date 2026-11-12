@@ -43,8 +43,6 @@ import com.shrivatsav.monomail.core.data.repository.EmailRepository
 import com.shrivatsav.monomail.core.data.settings.SettingsDataStore
 import com.shrivatsav.monomail.feature.auth.ImapSetupScreen
 import com.shrivatsav.monomail.feature.auth.ImapSetupViewModel
-import com.shrivatsav.monomail.feature.auth.SignInScreen
-import com.shrivatsav.monomail.feature.auth.SignInViewModel
 import com.shrivatsav.monomail.feature.compose.ComposeMode
 import com.shrivatsav.monomail.feature.compose.ComposeScreen
 import com.shrivatsav.monomail.feature.compose.ComposeViewModel
@@ -67,14 +65,9 @@ import com.shrivatsav.monomail.feature.attachment.AttachmentViewerScreen
 sealed class Screen(val route: String) {
     object Onboarding   : Screen("onboarding")
     object SignIn       : Screen("sign_in")
-    object ImapSetup    : Screen("imap_setup?prefillEmail={prefillEmail}&provider={provider}") {
-        fun createRoute(prefillEmail: String? = null, provider: String? = null): String {
-            val emailPart = if (prefillEmail != null) "imap_setup?prefillEmail=$prefillEmail" else "imap_setup"
-            return if (provider != null) {
-                val prefix = if (prefillEmail != null) "&" else "?"
-                "$emailPart${prefix}provider=$provider"
-            } else emailPart
-        }
+    object ImapSetup : Screen("imap_setup?prefillEmail={prefillEmail}") {
+        fun createRoute(prefillEmail: String? = null): String =
+            if (prefillEmail == null) "imap_setup" else "imap_setup?prefillEmail=${Uri.encode(prefillEmail)}"
     }
     object Inbox        : Screen("inbox")
     object ThreadDetail : Screen("thread/{accountId}/{threadId}?focusedId={focusedId}") {
@@ -113,7 +106,7 @@ sealed class Screen(val route: String) {
 }
 
 private fun openLegalUrl(context: android.content.Context, type: String) {
-    val url = if (type == "privacy") "https://monomail.millosaurs.me/pp" else "https://monomail.millosaurs.me/tos"
+    val url = if (type == "privacy") "https://devh.in" else "https://devh.in"
     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
         .apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
     try { context.startActivity(intent) } catch (e: Exception) { android.util.Log.w("NavGraph", "Failed to open legal URL", e) }
@@ -130,41 +123,21 @@ private fun ReauthDialog(
     val reauth = reauthInfo
     if (reauth == null) return
 
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            scope.launch {
-                authManager.dismissReauth()
-                authManager.forceRefreshToken(reauth.email)
-            }
-        }
-    }
-
     AlertDialog(
         onDismissRequest = { authManager.dismissReauth() },
-        title = { Text("Session Expired") },
+        title = { Text("Sign in required") },
         text = {
             Text(
-                "Your ${reauth.provider.replaceFirstChar { it.uppercase() }} account " +
-                "(${reauth.email}) needs to be re-authenticated.\n\n" +
-                "You can sign out this account and continue with your other accounts."
+                "Enter the password for ${reauth.email} to reconnect to mail.devh.in."
             )
         },
         confirmButton = {
             Column {
                 TextButton(onClick = {
-                    val intent = reauth.intent
-                    if (intent != null) {
-                        launcher.launch(intent)
-                    } else {
-                        scope.launch {
-                            authManager.dismissReauth()
-                            authManager.forceRefreshToken(reauth.email)
-                        }
-                    }
+                    authManager.dismissReauth()
+                    navController.navigate(Screen.ImapSetup.createRoute(reauth.email))
                 }) {
-                    Text(if (reauth.intent != null) "Grant Permission" else "Refresh Token")
+                    Text("Sign in")
                 }
                 TextButton(onClick = {
                     scope.launch {
@@ -286,30 +259,19 @@ fun NavGraph(
                 )
             }
             composable(Screen.SignIn.route) {
-                val vm: SignInViewModel = hiltViewModel()
-                val ctx = LocalContext.current
-                SignInScreen(
-                    viewModel      = vm,
-                    onSignInSuccess = {
-                        navController.navigate(Screen.Inbox.route) {
-                            popUpTo(Screen.SignIn.route) { inclusive = true }
-                        }
-                    },
-                    onNavigateToLegal = { type -> openLegalUrl(ctx, type) },
-                    onNavigateToImapSetup = { email, provider ->
-                        val route = Screen.ImapSetup.createRoute(email, provider)
-                        navController.navigate(route) { launchSingleTop = true }
-                    },
-                )
+                val vm: ImapSetupViewModel = hiltViewModel()
+                ImapSetupScreen(viewModel = vm, onSetupComplete = {
+                    navController.navigate(Screen.Inbox.route) {
+                        popUpTo(Screen.SignIn.route) { inclusive = true }
+                    }
+                })
             }
             composable(Screen.ImapSetup.route) {
                 val vm: ImapSetupViewModel = hiltViewModel()
                 val prefillEmail = it.arguments?.getString("prefillEmail")
-                val prefillProvider = it.arguments?.getString("provider")
                 ImapSetupScreen(
                     viewModel = vm,
                     prefillEmail = prefillEmail,
-                    prefillProvider = prefillProvider,
                     onSetupComplete = {
                         navController.navigate(Screen.Inbox.route) {
                             popUpTo(Screen.SignIn.route) { inclusive = true }

@@ -43,6 +43,15 @@ class ImapProvider(
     override suspend fun toggleMessageStar(messageId: String, starred: Boolean) {}
 
     companion object {
+        internal fun threadFetchProfile() = jakarta.mail.FetchProfile().apply {
+            add(jakarta.mail.FetchProfile.Item.ENVELOPE)
+            add(jakarta.mail.FetchProfile.Item.FLAGS)
+            add(jakarta.mail.FetchProfile.Item.CONTENT_INFO)
+            add(HEADER_MESSAGE_ID)
+            add(HEADER_REFERENCES)
+            add(HEADER_IN_REPLY_TO)
+        }
+
         private const val HEADER_MESSAGE_ID = "Message-ID"
         private const val HEADER_IN_REPLY_TO = "In-Reply-To"
         private const val HEADER_REFERENCES = "References"
@@ -144,7 +153,6 @@ class ImapProvider(
                 val profile = jakarta.mail.FetchProfile().apply {
                     add(jakarta.mail.FetchProfile.Item.ENVELOPE)
                     add(jakarta.mail.FetchProfile.Item.FLAGS)
-                    add(jakarta.mail.FetchProfile.Item.CONTENT_INFO)
                     add(HEADER_MESSAGE_ID)
                     add(HEADER_REFERENCES)
                     add(HEADER_IN_REPLY_TO)
@@ -224,7 +232,6 @@ class ImapProvider(
         val profile = jakarta.mail.FetchProfile().apply {
             add(jakarta.mail.FetchProfile.Item.ENVELOPE)
             add(jakarta.mail.FetchProfile.Item.FLAGS)
-            add(jakarta.mail.FetchProfile.Item.CONTENT_INFO)
             add(HEADER_MESSAGE_ID)
             add(HEADER_REFERENCES)
             add(HEADER_IN_REPLY_TO)
@@ -347,11 +354,8 @@ class ImapProvider(
             val matchingMessages = f.search(orTerm)
             if (matchingMessages.isEmpty()) return
 
-            val profile = jakarta.mail.FetchProfile().apply {
-                add(jakarta.mail.FetchProfile.Item.ENVELOPE)
-                add(jakarta.mail.FetchProfile.Item.FLAGS)
-                add(jakarta.mail.FetchProfile.Item.CONTENT_INFO)
-            }
+            // Batch MIME structure and threading headers instead of fetching each per message.
+            val profile = threadFetchProfile()
             f.fetch(matchingMessages, profile)
 
             for (msg in matchingMessages) {
