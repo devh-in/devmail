@@ -90,6 +90,16 @@ fun showNewEmailNotification(
         android.R.drawable.ic_menu_delete, "Trash", deletePendingIntent
     ).build()
 
+    val markReadPendingIntent = NotificationActionReceiver.createMarkReadPendingIntent(
+        context = context,
+        accountId = account.id,
+        threadId = thread.threadId,
+        notificationId = notificationId
+    )
+    val markReadAction = NotificationCompat.Action.Builder(
+        android.R.drawable.ic_menu_view, "Mark read", markReadPendingIntent
+    ).build()
+
     val snoozePendingIntent = NotificationActionReceiver.createSnoozePendingIntent(
         context = context,
         accountId = account.id,
@@ -102,10 +112,11 @@ fun showNewEmailNotification(
 
     val actions = listOf(
         "reply" to replyAction,
+        "read" to markReadAction,
         "archive" to archiveAction,
         "delete" to deleteAction,
         "snooze" to snoozeAction
-    ).filter { it.first in quickActions }.map { it.second }
+    ).filter { it.first == "read" || it.first in quickActions }.map { it.second }
 
     val cleanSnippet = thread.snippet.replace(Regex("\\bOn\\s+[A-Z][a-z]{2},.*?wrote:.*"), "").trim()
     val channelId = NotificationChannelManager.channelIdFor(account.id, profile)
@@ -121,6 +132,11 @@ fun showNewEmailNotification(
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .setContentIntent(openPendingIntent)
         .setAutoCancel(true)
+        .setGroup(groupKeyFor(account.id))
+        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+        .setWhen(thread.date)
+        .setShowWhen(true)
+        .setCategory(NotificationCompat.CATEGORY_EMAIL)
         .setVisibility(
             when (profile.preview) {
                 NotificationPreview.FULL -> NotificationCompat.VISIBILITY_PUBLIC
@@ -136,7 +152,48 @@ fun showNewEmailNotification(
     @SuppressLint("MissingPermission")
     if (canPostNotifications(context)) {
         NotificationManagerCompat.from(context).notify(account.id, notificationId, builder.build())
+        postGroupSummary(context, account, profile, channelId, openPendingIntent)
         Log.i(TAG, "Notification successfully sent to NotificationManagerCompat (id: $notificationId)")
     }
+}
+
+internal fun groupKeyFor(accountId: String) = "devmail_group_$accountId"
+
+/** Stable per-thread notification id, distinct from the group summary id. */
+fun notificationIdFor(accountId: String, threadId: String): Int =
+    (accountId + "|" + threadId).hashCode().let { if (it == summaryIdFor(accountId)) it + 1 else it }
+
+internal fun summaryIdFor(accountId: String): Int = accountId.hashCode()
+
+@SuppressLint("MissingPermission")
+private fun postGroupSummary(
+    context: Context,
+    account: UserProfile,
+    profile: NotificationProfile,
+    channelId: String,
+    openPendingIntent: PendingIntent
+) {
+    if (!canPostNotifications(context)) return
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+    val summaryId = summaryIdFor(account.id)
+    val count = nm.activeNotifications.count {
+        it.tag == account.id && it.id != summaryId && it.notification.group == groupKeyFor(account.id)
+    }
+    if (count == 0) return
+    val summary = NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(com.shrivatsav.monomail.core.data.R.drawable.ic_notification_leaf)
+        .setContentTitle("Devmail")
+        .setContentText(if (count == 1) "1 new message" else "$count new messages")
+        .setSubText(account.email)
+        .setStyle(NotificationCompat.InboxStyle().setSummaryText(account.email))
+        .setGroup(groupKeyFor(account.id))
+        .setGroupSummary(true)
+        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+        .setContentIntent(openPendingIntent)
+        .setAutoCancel(true)
+        .setCategory(NotificationCompat.CATEGORY_EMAIL)
+        .apply { if (!profile.badge) setBadgeIconType(NotificationCompat.BADGE_ICON_NONE) }
+        .build()
+    NotificationManagerCompat.from(context).notify(account.id, summaryId, summary)
 }
 

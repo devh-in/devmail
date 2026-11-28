@@ -134,6 +134,10 @@ class EmailRepository(
     suspend fun getLatestInboxThread(accountId: String): EmailThread? {
         return threadDao.getLatestInboxThread(accountId)?.toDomainModel()
     }
+    /** Unread inbox threads that arrived after [since], newest first. Used to notify once per new thread. */
+    suspend fun getNewUnreadInboxThreads(accountId: String, since: Long, limit: Int = 5): List<EmailThread> {
+        return threadDao.getUnreadInboxThreadsSince(accountId, since, limit).map { it.toDomainModel() }
+    }
     suspend fun getProviderForAccount(accountId: String): EmailProvider? {
         val account = accountManager.getAccounts().find { it.id == accountId } ?: return null
         return providerFactory(account)
