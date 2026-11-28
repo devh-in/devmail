@@ -46,7 +46,7 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
                     color = Color.White
                 )
                 Text(
-                    "Mail for your devh.in address",
+                    "devh.in  \u00B7  reviewbanchlabs.com  \u00B7  satyendra.in",
                     style = MaterialTheme.typography.titleMedium,
                     color = Mint
                 )

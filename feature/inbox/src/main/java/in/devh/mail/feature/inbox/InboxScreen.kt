@@ -1303,11 +1303,11 @@ private fun LongPressMenu(
             modifier = Modifier.fillMaxWidth(0.85f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(shape = cornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp, shadowElevation = 8.dp) {
+            Surface(shape = cornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp, shadowElevation = 8.dp) {
                 EmailItem(thread = thread, onClick = { onDismiss(); actions.onEmailClick() }, onLongClick = {}, use24HourTime = use24HourTime, modifier = Modifier)
             }
             Spacer(Modifier.height(8.dp))
-            Surface(shape = cornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp, shadowElevation = 8.dp) {
+            Surface(shape = cornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp, shadowElevation = 8.dp) {
                 LongPressActionRow(thread, tabForMenu, actions) { onDismiss() }
             }
         }
@@ -1469,16 +1469,22 @@ private fun LongPressAction(
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
+        val neutral = tint == MaterialTheme.colorScheme.onSurface
+        val iconTint = if (neutral) MaterialTheme.colorScheme.onPrimaryContainer else tint
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                .size(44.dp)
+                .background(
+                    if (neutral) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (neutral) MaterialTheme.colorScheme.onSurface else tint)
     }
 }
 

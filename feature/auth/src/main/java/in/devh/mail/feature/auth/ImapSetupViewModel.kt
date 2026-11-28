@@ -41,6 +41,14 @@ class ImapSetupViewModel @Inject constructor(
         invalidateVerification()
     }
 
+    private val _domain = MutableStateFlow(ImapAccountConfig.DEFAULT_DOMAIN)
+    /** Domain appended when only a username is typed. */
+    val domain = _domain.asStateFlow()
+    fun setDomain(v: String) {
+        _domain.value = v
+        invalidateVerification()
+    }
+
     private val _password = MutableStateFlow("")
     val password = _password.asStateFlow()
     fun setPassword(v: String) {
@@ -62,15 +70,17 @@ class ImapSetupViewModel @Inject constructor(
     fun testCredentials() {
         if (_testState.value is ImapTestState.Testing || _testState.value is ImapTestState.Syncing) return
         val typed = _username.value.trim()
-        // "naveenxd" is shorthand for "naveenxd@devh.in".
-        val username = (if (typed.isNotEmpty() && '@' !in typed) "$typed@devh.in" else typed).lowercase()
+        // "naveenxd" is shorthand for "naveenxd@<selected domain>".
+        val username = (if (typed.isNotEmpty() && '@' !in typed) "$typed@${_domain.value}" else typed).lowercase()
         val password = _password.value
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(username).matches() || password.isEmpty()) {
             _testState.value = ImapTestState.Error("Enter your username and password")
             return
         }
-        if (!username.endsWith("@devh.in")) {
-            _testState.value = ImapTestState.Error("Devmail only works with @devh.in addresses")
+        if (ImapAccountConfig.SUPPORTED_DOMAINS.none { username.endsWith("@$it") }) {
+            _testState.value = ImapTestState.Error(
+                "Devmail works with " + ImapAccountConfig.SUPPORTED_DOMAINS.joinToString(", ") { "@$it" } + " addresses"
+            )
             return
         }
         pendingProfile = null

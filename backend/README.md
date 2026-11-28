@@ -17,7 +17,7 @@ The push contains no message content, only "new mail for `you@devh.in`". The app
 | `POST /webhook/mail` | `X-Webhook-Secret` header, `Authorization: Bearer`, or `?secret=` | Called by the mail server. Any JSON, form or plain-text body is accepted. Every `@devh.in` address found in it is treated as a recipient. |
 | `GET /` | none | Health check. |
 
-Only `@devh.in` addresses are accepted (`MAIL_DOMAIN`). Registrations expire after `INSTALLATION_TTL_SECONDS` (default 60 days) and the app renews them on every launch.
+Only addresses on `devh.in`, `reviewbanchlabs.com` and `satyendra.in` are accepted (`MAIL_DOMAINS`, a comma-separated list; the default already contains all three). Registrations expire after `INSTALLATION_TTL_SECONDS` (default 60 days) and the app renews them on every launch.
 
 ## Deploy
 

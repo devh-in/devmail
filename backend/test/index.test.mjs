@@ -24,7 +24,7 @@ const env = () => ({
   WEBHOOK_SECRET: randomSecret(),
   REGISTER_KEY: randomSecret(),
   GCP_SERVICE_ACCOUNT_KEY: '{}',
-  MAIL_DOMAIN: 'devh.in'
+  MAIL_DOMAINS: 'devh.in,reviewbanchlabs.com,satyendra.in'
 });
 
 const post = (path, body, headers = {}) =>
@@ -34,6 +34,14 @@ test('extractRecipients finds only domain addresses in JSON, form and text', () 
   assert.deepEqual(extractRecipients('{"to":["Naveen@devh.in","x@gmail.com"]}', 'application/json', 'devh.in'), ['naveen@devh.in']);
   assert.deepEqual(extractRecipients('rcpt=a%40devh.in', 'text/plain', 'devh.in'), []);
   assert.deepEqual(extractRecipients('delivered to <a@devh.in> and <a@devh.in>', 'text/plain', 'devh.in'), ['a@devh.in']);
+});
+
+test('recipients on every supported domain are found', () => {
+  const domains = ['devh.in', 'reviewbanchlabs.com', 'satyendra.in'];
+  assert.deepEqual(
+    extractRecipients('{"to":["a@devh.in","b@reviewbanchlabs.com","c@satyendra.in","d@gmail.com"]}', 'application/json', domains),
+    ['a@devh.in', 'b@reviewbanchlabs.com', 'c@satyendra.in']
+  );
 });
 
 test('register requires the app key and a devh.in address', async () => {
