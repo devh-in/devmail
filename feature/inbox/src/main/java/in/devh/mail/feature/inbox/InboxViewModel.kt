@@ -382,7 +382,9 @@ class InboxViewModel @Inject constructor(
             if (_toastState.value?.threadId == toastId) {
                 _toastState.value = null
                 if (isPendingSend) {
-                    repository.completePendingSend(toastId)
+                    repository.completePendingSend(toastId).onFailure {
+                        _uiError.tryEmit("Couldn't send your message (${it.message ?: "network error"}). It's saved and will retry.")
+                    }
                 }
             }
         }

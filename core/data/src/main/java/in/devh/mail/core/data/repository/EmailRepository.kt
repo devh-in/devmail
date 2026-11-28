@@ -1347,8 +1347,8 @@ class EmailRepository(
         return id
     }
 
-    suspend fun completePendingSend(id: String) {
-        val entity = pendingSendDao.getById(id) ?: return
+    suspend fun completePendingSend(id: String): Result<Unit> {
+        val entity = pendingSendDao.getById(id) ?: return Result.success(Unit)
         val attachments = parseStoredAttachments(entity.attachmentsJson)
         val result = sendEmail(
             from = entity.fromEmail,
@@ -1371,7 +1371,7 @@ class EmailRepository(
             // dropped the send on SMTP failure with no retry.
             pendingSendDao.deleteById(id)
             cleanupPendingAttachmentFiles(entity.attachmentsJson)
-            return
+            return Result.success(Unit)
         }
         // Delivery failed: keep the row (and its attachment files) so the next
         // drain retries. A cap stops a permanently failing send (bad
@@ -1385,6 +1385,7 @@ class EmailRepository(
         } else {
             pendingSendDao.updateRetryCount(id, retries)
         }
+        return Result.failure(result.exceptionOrNull() ?: Exception("Send failed"))
     }
 
     /** Retry every queued send for one account. Called from the sync worker so
