@@ -32,11 +32,9 @@ import `in`.devh.mail.feature.settings.BuildConfig
 enum class SettingsSection(val icon: ImageVector, val title: String, val subtitle: String) {
     ACCOUNTS(Icons.Rounded.ManageAccounts, "Accounts", "Your mailbox and server connection"),
     APPEARANCE(Icons.Rounded.Palette, "Appearance", "Theme, font size, colors"),
-    INBOX(Icons.Rounded.Inbox, "Inbox", "Threading, grouping, list density, swipe actions"),
-    READING(Icons.Rounded.MenuBook, "Reading", "Inline attachments, markdown renderer"),
-    PRIVACY(Icons.Rounded.Shield, "Privacy & Security", "Remote images"),
+    INBOX(Icons.Rounded.Inbox, "Inbox & navigation", "Threading, swipe actions, dock and gestures"),
+    READING(Icons.Rounded.MenuBook, "Reading & privacy", "Inline images, attachments, remote images"),
     COMPOSE(Icons.AutoMirrored.Rounded.Send, "Compose", "Reply defaults, confirm send, undo send"),
-    NAVIGATION(Icons.Rounded.Explore, "Navigation", "Gestures & actions"),
     NOTIFICATIONS(Icons.Rounded.Notifications, "Notifications", "Alerts & sync"),
     DEVELOPER(Icons.Rounded.DeveloperMode, "Developer", "Developer mode & debug tools")
 }
@@ -73,15 +71,7 @@ fun SettingsScreen(
                 viewModel = viewModel,
                 onBack = { currentSection = null }
             )
-            SettingsSection.PRIVACY -> PrivacySettingsScreen(
-                viewModel = viewModel,
-                onBack = { currentSection = null }
-            )
             SettingsSection.COMPOSE -> ComposeSettingsScreen(
-                viewModel = viewModel,
-                onBack = { currentSection = null }
-            )
-            SettingsSection.NAVIGATION -> NavigationSettingsScreen(
                 viewModel = viewModel,
                 onBack = { currentSection = null }
             )

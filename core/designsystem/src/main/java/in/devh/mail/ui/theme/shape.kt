@@ -28,7 +28,7 @@ fun cornerShape(baseDp: Dp): RoundedCornerShape {
         else -> RoundedCornerShape(baseDp)
     }
 }
-val MonoMailShapes = Shapes(
+val DevmailShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small      = RoundedCornerShape(12.dp),
     medium     = RoundedCornerShape(16.dp),
@@ -36,7 +36,7 @@ val MonoMailShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-fun getMonoMailShapes(style: String): Shapes = when (style.uppercase()) {
+fun getDevmailShapes(style: String): Shapes = when (style.uppercase()) {
     "SQUARE" -> Shapes(
         extraSmall = RoundedCornerShape(0.dp),
         small      = RoundedCornerShape(2.dp),

@@ -126,7 +126,7 @@ class EmailRepository(
         }
     }
     suspend fun getActiveAccountId(): String {
-        return accountManager.getActiveAccount()?.id ?: "gmail_unknown"
+        return accountManager.getActiveAccount()?.id ?: "no_account"
     }
     private suspend fun resolveAccountId(threadId: String): String {
         return threadDao.getAccountIdForThread(threadId) ?: getActiveAccountId()

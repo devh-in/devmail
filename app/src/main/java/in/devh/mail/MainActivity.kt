@@ -29,7 +29,7 @@ import `in`.devh.mail.core.data.settings.FontScale
 import `in`.devh.mail.core.data.settings.SettingsDataStore
 import `in`.devh.mail.core.data.settings.SyncFrequency
 import `in`.devh.mail.ui.navigation.NavGraph
-import `in`.devh.mail.ui.theme.MonoMailTheme
+import `in`.devh.mail.ui.theme.DevmailTheme
 import `in`.devh.mail.core.data.worker.EmailSyncWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     fontScale = density.fontScale * fontScaleMultiplier
                 )
             ) {
-                MonoMailTheme(
+                DevmailTheme(
                     themeMode = settings.themeMode.name,
                     useSystemFont = settings.useSystemFont,
                     cornerStyle = settings.cornerStyle.name,

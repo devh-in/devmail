@@ -271,8 +271,12 @@ fun NavGraph(
                     viewModel = vm,
                     prefillEmail = prefillEmail,
                     onSetupComplete = {
-                        navController.navigate(Screen.Inbox.route) {
-                            popUpTo(Screen.SignIn.route) { inclusive = true }
+                        // Adding an account from Settings: return to the existing inbox
+                        // instead of stacking a second one on top of the setup screen.
+                        if (!navController.popBackStack(Screen.Inbox.route, inclusive = false)) {
+                            navController.navigate(Screen.Inbox.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
                         }
                     },
                     onBack = { navController.popBackStack() }

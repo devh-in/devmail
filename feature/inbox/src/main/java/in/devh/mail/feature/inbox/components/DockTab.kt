@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.devh.mail.ui.theme.cornerShape
-import `in`.devh.mail.ui.theme.MonoMailTheme
+import `in`.devh.mail.ui.theme.DevmailTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +53,7 @@ fun AnimatedDockTab(
         label = "dockIconColor"
     ) { active ->
         if (active) MaterialTheme.colorScheme.onSurface
-        else MonoMailTheme.extendedColors.onSurfaceMuted
+        else DevmailTheme.extendedColors.onSurfaceMuted
     }
 
     val labelColor by transition.animateColor(

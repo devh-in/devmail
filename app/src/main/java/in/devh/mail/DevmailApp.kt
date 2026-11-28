@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 @HiltAndroidApp
-class MonoMailApp : Application(), Configuration.Provider {
+class DevmailApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var actionQueueManager: ActionQueueManager

@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import `in`.devh.mail.ui.theme.MonoMailTheme
+import `in`.devh.mail.ui.theme.DevmailTheme
 
 class CrashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +33,7 @@ class CrashActivity : ComponentActivity() {
         val errorText = CrashHandler.getLastError(this) ?: "Unknown Error"
 
         setContent {
-            MonoMailTheme {
+            DevmailTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

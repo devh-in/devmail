@@ -50,6 +50,6 @@ The Cloudflare Worker in [backend](backend/README.md) relays your mail server's 
 
 ## License
 
-[GPL-3.0](LICENSE). Originally based on MonoMail by Shrivatsav; original copyright and GPL notices retained.
+[GPL-3.0](LICENSE). Originally based on Devmail by Shrivatsav; original copyright and GPL notices retained.
 
 Android application ID: `in.devh.mail`. This installs separately from older builds and requires signing in again.

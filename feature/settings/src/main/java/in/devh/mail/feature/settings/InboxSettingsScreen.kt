@@ -21,7 +21,7 @@ internal fun InboxSettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsState()
 
-    ScrollableSettingsScaffold(title = "Inbox", onBack = onBack) {
+    ScrollableSettingsScaffold(title = "Inbox & navigation", onBack = onBack) {
         SettingsCard {
             SettingsToggleRow(
                 icon = Icons.Rounded.Forum,
@@ -70,6 +70,24 @@ internal fun InboxSettingsScreen(
                 currentValue = settings.swipeRightAction.displayName(),
                 options = SwipeAction.entries.map { it.displayName() },
                 onSelected = { idx -> viewModel.setSwipeRightAction(SwipeAction.entries[idx]) }
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        SettingsCard {
+            NavSizeRow(
+                scale = settings.navScale,
+                onScaleChanged = { viewModel.setNavScale(it) }
+            )
+            CardDivider()
+            SwipeThresholdRow(
+                threshold = settings.swipeThreshold,
+                onThresholdChanged = { viewModel.setSwipeThreshold(it) }
+            )
+            CardDivider()
+            DockBarEditor(
+                dockConfig = settings.dockConfig,
+                maxSlots = DockConfig.MAX_SLOTS,
+                onConfigChanged = { viewModel.setDockConfig(it) }
             )
         }
     }
