@@ -351,8 +351,21 @@ class EmailRepository(
     @Volatile private var activeBackfillJob: Job? = null
     /** Cooldown: ignore re-triggers for 5 min after a sweep finishes to prevent
      *  the 70→94→76 restart loop caused by new headers appearing between sweeps. */
-    @Volatile private var lastBackfillFinished = 0L
+    private val backfillPrefs by lazy { context.getSharedPreferences("body_backfill", Context.MODE_PRIVATE) }
+    private var lastBackfillFinished: Long
+        get() = backfillPrefs.getLong("last_finished", 0L)
+        set(value) { backfillPrefs.edit().putLong("last_finished", value).apply() }
     private val backfillCooldownMs = 5L * 60 * 1000
+    /** Emails whose body stayed empty after this many download attempts (attachment-only,
+     *  empty or unparseable mail) are left alone instead of being re-fetched on every sync. */
+    private val maxBackfillAttempts = 2
+    private fun backfillAttempts(emailId: String): Int = backfillPrefs.getInt("attempts_$emailId", 0)
+    private fun recordBackfillAttempt(emailId: String) {
+        backfillPrefs.edit().putInt("attempts_$emailId", backfillAttempts(emailId) + 1).apply()
+    }
+    private fun clearBackfillAttempts(emailId: String) {
+        backfillPrefs.edit().remove("attempts_$emailId").apply()
+    }
 
     /** Concurrent IMAP body downloads per sweep. Deliberately BELOW the pool
      *  size: the sync worker and other paths also lease pool connections, and
@@ -593,17 +606,18 @@ class EmailRepository(
             android.util.Log.d("EmailRepo", "Body backfill skipped: account provider is ${account.provider}, only IMAP downloads bodies")
             return
         }
-        try {
-            com.shrivatsav.monomail.core.data.worker.BodyBackfillService.start(context, accountId)
-        } catch (e: Exception) {
-            // Android 12+ can deny FGS starts from a background context (e.g. the
-            // periodic worker); run the sweep inline instead so it still happens.
-            android.util.Log.w("EmailRepo", "Body backfill FGS start denied, running inline", e)
-            startBodyBackfill(accountId)
+        // Background sync path: never raise a foreground service or notification.
+        // Only run when something actually needs downloading.
+        val pending = emailDao.getEmailsMissingBody(accountId, 50)
+            .any { backfillAttempts(it.id) < maxBackfillAttempts }
+        if (!pending) {
+            android.util.Log.d("EmailRepo", "Body backfill: nothing to download for $accountId")
+            return
         }
+        startBodyBackfill(accountId, quiet = true)
     }
 
-    suspend fun startBodyBackfill(accountId: String, maxEmails: Int = 500) {
+    suspend fun startBodyBackfill(accountId: String, maxEmails: Int = 500, quiet: Boolean = false) {
         // Single-flight: concurrent sweeps each compute their own "missing"
         // total and fight over the same notification, making the banner flip
         // between ranges (e.g. 70 vs 447).
@@ -619,7 +633,7 @@ class EmailRepository(
         }
         try {
             activeBackfillJob = kotlin.coroutines.coroutineContext[Job]
-            runBodyBackfillSweep(accountId, maxEmails)
+            runBodyBackfillSweep(accountId, maxEmails, quiet)
         } finally {
             activeBackfillJob = null
             backfillMutex.unlock()
@@ -643,7 +657,7 @@ class EmailRepository(
         return false
     }
 
-    private suspend fun runBodyBackfillSweep(accountId: String, maxEmails: Int) {
+    private suspend fun runBodyBackfillSweep(accountId: String, maxEmails: Int, quiet: Boolean) {
         val notifier = BodyBackfillNotificationHelper(context)
         var sweepCancelled = false
         var total = 0
@@ -659,6 +673,7 @@ class EmailRepository(
                 return
             }
             val missing = emailDao.getEmailsMissingBody(accountId, maxEmails)
+                .filter { backfillAttempts(it.id) < maxBackfillAttempts }
             if (missing.isEmpty()) {
                 android.util.Log.d("EmailRepo", "Body backfill: no missing bodies for $accountId")
                 return
@@ -672,7 +687,7 @@ class EmailRepository(
             var completed = 0
             _bodyBackfillError.value = null
             _bodyBackfillProgress.value = BodyBackfillState(total, 0, accountId)
-            notifier.showProgress(_bodyBackfillProgress.value!!)
+            if (!quiet) notifier.showProgress(_bodyBackfillProgress.value!!)
 
             // Process threads folder by folder (Inbox -> Sent -> Archived ->
             // Spam -> Trash -> Drafts, matching deep-sync order), newest first
@@ -708,7 +723,12 @@ class EmailRepository(
                                 // Update each missing email in this thread
                                 for (emailMeta in threadEmails) {
                                     val providerMsg = emailById[emailMeta.id]
-                                    if (providerMsg?.body?.isNotBlank() == true) {
+                                    if (providerMsg?.body?.isNotBlank() != true) {
+                                        // Server answered but the message has no body (or was not
+                                        // returned): count it so it eventually leaves the queue.
+                                        recordBackfillAttempt(emailMeta.id)
+                                    } else {
+                                        clearBackfillAttempts(emailMeta.id)
                                         emailContentWriteMutex.withLock {
                                             val current = emailDao.getEmailById(emailMeta.id, accountId)
                                             val snippet = providerMsg.snippet.takeIf { it.isNotBlank() }
@@ -786,7 +806,7 @@ class EmailRepository(
                                 progressMutex.withLock {
                                     completed += threadEmails.size
                                     _bodyBackfillProgress.value = BodyBackfillState(total, completed, accountId, currentFolder)
-                                    notifier.showProgress(_bodyBackfillProgress.value!!)
+                                    if (!quiet) notifier.showProgress(_bodyBackfillProgress.value!!)
                                 }
                             }
                         }
@@ -810,7 +830,7 @@ class EmailRepository(
             // Completion toast: only for a sweep that actually finished (not
             // cancelled) without errors and had work to do. Auto-dismisses.
             if (!sweepCancelled && _bodyBackfillError.value == null && total > 0) {
-                try { notifier.showDone() } catch (_: Exception) {}
+                if (!quiet) try { notifier.showDone() } catch (_: Exception) {}
             }
         }
     }
@@ -991,6 +1011,8 @@ class EmailRepository(
             Result.failure(Exception("Could not connect to the mail server. Check your internet connection.", e))
         } catch (e: jakarta.mail.MessagingException) {
             Result.failure(Exception("Mail server error: " + (e.message?.substringBefore(";")?.substringBefore("\n") ?: "Connection failed"), e))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

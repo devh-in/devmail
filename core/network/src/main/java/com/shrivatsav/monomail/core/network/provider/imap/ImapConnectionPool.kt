@@ -121,6 +121,7 @@ class ImapConnectionPool(
      * or wait for one to be returned when the pool is saturated.
      */
     private suspend fun leaseStore(): Store {
+        val deadline = System.currentTimeMillis() + LEASE_WAIT_TIMEOUT_MS
         while (true) {
             idleStores.tryReceive().getOrNull()?.let { return it }
             val created = createdCount.get()
@@ -132,10 +133,19 @@ class ImapConnectionPool(
                     throw e
                 }
             }
-            // Pool saturated — wait for a store to be returned
-            val store = idleStores.receiveCatching().getOrNull()
-            if (store != null) return store
-            throw IllegalStateException("IMAP connection pool closed")
+            // Pool saturated: wait for a store to be returned, but wake up regularly.
+            // A discarded (dead) store frees a slot without sending anything to the
+            // channel, so an unbounded receive could hang forever.
+            val store = kotlinx.coroutines.withTimeoutOrNull(LEASE_POLL_MS) {
+                idleStores.receiveCatching()
+            }
+            if (store != null) {
+                store.getOrNull()?.let { return it }
+                throw IllegalStateException("IMAP connection pool closed")
+            }
+            if (System.currentTimeMillis() > deadline) {
+                throw java.io.IOException("Timed out waiting for a free mail connection")
+            }
         }
     }
 
@@ -299,5 +309,7 @@ class ImapConnectionPool(
          *  is not hammered with an instant-reconnect storm. */
         private const val STORE_RECONNECT_ATTEMPTS = 3
         private const val STORE_RECONNECT_BASE_DELAY_MS = 2000L
+        private const val LEASE_POLL_MS = 1000L
+        private const val LEASE_WAIT_TIMEOUT_MS = 30_000L
     }
 }

@@ -343,7 +343,17 @@ private fun DetailContent(
                     label = "emailDetailContent",
                     modifier = Modifier.weight(1f)
                 ) { isEmpty ->
-                    if (isEmpty) {
+                    if (isEmpty && !s.isRefreshing) {
+                        // Nothing to show and nothing loading: never spin forever.
+                        com.shrivatsav.monomail.ui.components.EmptyStateView(
+                            illustration = com.shrivatsav.monomail.ui.components.IllustrationType.ERROR_CLOUD,
+                            title = "Couldn't open this email",
+                            subtitle = "It may have been moved or deleted.",
+                            ctaText = "Retry",
+                            onCtaClick = onRetry,
+                            isError = true
+                        )
+                    } else if (isEmpty) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(
@@ -1677,13 +1687,20 @@ private fun ImageAttachmentCard(
     onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit = { _, _, _, _ -> }
 ) {
     var imageBytes by remember { androidx.compose.runtime.mutableStateOf<ByteArray?>(null) }
+    var fetchFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(attachment.id) {
+        fetchFailed = false
         imageBytes = try {
-            onFetchAttachment(attachment.messageId, attachment.id)
+            kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                onFetchAttachment(attachment.messageId, attachment.id)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("EmailDetailScreen", "Failed to fetch image attachment ${attachment.id}", e)
             null
         }
+        if (imageBytes == null) fetchFailed = true
     }
     Column(
         modifier = Modifier
@@ -1727,6 +1744,18 @@ private fun ImageAttachmentCard(
                             modifier = Modifier.size(28.dp)
                         )
                     }
+                }
+            } else if (fetchFailed) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Image,
+                        contentDescription = "Image unavailable",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
             } else {
                 Box(
@@ -1793,9 +1822,16 @@ private fun FileAttachmentCard(
                     } else {
                         isFetching = true
                         scope.launch {
-                            val bytes = onFetchAttachment(attachment.messageId, attachment.id)
-                            openAttachment(context, attachment, bytes)
-                            isFetching = false
+                            try {
+                                val bytes = onFetchAttachment(attachment.messageId, attachment.id)
+                                openAttachment(context, attachment, bytes)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, "Couldn't download attachment", android.widget.Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isFetching = false
+                            }
                         }
                     }
                 }
