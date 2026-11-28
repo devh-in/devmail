@@ -277,8 +277,8 @@ private fun UnifiedInboxToggle(unifiedInboxEnabled: Boolean, callbacks: ProfileC
             checked = unifiedInboxEnabled,
             onCheckedChange = callbacks.onToggleUnified,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onBackground,
-                checkedTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 uncheckedTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
             ),
@@ -319,8 +319,8 @@ private fun ProfileCardButtons(callbacks: ProfileCardCallbacks) {
             modifier = Modifier.weight(1f),
             shape = cornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.onBackground,
-                contentColor = MaterialTheme.colorScheme.background
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {

@@ -54,11 +54,11 @@ internal fun AccountsSettingsScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storage,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp)
+                        `in`.devh.mail.ui.components.AvatarCircle(
+                            photoUrl = null,
+                            displayName = account.email,
+                            size = 40.dp,
+                            textStyle = MaterialTheme.typography.titleMedium
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -130,20 +130,12 @@ private fun AccountIdentityHeader(account: UserProfile, isReauthNeeded: Boolean)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = initialsOf(account),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        `in`.devh.mail.ui.components.AvatarCircle(
+            photoUrl = null,
+            displayName = account.email,
+            size = 48.dp,
+            textStyle = MaterialTheme.typography.titleMedium
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = account.displayName.ifBlank { account.email },
@@ -160,7 +152,7 @@ private fun AccountIdentityHeader(account: UserProfile, isReauthNeeded: Boolean)
                             if (isReauthNeeded) {
                                 Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             } else {
-                                Modifier.background(MaterialTheme.colorScheme.onSurface)
+                                Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
                             }
                         )
                 )
