@@ -3,13 +3,13 @@
 # Raw ART profile format (AGP 9.x compatible) — uses wildcard method descriptors
 
 # ── Application & DI ──────────────────────────────────────────────────
-Lin/devh/mail/MonoMailApp;
-HSPLin/devh/mail/MonoMailApp;->**(**)**
-HSPLin/devh/mail/MonoMailApp;->getWorkManagerConfiguration()**
+Lin/devh/mail/DevmailApp;
+HSPLin/devh/mail/DevmailApp;->**(**)**
+HSPLin/devh/mail/DevmailApp;->getWorkManagerConfiguration()**
 
 # Hilt generated application class & entry points
-Lin/devh/mail/MonoMailApp_HiltComponents;
-Lin/devh/mail/Hilt_MonoMailApp;
+Lin/devh/mail/DevmailApp_HiltComponents;
+Lin/devh/mail/Hilt_DevmailApp;
 Lin/devh/mail/Hilt_MainActivity;
 
 # ── MainActivity & Activity lifecycle ─────────────────────────────────
@@ -65,7 +65,7 @@ Lin/devh/mail/di/AppModule_ProvideEmailRepositoryFactory;
 
 # ── Compose Theme / Fonts ─────────────────────────────────────────────
 Lin/devh/mail/ui/theme/ThemeKt;
-HSPLin/devh/mail/ui/theme/ThemeKt;->MonoMailTheme(**)**
+HSPLin/devh/mail/ui/theme/ThemeKt;->DevmailTheme(**)**
 Lin/devh/mail/ui/theme/FontFamiliesKt;
 Lin/devh/mail/ui/theme/TypeKt;
 

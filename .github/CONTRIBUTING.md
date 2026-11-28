@@ -1,4 +1,4 @@
-# Contributing to MonoMail
+# Contributing to Devmail
 
 Thanks for considering contributing. Keep it simple — this is a solo project at heart, and the goal is maintainable code, not process.
 

@@ -131,24 +131,24 @@ private val DarkColors = darkColorScheme(
 
 
 /** Extra tokens Material3's ColorScheme doesn't have a slot for. */
-data class MonoMailExtendedColors(
+data class DevmailExtendedColors(
     val onSurfaceMuted: Color,
 )
 
-private val LightExtendedColors = MonoMailExtendedColors(onSurfaceMuted = LightOnSurfaceMuted)
-private val DarkExtendedColors  = MonoMailExtendedColors(onSurfaceMuted = DarkOnSurfaceMuted)
+private val LightExtendedColors = DevmailExtendedColors(onSurfaceMuted = LightOnSurfaceMuted)
+private val DarkExtendedColors  = DevmailExtendedColors(onSurfaceMuted = DarkOnSurfaceMuted)
 
-val LocalMonoMailExtendedColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalDevmailExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 
-/** Access via `MonoMailTheme.extendedColors.onSurfaceMuted` inside composables. */
-object MonoMailTheme {
-    val extendedColors: MonoMailExtendedColors
-        @Composable get() = LocalMonoMailExtendedColors.current
+/** Access via `DevmailTheme.extendedColors.onSurfaceMuted` inside composables. */
+object DevmailTheme {
+    val extendedColors: DevmailExtendedColors
+        @Composable get() = LocalDevmailExtendedColors.current
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MonoMailTheme(
+fun DevmailTheme(
     themeMode: String = "SYSTEM",
     useSystemFont: Boolean = false,
     cornerStyle: String = "ROUNDED",
@@ -171,10 +171,10 @@ fun MonoMailTheme(
     }
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
     val typography = if (useSystemFont) SystemTypography else AppTypography
-    val shapes = getMonoMailShapes(cornerStyle)
+    val shapes = getDevmailShapes(cornerStyle)
 
     CompositionLocalProvider(
-        LocalMonoMailExtendedColors provides extendedColors,
+        LocalDevmailExtendedColors provides extendedColors,
         LocalCornerStyle provides cornerStyle
     ) {
         MaterialExpressiveTheme(

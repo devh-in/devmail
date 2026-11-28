@@ -16,7 +16,7 @@ internal fun ReadingSettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsState()
 
-    ScrollableSettingsScaffold(title = "Reading", onBack = onBack) {
+    ScrollableSettingsScaffold(title = "Reading & privacy", onBack = onBack) {
         SettingsCard {
             SettingsToggleRow(
                 icon = Icons.Rounded.Code,
@@ -40,6 +40,14 @@ internal fun ReadingSettingsScreen(
                 subtitle = "Show attachment cards within the email body, or as a collapsible summary above it",
                 checked = settings.showInlineAttachments,
                 onCheckedChange = { viewModel.setShowInlineAttachments(it) }
+            )
+            CardDivider()
+            SettingsToggleRow(
+                icon = Icons.Rounded.ImageNotSupported,
+                title = "Load Remote Images",
+                subtitle = "When off, external images in emails are blocked until you tap to load them",
+                checked = settings.loadRemoteImages,
+                onCheckedChange = { viewModel.setLoadRemoteImages(it) }
             )
         }
     }
