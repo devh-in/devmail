@@ -57,7 +57,19 @@ internal fun MailDrawerContent(
                     Icon(Icons.Rounded.UnfoldMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            DrawerRow(Icons.Rounded.Mail, "Mail", true) { onTab(InboxTab.INBOX) }
+            SectionLabel("Mail")
+            listOf(
+                Triple(InboxTab.INBOX, "Inbox", Icons.Rounded.Inbox),
+                Triple(InboxTab.SENT, "Sent", Icons.AutoMirrored.Rounded.Send),
+                Triple(InboxTab.ARCHIVED, "Archived", Icons.Rounded.Archive),
+                Triple(InboxTab.SNOOZED, "Snoozed", Icons.Rounded.Schedule),
+                Triple(InboxTab.STARRED, "Starred", Icons.Rounded.Star),
+                Triple(InboxTab.TRASH, "Trash", Icons.Rounded.Delete),
+                Triple(InboxTab.SPAM, "Spam", Icons.Rounded.Report),
+                Triple(InboxTab.DRAFTS, "Drafts", Icons.Rounded.Drafts),
+            ).forEach { (tab, label, icon) -> DrawerRow(icon, label, currentTab == tab) { onTab(tab) } }
+            HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+            SectionLabel("Apps")
             DrawerRow(Icons.Rounded.Videocam, "Calls", false, onCalls)
             HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
             DrawerRow(Icons.Rounded.Settings, "Settings", false, onSettings)

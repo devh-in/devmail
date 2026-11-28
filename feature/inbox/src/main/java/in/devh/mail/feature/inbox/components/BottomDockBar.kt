@@ -41,20 +41,17 @@ internal fun BottomDockBar(
     onOpenFolders: () -> Unit,
     foldersSelected: Boolean = false,
 ) {
-    val primary = dockConfig.primaryTabs.filter { it != DockTabId.UNIFIED }.distinct().take(2)
-        .ifEmpty { listOf(DockTabId.INBOX, DockTabId.SENT) }
-    val selected = if (foldersSelected) primary.size else primary.indexOfFirst {
+    val primary = dockConfig.primaryTabs.filter { it != DockTabId.UNIFIED }.distinct().take(4)
+        .ifEmpty { listOf(DockTabId.INBOX, DockTabId.SENT, DockTabId.STARRED, DockTabId.DRAFTS) }
+    val selected = primary.indexOfFirst {
         it.toInboxTab() == currentTab || (it == DockTabId.INBOX && currentTab == InboxTab.UNIFIED)
-    }.takeIf { it >= 0 } ?: primary.size
-    val labels = primary.map { it.label(unifiedInboxEnabled) } +
-        listOf("Folders")
-    val select: (Int) -> Unit = { index ->
-        if (index == primary.size) onOpenFolders() else onTabClick(primary[index].toInboxTab())
     }
+    val labels = primary.map { it.label(unifiedInboxEnabled) }
+    val select: (Int) -> Unit = { index -> onTabClick(primary[index].toInboxTab()) }
     Box(modifier, contentAlignment = Alignment.Center) {
         ExpressivePillNavigationBar(
             visibleTabs = labels.indices.toList(), selectedTab = selected, onTabSelected = select,
-            labels = labels, icons = primary.map { it.icon(unifiedInboxEnabled) } + Icons.Rounded.Folder
+            labels = labels, icons = primary.map { it.icon(unifiedInboxEnabled) }
         )
 
     }
