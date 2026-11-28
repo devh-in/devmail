@@ -140,7 +140,9 @@ data class EmailDisplayConfig(
     val showInlineAttachments: Boolean = true,
     val isDeveloperMode: Boolean = false,
     val use24HourTime: Boolean = false,
-    val currentUserEmail: String = ""
+    val currentUserEmail: String = "",
+    /** True while the open-screen animation runs: the WebView is created afterwards so the slide stays smooth. */
+    val deferHeavy: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -166,6 +168,11 @@ fun EmailDetailScreen(
     val use24HourTime by viewModel.use24HourTime.collectAsState()
     val currentUserEmail by viewModel.currentUserEmail.collectAsState()
 
+    var transitionDone by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(260)
+        transitionDone = true
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
@@ -233,6 +240,7 @@ fun EmailDetailScreen(
             state = state,
             padding = padding,
             config = EmailDisplayConfig(
+                deferHeavy = !transitionDone,
                 isConversationView = isConversationView,
                 fontScaleMultiplier = fontScaleMultiplier,
                 loadRemoteImages = loadRemoteImages,
@@ -905,13 +913,19 @@ private fun MessageBodyContent(
         extractVerificationCode(email.subject, safeBodyText, bodyIsHtml)
     }
     if (verificationCode != null) VerificationCodeBanner(verificationCode)
-    EmailWebViewCard(
-        email.id,
-        htmlContent,
-        config.emailTheme,
-        useOverviewScaling,
-        allowRemoteImages = showRemoteImages
-    )
+    if (config.deferHeavy) {
+        Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
+    } else {
+        EmailWebViewCard(
+            email.id,
+            htmlContent,
+            config.emailTheme,
+            useOverviewScaling,
+            allowRemoteImages = showRemoteImages
+        )
+    }
     if (hasQuotedText) {
         QuotedTextToggle(showQuotedText) { showQuotedText = !showQuotedText }
     }

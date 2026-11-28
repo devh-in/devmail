@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.*
 
 internal object NavigationBarState {
-  val backdrop = dev.chrisbanes.haze.HazeState()
   // Scroll-adaptive nav labels: 1f shows icon + label, 0f collapses to icons only so the pill
   // stays legible on narrow screens and gets out of the way while reading a long list.
   var navLabelVisibility: Float by mutableFloatStateOf(1f)

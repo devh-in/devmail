@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.*
@@ -137,6 +136,7 @@ fun InboxScreen(
     var snoozeThread by remember { mutableStateOf<EmailThread?>(null) }
     var showPerformanceWarningDialog by remember { mutableStateOf(false) }
     var showMoveToTrashDialog by remember { mutableStateOf(false) }
+    var showEmptyTrashDialog by remember { mutableStateOf(false) }
 
     val onSnoozeSelected: (EmailThread) -> Unit = remember { { thread -> snoozeThread = thread; showSnoozePicker = true } }
     val isBulkMode by viewModel.isBulkSelectMode.collectAsState()
@@ -504,8 +504,7 @@ fun InboxScreen(
                                         state = listState,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .nestedScroll(NavigationBarState.navScrollConnection)
-                                            .hazeSource(NavigationBarState.backdrop),
+                                            .nestedScroll(NavigationBarState.navScrollConnection),
                                         contentPadding = PaddingValues(bottom = 100.dp)
                                     ) {
                                         itemsIndexed(displayItems, key = { _, it -> itemKeyFn(it) }) { index, displayItem ->
@@ -735,6 +734,13 @@ fun InboxScreen(
                                 }
                             }
                         },
+                            onEmptyTrash = {
+                                if (currentThreads.isNotEmpty()) {
+                                    showEmptyTrashDialog = true
+                                } else {
+                                    coroutineScope.launch { snackbarHostState.showSnackbar("Trash is already empty") }
+                                }
+                            },
                         )
                     }
             }
@@ -1051,6 +1057,23 @@ fun InboxScreen(
         )
     }
 
+    if (showEmptyTrashDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmptyTrashDialog = false },
+            title = { Text("Empty trash?", fontWeight = FontWeight.Bold) },
+            text = { Text("All messages in Trash will be permanently deleted. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEmptyTrashDialog = false
+                    viewModel.emptyTrash()
+                }) {
+                    Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showEmptyTrashDialog = false }) { Text("Cancel") } }
+        )
+    }
+
     if (showMoveToTrashDialog) {
         AlertDialog(
             onDismissRequest = { showMoveToTrashDialog = false },
@@ -1147,6 +1170,7 @@ private fun BottomFabArea(
     viewModel: InboxViewModel,
     navBarHeight: Dp,
     onMoveSpamToTrash: () -> Unit,
+    onEmptyTrash: () -> Unit,
 ) {
     val tabForDock = immediateTab
     Box(
@@ -1171,6 +1195,7 @@ private fun BottomFabArea(
             AnimatedContent(
                 targetState = when (immediateTab) {
                     InboxTab.SPAM -> "spam"
+                    InboxTab.TRASH -> "trash"
                     else -> "default"
                 },
                 label = "FabIconMorph",
@@ -1181,10 +1206,26 @@ private fun BottomFabArea(
             ) { state ->
                 when (state) {
                     "spam" -> MoveToTrashFab(appSettings) { onMoveSpamToTrash() }
+                    "trash" -> EmptyTrashFab { onEmptyTrash() }
                     else -> ComposeFab(appSettings, navActions.onCompose)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyTrashFab(onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(20.dp),
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+    ) {
+        Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Empty trash", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
     }
 }
 
