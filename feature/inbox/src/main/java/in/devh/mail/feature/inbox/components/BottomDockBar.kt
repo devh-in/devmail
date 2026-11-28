@@ -51,7 +51,7 @@ internal fun BottomDockBar(
     val select: (Int) -> Unit = { index ->
         if (index == primary.size) onOpenFolders() else onTabClick(primary[index].toInboxTab())
     }
-    Box(modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         ExpressivePillNavigationBar(
             visibleTabs = labels.indices.toList(), selectedTab = selected, onTabSelected = select,
             labels = labels, icons = primary.map { it.icon(unifiedInboxEnabled) } + Icons.Rounded.Folder

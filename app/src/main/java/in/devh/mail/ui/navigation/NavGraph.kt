@@ -398,6 +398,7 @@ fun NavGraph(
                         viewModel    = vm,
                         userProfile  = activeAccount,
                         navActions = InboxNavActions(
+                            onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
                             },
