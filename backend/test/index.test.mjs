@@ -16,10 +16,13 @@ class MemoryKv {
   }
 }
 
+// Random per run so no credential-looking literals live in the repository.
+const randomSecret = () => crypto.randomUUID() + crypto.randomUUID();
+
 const env = () => ({
   FCM_TOKENS: new MemoryKv(),
-  WEBHOOK_SECRET: 'webhook-secret-123456',
-  REGISTER_KEY: 'register-key-1234567',
+  WEBHOOK_SECRET: randomSecret(),
+  REGISTER_KEY: randomSecret(),
   GCP_SERVICE_ACCOUNT_KEY: '{}',
   MAIL_DOMAIN: 'devh.in'
 });

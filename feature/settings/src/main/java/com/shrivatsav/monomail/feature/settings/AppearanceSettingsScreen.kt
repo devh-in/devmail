@@ -39,6 +39,16 @@ internal fun AppearanceSettingsScreen(
                 monochrome = settings.monochromeTheme,
                 onToggle = { viewModel.setMonochromeTheme(it) }
             )
+            if (android.os.Build.VERSION.SDK_INT >= 31 && !settings.monochromeTheme) {
+                CardDivider()
+                SettingsToggleRow(
+                    icon = Icons.Rounded.Palette,
+                    title = "Wallpaper colors",
+                    subtitle = "Use your phone's dynamic colors instead of the Devmail teal",
+                    checked = settings.dynamicColor,
+                    onCheckedChange = { viewModel.setDynamicColor(it) }
+                )
+            }
             CardDivider()
             FontSizeRow(
                 currentScale = settings.fontScale,
