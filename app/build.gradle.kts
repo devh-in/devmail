@@ -93,6 +93,8 @@ android {
         targetSdk = 37
         versionCode = 100
         versionName = "2.0.0"
+        ndk { abiFilters += "arm64-v8a" }
+        androidResources { localeFilters += listOf("en") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -230,6 +232,7 @@ dependencies {
     implementation(project(":feature:compose"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:attachment"))
+    implementation(project(":feature:calls"))
 
     // Networking (now decoupled)
     implementation(project(":core:network"))
@@ -245,7 +248,6 @@ dependencies {
 
     // Coil
     implementation(libs.coil.compose)
-    implementation(libs.webrtc)
     implementation(libs.okhttp)
 
     // DataStore

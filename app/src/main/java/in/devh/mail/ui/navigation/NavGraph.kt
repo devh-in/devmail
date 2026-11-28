@@ -203,10 +203,17 @@ fun NavGraph(
     onContentReady: () -> Unit = {}
 ) {
     val navController = rememberNavController()
+    val pendingCallLink by `in`.devh.mail.feature.calls.CallDeepLinks.pending.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var isLoading by remember { mutableStateOf(true) }
     var isAuthenticated by remember { mutableStateOf(false) }
     var hasSeenWelcomePrompt by remember { mutableStateOf(false) }
+    LaunchedEffect(pendingCallLink, isAuthenticated, isLoading) {
+        val l = pendingCallLink
+        if (l != null && isAuthenticated && !isLoading) {
+            navController.navigate(Screen.Calls.createRoute(l)) { launchSingleTop = true }
+        }
+    }
     LaunchedEffect(Unit) {
         isAuthenticated = authManager.restoreSessionQuick()
         hasSeenWelcomePrompt = settingsDataStore.settingsFlow.first().hasSeenWelcomePrompt
@@ -510,10 +517,20 @@ fun NavGraph(
                     navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }
                 )
             ) { entry ->
-                `in`.devh.mail.ui.calls.CallsScreen(
-                    startUrl = entry.arguments?.getString("url"),
-                    onBack = { navController.popBackStack() }
-                )
+                val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val link = entry.arguments?.getString("url")
+                val acc = account
+                if (acc != null) {
+                    `in`.devh.mail.feature.calls.MeetHost(
+                        accountKey = acc.id,
+                        credentials = `in`.devh.mail.feature.calls.DevhCredentials {
+                            val pw = `in`.devh.mail.security.SecurityUtil.decryptString(acc.refreshToken)
+                            if (pw.isNullOrEmpty()) null else acc.email to pw
+                        },
+                        startLink = link,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(
                 route = Screen.Compose.route,

@@ -1,0 +1,137 @@
+package `in`.devh.mail.feature.calls
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Links opened from outside (mail, browser, App Links) waiting to be joined. */
+object CallDeepLinks {
+    val pending = MutableStateFlow<String?>(null)
+    fun isCallLink(url: String?) = url != null && Regex("""^https://calls\.devh\.in/[cj]/[A-Za-z0-9-]+""").containsMatchIn(url)
+}
+
+/** The one call in progress (if any) plus picture-in-picture state, shared by UI and service. */
+object CallManager {
+    private val _active = MutableStateFlow<CallClient?>(null)
+    val active: StateFlow<CallClient?> = _active
+    val inPip = MutableStateFlow(false)
+
+    fun begin(context: Context, client: CallClient, micOn: Boolean, camOn: Boolean) {
+        _active.value?.leave()
+        _active.value = client
+        client.start(micOn, camOn)
+        CallService.start(context, camOn)
+    }
+
+    fun end(context: Context) {
+        val c = _active.value ?: return
+        _active.value = null
+        c.leave()
+        c.media.release()
+        CallService.stop(context)
+        inPip.value = false
+    }
+
+    val isInCall get() = _active.value != null
+}
+
+/** Foreground service for the duration of a call: keeps mic/camera alive in the background. */
+class CallService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watcher: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_HANGUP -> { CallManager.end(this); stopSelf(); return START_NOT_STICKY }
+            ACTION_MUTE -> CallManager.active.value?.toggleMic()
+            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+        }
+        val withCamera = intent?.getBooleanExtra(EXTRA_CAMERA, false) == true
+        val projection = intent?.getBooleanExtra(EXTRA_PROJECTION, false) == true
+        ensureChannel()
+        goForeground(notification(CallManager.active.value, ""), withCamera, projection)
+        if (watcher == null) {
+            watcher = scope.launch {
+                val client = CallManager.active.value ?: run { stopSelf(); return@launch }
+                client.state.collect { st ->
+                    getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(client, st.title, st.local.mic, st.peers.size + 1))
+                    if (st.phase != Phase.In && st.phase != Phase.Connecting) { CallManager.end(this@CallService); stopSelf() }
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground(n: Notification, camera: Boolean, projection: Boolean) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            if (camera) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if (projection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            runCatching { startForeground(NOTIF_ID, n, type) }.onFailure {
+                // camera permission missing at start: fall back to microphone only
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            }
+        } else startForeground(NOTIF_ID, n)
+    }
+
+    private fun ensureChannel() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL) == null)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ongoing calls", NotificationManager.IMPORTANCE_LOW))
+    }
+
+    private fun notification(client: CallClient?, title: String, micOn: Boolean = true, people: Int = 1): Notification {
+        fun pi(action: String, code: Int) = PendingIntent.getService(
+            this, code, Intent(this, CallService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(this, 0, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), PendingIntent.FLAG_IMMUTABLE)
+        }
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_call)
+            .setContentTitle(title.ifBlank { "Call in progress" })
+            .setContentText(if (client == null) "Connecting…" else "$people in call")
+            .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentIntent(open)
+            .addAction(0, if (micOn) "Mute" else "Unmute", pi(ACTION_MUTE, 1))
+            .addAction(0, "Hang up", pi(ACTION_HANGUP, 2))
+            .build()
+    }
+
+    override fun onDestroy() { watcher?.cancel(); scope.cancel(); super.onDestroy() }
+
+    companion object {
+        private const val CHANNEL = "devh_calls"
+        private const val NOTIF_ID = 4107
+        const val ACTION_HANGUP = "in.devh.mail.calls.HANGUP"
+        const val ACTION_MUTE = "in.devh.mail.calls.MUTE"
+        const val ACTION_STOP = "in.devh.mail.calls.STOP"
+        const val EXTRA_CAMERA = "camera"
+        const val EXTRA_PROJECTION = "projection"
+
+        fun start(context: Context, camera: Boolean, projection: Boolean = false) {
+            val i = Intent(context, CallService::class.java).putExtra(EXTRA_CAMERA, camera).putExtra(EXTRA_PROJECTION, projection)
+            androidx.core.content.ContextCompat.startForegroundService(context, i)
+        }
+
+        fun stop(context: Context) { context.stopService(Intent(context, CallService::class.java)) }
+    }
+}

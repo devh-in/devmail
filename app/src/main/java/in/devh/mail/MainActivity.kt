@@ -46,6 +46,39 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var accountManager: AccountManager
 
 
+    private fun handleCallLink(i: android.content.Intent?) {
+        val url = i?.data?.toString()
+        if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
+            `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleCallLink(intent)
+    }
+
+    /** Leaving the app during a call keeps it on screen in a small window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        enterCallPip()
+    }
+
+    private fun enterCallPip() {
+        if (!`in`.devh.mail.feature.calls.CallManager.isInCall) return
+        runCatching {
+            enterPictureInPictureMode(
+                android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(9, 16)).build()
+            )
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        `in`.devh.mail.feature.calls.CallManager.inPip.value = isInPictureInPictureMode
+    }
+
     /** Tracks whether content is ready for the SplashScreen transition. */
     @Volatile
     var isContentReady: Boolean = false
@@ -73,6 +106,7 @@ class MainActivity : ComponentActivity() {
                 requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+        handleCallLink(intent)
         splashScreen.setKeepOnScreenCondition {
             // Keep splash visible until content is ready
             !isContentReady
