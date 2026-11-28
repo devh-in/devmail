@@ -40,9 +40,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import `in`.devh.mail.ui.components.AvatarCircle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.webrtc.EglBase
-import org.webrtc.RendererCommon
-import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
 private val Stage = Color(0xFF0B0F0F)
@@ -51,22 +50,22 @@ private val REACTIONS = listOf("👍", "👏", "😂", "❤️", "🎉", "🔥",
 
 @Composable
 internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, modifier: Modifier = Modifier, fit: Boolean = false) {
-    var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            SurfaceViewRenderer(ctx).apply {
-                init(egl.eglBaseContext, null)
-                setEnableHardwareScaler(true)
-                setZOrderMediaOverlay(true)
-                view = this
-            }
-        },
-        update = {
-            it.setMirror(mirror)
-            it.setScalingType(if (fit) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL)
-        }
-    )
+    var view by remember { mutableStateOf<TextureVideoView?>(null) }
+    var frame by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val f = frame
+        AndroidView(
+            modifier = if (fit && f != null && f.second > 0) Modifier.aspectRatio(f.first.toFloat() / f.second) else Modifier.fillMaxSize(),
+            factory = { ctx ->
+                TextureVideoView(ctx).apply {
+                    start(egl.eglBaseContext)
+                    onFrameSize = { w, h -> frame = w to h }
+                    view = this
+                }
+            },
+            update = { it.setMirror(mirror); it.setFill(!fit) }
+        )
+    }
     DisposableEffect(track, view) {
         val v = view
         if (track != null && v != null) runCatching { track.addSink(v) }
@@ -104,6 +103,7 @@ private fun screensOf(st: CallUiState, media: LocalMedia): List<Tile> {
 fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
     val st by client.state.collectAsState()
     val context = LocalContext()
+    val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<String?>(null) }
     var elapsed by remember { mutableStateOf("0:00") }
     LaunchedEffect(st.startedAt) {
@@ -136,9 +136,15 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
 
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK && r.data != null) {
+            CallService.projectionReady = false
             CallService.start(context, camera = st.local.cam, projection = true)
-            // the service must be foreground with the mediaProjection type before capture starts
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ client.startScreenShare(r.data!!) }, 400)
+            // capture may only begin once the service is foreground with the mediaProjection type
+            val data = r.data!!
+            scope.launch {
+                var waited = 0
+                while (!CallService.projectionReady && waited < 30) { delay(100); waited++ }
+                if (CallService.projectionReady) client.startScreenShare(data)
+            }
         }
     }
 

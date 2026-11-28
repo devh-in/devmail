@@ -21,6 +21,6 @@
         <service
             android:name=".CallService"
             android:exported="false"
-            android:foregroundServiceType="camera|microphone" />
+            android:foregroundServiceType="camera|microphone|mediaProjection" />
     </application>
 </manifest>
