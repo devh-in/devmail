@@ -1,6 +1,6 @@
 # Devmail
 
-An Android email client for accounts hosted on **mail.devh.in**, built with Kotlin, Jetpack Compose, and Material 3.
+An Android email client for accounts hosted on **mail.devh.in** (addresses on `devh.in`, `reviewbanchlabs.com` and `satyendra.in`), built with Kotlin, Jetpack Compose, and Material 3.
 
 ## Sign in
 

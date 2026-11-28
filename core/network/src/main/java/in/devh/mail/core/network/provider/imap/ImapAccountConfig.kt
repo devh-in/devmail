@@ -52,6 +52,10 @@ data class ImapAccountConfig(
     fun toJson(): String = Gson().toJson(this)
 
     companion object {
+        /** Mail domains hosted on mail.devh.in; all of them sign in against the same server. */
+        val SUPPORTED_DOMAINS = listOf("devh.in", "reviewbanchlabs.com", "satyendra.in")
+        const val DEFAULT_DOMAIN = "devh.in"
+
         fun fromJson(json: String): ImapAccountConfig = Gson().fromJson(json, ImapAccountConfig::class.java)
 
         fun devh(username: String): ImapAccountConfig = ImapAccountConfig(

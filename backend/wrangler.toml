@@ -8,7 +8,7 @@ binding = "FCM_TOKENS"
 id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 [vars]
-MAIL_DOMAIN = "devh.in"
+MAIL_DOMAINS = "devh.in,reviewbanchlabs.com,satyendra.in"
 INSTALLATION_TTL_SECONDS = "5184000"
 
 # Secrets (never in vars):

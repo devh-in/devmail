@@ -18,7 +18,8 @@ export interface Env {
   GCP_SERVICE_ACCOUNT_KEY: string;
   WEBHOOK_SECRET: string;
   REGISTER_KEY: string;
-  MAIL_DOMAIN?: string;
+  /** Comma-separated mail domains served by mail.devh.in (default: all three). */
+  MAIL_DOMAINS?: string;
   GCP_PROJECT_ID?: string;
   INSTALLATION_TTL_SECONDS?: string;
 }
@@ -98,9 +99,9 @@ async function handleMailWebhook(request: Request, env: Env, url: URL): Promise<
   requireSecret(supplied, env.WEBHOOK_SECRET);
 
   const text = await readText(request);
-  const domain = (env.MAIL_DOMAIN ?? 'devh.in').toLowerCase();
-  const recipients = extractRecipients(text, request.headers.get('Content-Type') ?? '', domain);
-  if (recipients.length === 0) return json({ ok: true, delivered: 0, note: `no @${domain} recipient found` });
+  const domains = mailDomains(env);
+  const recipients = extractRecipients(text, request.headers.get('Content-Type') ?? '', domains);
+  if (recipients.length === 0) return json({ ok: true, delivered: 0, note: 'no recipient on a supported domain found' });
 
   let delivered = 0;
   for (const email of recipients) {
@@ -118,7 +119,15 @@ async function handleMailWebhook(request: Request, env: Env, url: URL): Promise<
 // ---------------------------------------------------------------- recipients
 
 /** Mail servers disagree on webhook shapes, so accept anything: JSON, form data or plain text. */
-export function extractRecipients(raw: string, contentType: string, domain: string): string[] {
+export const DEFAULT_MAIL_DOMAINS = ['devh.in', 'reviewbanchlabs.com', 'satyendra.in'];
+
+export function mailDomains(env: Env): string[] {
+  const configured = (env.MAIL_DOMAINS ?? '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+  return configured.length > 0 ? configured : DEFAULT_MAIL_DOMAINS;
+}
+
+export function extractRecipients(raw: string, contentType: string, domainOrDomains: string | string[]): string[] {
+  const domains = Array.isArray(domainOrDomains) ? domainOrDomains : [domainOrDomains];
   const found = new Set<string>();
   let haystack = raw;
   if (/json/i.test(contentType) || raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
@@ -130,7 +139,7 @@ export function extractRecipients(raw: string, contentType: string, domain: stri
   }
   for (const match of haystack.matchAll(EMAIL_RE)) {
     const address = match[0].toLowerCase();
-    if (address.endsWith(`@${domain}`)) found.add(address);
+    if (domains.some((domain) => address.endsWith(`@${domain}`))) found.add(address);
   }
   return [...found].slice(0, 20);
 }
@@ -261,11 +270,11 @@ async function readJson(request: Request): Promise<Record<string, unknown>> {
 }
 
 function normalizeEmail(value: unknown, env: Env): string {
-  const domain = (env.MAIL_DOMAIN ?? 'devh.in').toLowerCase();
+  const domains = mailDomains(env);
   if (typeof value !== 'string') throw new HttpError(400, 'Invalid email');
   const email = value.trim().toLowerCase();
-  if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || !email.endsWith(`@${domain}`)) {
-    throw new HttpError(400, `Only @${domain} addresses are supported`);
+  if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || !domains.some((d) => email.endsWith(`@${d}`))) {
+    throw new HttpError(400, `Only ${domains.map((d) => '@' + d).join(', ')} addresses are supported`);
   }
   return email;
 }

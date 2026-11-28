@@ -55,10 +55,10 @@ async function handleMailWebhook(request, env, url) {
   const supplied = request.headers.get("X-Webhook-Secret") ?? /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? url.searchParams.get("secret");
   requireSecret(supplied, env.WEBHOOK_SECRET);
   const text = await readText(request);
-  const domain = (env.MAIL_DOMAIN ?? "devh.in").toLowerCase();
-  const recipients = extractRecipients(text, request.headers.get("Content-Type") ?? "", domain);
+  const domains = mailDomains(env);
+  const recipients = extractRecipients(text, request.headers.get("Content-Type") ?? "", domains);
   if (recipients.length === 0)
-    return json({ ok: true, delivered: 0, note: `no @${domain} recipient found` });
+    return json({ ok: true, delivered: 0, note: "no recipient on a supported domain found" });
   let delivered = 0;
   for (const email of recipients) {
     const installs = await listInstallations(env.FCM_TOKENS, email);
@@ -72,7 +72,13 @@ async function handleMailWebhook(request, env, url) {
   }
   return json({ ok: true, delivered });
 }
-function extractRecipients(raw, contentType, domain) {
+var DEFAULT_MAIL_DOMAINS = ["devh.in", "reviewbanchlabs.com", "satyendra.in"];
+function mailDomains(env) {
+  const configured = (env.MAIL_DOMAINS ?? "").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
+  return configured.length > 0 ? configured : DEFAULT_MAIL_DOMAINS;
+}
+function extractRecipients(raw, contentType, domainOrDomains) {
+  const domains = Array.isArray(domainOrDomains) ? domainOrDomains : [domainOrDomains];
   const found = new Set;
   let haystack = raw;
   if (/json/i.test(contentType) || raw.trim().startsWith("{") || raw.trim().startsWith("[")) {
@@ -83,7 +89,7 @@ function extractRecipients(raw, contentType, domain) {
   }
   for (const match of haystack.matchAll(EMAIL_RE)) {
     const address = match[0].toLowerCase();
-    if (address.endsWith(`@${domain}`))
+    if (domains.some((domain) => address.endsWith(`@${domain}`)))
       found.add(address);
   }
   return [...found].slice(0, 20);
@@ -209,12 +215,12 @@ async function readJson(request) {
   throw new HttpError(400, "Invalid JSON body");
 }
 function normalizeEmail(value, env) {
-  const domain = (env.MAIL_DOMAIN ?? "devh.in").toLowerCase();
+  const domains = mailDomains(env);
   if (typeof value !== "string")
     throw new HttpError(400, "Invalid email");
   const email = value.trim().toLowerCase();
-  if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || !email.endsWith(`@${domain}`)) {
-    throw new HttpError(400, `Only @${domain} addresses are supported`);
+  if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || !domains.some((d) => email.endsWith(`@${d}`))) {
+    throw new HttpError(400, `Only ${domains.map((d) => "@" + d).join(", ")} addresses are supported`);
   }
   return email;
 }
@@ -228,6 +234,8 @@ function ttlSeconds(env) {
   return Number.isFinite(parsed) && parsed >= 3600 && parsed <= 7776000 ? parsed : DEFAULT_TTL_SECONDS;
 }
 export {
+  DEFAULT_MAIL_DOMAINS,
   src_default as default,
-  extractRecipients
+  extractRecipients,
+  mailDomains
 };
