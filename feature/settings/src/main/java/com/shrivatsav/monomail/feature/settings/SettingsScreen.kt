@@ -38,8 +38,7 @@ enum class SettingsSection(val icon: ImageVector, val title: String, val subtitl
     COMPOSE(Icons.AutoMirrored.Rounded.Send, "Compose", "Reply defaults, confirm send, undo send"),
     NAVIGATION(Icons.Rounded.Explore, "Navigation", "Gestures & actions"),
     NOTIFICATIONS(Icons.Rounded.Notifications, "Notifications", "Alerts & sync"),
-    DEVELOPER(Icons.Rounded.DeveloperMode, "Developer", "Developer mode & debug tools"),
-    SUPPORT(Icons.Rounded.Favorite, "Support", "Donate & community")
+    DEVELOPER(Icons.Rounded.DeveloperMode, "Developer", "Developer mode & debug tools")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,9 +94,6 @@ fun SettingsScreen(
             SettingsSection.NOTIFICATIONS -> NotificationSettingsScreen(
                 authManager = authManager,
                 viewModel = viewModel,
-                onBack = { currentSection = null }
-            )
-            SettingsSection.SUPPORT -> SupportSettingsScreen(
                 onBack = { currentSection = null }
             )
         }
@@ -225,7 +221,7 @@ private fun SettingsHubScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            SettingsSection.entries.filter { it != SettingsSection.SUPPORT && (it != SettingsSection.DEVELOPER || settings.isDeveloperMode) }.forEach { section ->
+            SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }.forEach { section ->
                 CategoryCard(
                     icon = section.icon,
                     title = section.title,

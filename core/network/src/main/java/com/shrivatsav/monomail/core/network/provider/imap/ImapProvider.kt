@@ -64,6 +64,9 @@ class ImapProvider(
         private val HTML_SCRIPT_REGEX = Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE)
         private val HTML_TAG_REGEX = Regex("<[^>]+>")
         private const val MAX_BODY_CHARS = 2 * 1024 * 1024
+        /** Per inline image, and in total per message, so a stored body stays far below SQLite's ~2 MB cursor row limit. */
+        private const val MAX_INLINE_IMAGE_BYTES = 120 * 1024
+        private const val MAX_INLINE_TOTAL_BYTES = 300 * 1024
     }
 
     override val providerName: String = "imap"
@@ -408,6 +411,14 @@ class ImapProvider(
                 throw ProviderContentException("Could not fetch or parse message $messageId", e)
             }
             Log.w("ImapProvider", "Partial parse for $messageId: ${e.message}")
+        }
+
+        if (state.inlineImages.isNotEmpty() && state.htmlBody.isNotEmpty()) {
+            var html = state.htmlBody
+            for ((cid, dataUri) in state.inlineImages) {
+                html = html.replace("cid:$cid", dataUri, ignoreCase = true)
+            }
+            state.htmlBody = html
         }
 
         val preCleanHtml = state.htmlBody
@@ -757,6 +768,20 @@ class ImapProvider(
                 val name = part.fileName ?: "attachment"
                 state.attachments.add(EmailAttachmentInfo(id = name, messageId = state.messageId, mimeType = mimeType, name = name, size = part.size))
             }
+            contentId != null && mimeType.startsWith("image/") && part.size in 1..MAX_INLINE_IMAGE_BYTES -> {
+                // Inline image referenced from the HTML as cid:<id>. Embed it so it renders
+                // reliably, offline, and without a second network round-trip per image.
+                try {
+                    val bytes = part.inputStream.use { it.readBytes() }
+                    val used = state.inlineImages.values.sumOf { it.length }
+                    if (bytes.size <= MAX_INLINE_IMAGE_BYTES && used + bytes.size * 4 / 3 <= MAX_INLINE_TOTAL_BYTES) {
+                        val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                        state.inlineImages[contentId] = "data:$mimeType;base64,$b64"
+                    }
+                } catch (e: Exception) {
+                    Log.w("ImapProvider", "Could not read inline image $contentId: ${e.message}")
+                }
+            }
             part.isMimeType(MIME_TEXT_PLAIN) && state.plainBody.isEmpty() -> {
                 state.plainBody = part.getBodyText(MAX_BODY_CHARS)
             }
@@ -869,7 +894,9 @@ class ImapProvider(
         var plainBody: String = "",
         var htmlBody: String = "",
         var bodyIsHtml: Boolean = false,
-        val attachments: MutableList<EmailAttachmentInfo> = mutableListOf()
+        val attachments: MutableList<EmailAttachmentInfo> = mutableListOf(),
+        /** Content-ID (no angle brackets) -> data: URI for small inline images referenced as cid:. */
+        val inlineImages: MutableMap<String, String> = mutableMapOf()
     )
 
 }
