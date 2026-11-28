@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shrivatsav.monomail.feature.compose"
+    namespace = "in.devh.mail.feature.compose"
     compileSdk = 37
 
     defaultConfig {

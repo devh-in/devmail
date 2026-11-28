@@ -84,7 +84,7 @@ val releaseKeystoreFile = keystoreProps.getProperty("storeFile")
     ?.let(rootProject::file)
 
 android {
-    namespace = "com.shrivatsav.monomail"
+    namespace = "in.devh.mail"
     compileSdk = 37
 
     defaultConfig {

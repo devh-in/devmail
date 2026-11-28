@@ -18,10 +18,10 @@
 -keep class * implements com.google.gson.JsonDeserializer
 
 # Keep Gson serialized/deserialized classes
--keepclassmembers class com.shrivatsav.monomail.core.data.auth.UserProfile {
+-keepclassmembers class in.devh.mail.core.data.auth.UserProfile {
     <fields>;
 }
--keepclassmembers class com.shrivatsav.monomail.data.model.** {
+-keepclassmembers class in.devh.mail.data.model.** {
     <fields>;
 }
 -keepclassmembers class * {
@@ -29,33 +29,33 @@
 }
 
 # Keep Gson-serialized data classes in AccountManager
--keepclassmembers class com.shrivatsav.monomail.core.data.auth.UserProfile {
+-keepclassmembers class in.devh.mail.core.data.auth.UserProfile {
     <fields>;
 }
--keepclassmembers class com.shrivatsav.monomail.core.network.provider.imap.ImapAccountConfig {
+-keepclassmembers class in.devh.mail.core.network.provider.imap.ImapAccountConfig {
     <fields>;
 }
--keepclassmembers class com.shrivatsav.monomail.core.database.local.ScheduledMessageEntity {
+-keepclassmembers class in.devh.mail.core.database.local.ScheduledMessageEntity {
     <fields>;
 }
--keepclassmembers class com.shrivatsav.monomail.data.model.EmailAttachment {
+-keepclassmembers class in.devh.mail.data.model.EmailAttachment {
     <fields>;
 }
--keepclassmembers class com.shrivatsav.monomail.data.model.EmailAttachmentInfo {
+-keepclassmembers class in.devh.mail.data.model.EmailAttachmentInfo {
     <fields>;
 }
 
 # Explicitly keep all Gmail/Outlook API response DTOs (R8 can strip these)
--keep class com.shrivatsav.monomail.core.network.remote.** { *; }
--keep class com.shrivatsav.monomail.data.model.** { *; }
--keep class com.shrivatsav.monomail.core.network.provider.** { *; }
--keep class com.shrivatsav.monomail.core.database.local.** { *; }
+-keep class in.devh.mail.core.network.remote.** { *; }
+-keep class in.devh.mail.data.model.** { *; }
+-keep class in.devh.mail.core.network.provider.** { *; }
+-keep class in.devh.mail.core.database.local.** { *; }
 
 # Keep Kotlin data classes that Gson creates via UnsafeAllocator
--keep class com.shrivatsav.monomail.core.data.auth.UserProfile {
+-keep class in.devh.mail.core.data.auth.UserProfile {
     *;
 }
--keep class com.shrivatsav.monomail.core.data.settings.** { *; }
+-keep class in.devh.mail.core.data.settings.** { *; }
 
 # angus-mail / Jakarta Mail
 -keep class org.eclipse.angus.mail.** { *; }
@@ -67,4 +67,4 @@
 -dontwarn jakarta.activation.**
 
 # ImapAccountConfig is serialized via Gson — keep all fields
--keep class com.shrivatsav.monomail.core.network.provider.imap.ImapAccountConfig { *; }
+-keep class in.devh.mail.core.network.provider.imap.ImapAccountConfig { *; }

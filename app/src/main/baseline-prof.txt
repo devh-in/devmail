@@ -3,91 +3,91 @@
 # Raw ART profile format (AGP 9.x compatible) — uses wildcard method descriptors
 
 # ── Application & DI ──────────────────────────────────────────────────
-Lcom/shrivatsav/monomail/MonoMailApp;
-HSPLcom/shrivatsav/monomail/MonoMailApp;->**(**)**
-HSPLcom/shrivatsav/monomail/MonoMailApp;->getWorkManagerConfiguration()**
+Lin/devh/mail/MonoMailApp;
+HSPLin/devh/mail/MonoMailApp;->**(**)**
+HSPLin/devh/mail/MonoMailApp;->getWorkManagerConfiguration()**
 
 # Hilt generated application class & entry points
-Lcom/shrivatsav/monomail/MonoMailApp_HiltComponents;
-Lcom/shrivatsav/monomail/Hilt_MonoMailApp;
-Lcom/shrivatsav/monomail/Hilt_MainActivity;
+Lin/devh/mail/MonoMailApp_HiltComponents;
+Lin/devh/mail/Hilt_MonoMailApp;
+Lin/devh/mail/Hilt_MainActivity;
 
 # ── MainActivity & Activity lifecycle ─────────────────────────────────
-Lcom/shrivatsav/monomail/MainActivity;
-HSPLcom/shrivatsav/monomail/MainActivity;->**(**)**
-HSPLcom/shrivatsav/monomail/MainActivity;->onResume()**
-HSPLcom/shrivatsav/monomail/MainActivity;->onStop()**
+Lin/devh/mail/MainActivity;
+HSPLin/devh/mail/MainActivity;->**(**)**
+HSPLin/devh/mail/MainActivity;->onResume()**
+HSPLin/devh/mail/MainActivity;->onStop()**
 
 # ── Auth / Session Restore ────────────────────────────────────────────
-Lcom/shrivatsav/monomail/auth/AuthManager;
-HSPLcom/shrivatsav/monomail/auth/AuthManager;->**(**)**
-Lcom/shrivatsav/monomail/auth/AccountManager;
-HSPLcom/shrivatsav/monomail/auth/AccountManager;->**(**)**
-Lcom/shrivatsav/monomail/auth/UserProfile;
+Lin/devh/mail/auth/AuthManager;
+HSPLin/devh/mail/auth/AuthManager;->**(**)**
+Lin/devh/mail/auth/AccountManager;
+HSPLin/devh/mail/auth/AccountManager;->**(**)**
+Lin/devh/mail/auth/UserProfile;
 
 # ── Security / KeyStore / Encryption ──────────────────────────────────
-Lcom/shrivatsav/monomail/security/SecurityUtil;
-HSPLcom/shrivatsav/monomail/security/SecurityUtil;->**(**)**
-Lcom/shrivatsav/monomail/security/EncryptedStorage;
+Lin/devh/mail/security/SecurityUtil;
+HSPLin/devh/mail/security/SecurityUtil;->**(**)**
+Lin/devh/mail/security/EncryptedStorage;
 
 # ── Database / SQLCipher / Room ───────────────────────────────────────
-Lcom/shrivatsav/monomail/data/local/AppDatabase;
-HSPLcom/shrivatsav/monomail/data/local/AppDatabase;->**(**)**
-Lcom/shrivatsav/monomail/data/local/AppDatabase_Impl;
-Lcom/shrivatsav/monomail/data/local/EmailDao_Impl;
-Lcom/shrivatsav/monomail/data/local/ThreadDao_Impl;
-Lcom/shrivatsav/monomail/data/local/Converters;
+Lin/devh/mail/data/local/AppDatabase;
+HSPLin/devh/mail/data/local/AppDatabase;->**(**)**
+Lin/devh/mail/data/local/AppDatabase_Impl;
+Lin/devh/mail/data/local/EmailDao_Impl;
+Lin/devh/mail/data/local/ThreadDao_Impl;
+Lin/devh/mail/data/local/Converters;
 Lnet/zetetic/database/sqlcipher/SupportOpenHelperFactory;
 Lnet/zetetic/database/sqlcipher/SupportOpenHelper;
 Lnet/zetetic/database/sqlcipher/SQLiteDatabase;
 Lnet/zetetic/database/sqlcipher/LoadLibrary;
 
 # ── Settings / DataStore ──────────────────────────────────────────────
-Lcom/shrivatsav/monomail/data/settings/SettingsDataStore;
-HSPLcom/shrivatsav/monomail/data/settings/SettingsDataStore;->**(**)**
-Lcom/shrivatsav/monomail/data/settings/AppSettings;
-Lcom/shrivatsav/monomail/data/settings/FontScale;
-Lcom/shrivatsav/monomail/data/settings/ThemeMode;
-Lcom/shrivatsav/monomail/data/settings/SwipeAction;
+Lin/devh/mail/data/settings/SettingsDataStore;
+HSPLin/devh/mail/data/settings/SettingsDataStore;->**(**)**
+Lin/devh/mail/data/settings/AppSettings;
+Lin/devh/mail/data/settings/FontScale;
+Lin/devh/mail/data/settings/ThemeMode;
+Lin/devh/mail/data/settings/SwipeAction;
 
 # ── Repository / Provider Factory ─────────────────────────────────────
-Lcom/shrivatsav/monomail/data/repository/EmailRepository;
-Lcom/shrivatsav/monomail/di/AppModule;
-Lcom/shrivatsav/monomail/di/DatabaseModule;
-Lcom/shrivatsav/monomail/di/PushModule;
+Lin/devh/mail/data/repository/EmailRepository;
+Lin/devh/mail/di/AppModule;
+Lin/devh/mail/di/DatabaseModule;
+Lin/devh/mail/di/PushModule;
 
 # ── DI Modules ────────────────────────────────────────────────────────
-Lcom/shrivatsav/monomail/di/AppModule_ProvideProviderFactoryFactory;
-Lcom/shrivatsav/monomail/di/AppModule_ProvideAccountManagerFactory;
-Lcom/shrivatsav/monomail/di/AppModule_ProvideAuthManagerFactory;
-Lcom/shrivatsav/monomail/di/AppModule_ProvideSettingsDataStoreFactory;
-Lcom/shrivatsav/monomail/di/AppModule_ProvideEmailRepositoryFactory;
+Lin/devh/mail/di/AppModule_ProvideProviderFactoryFactory;
+Lin/devh/mail/di/AppModule_ProvideAccountManagerFactory;
+Lin/devh/mail/di/AppModule_ProvideAuthManagerFactory;
+Lin/devh/mail/di/AppModule_ProvideSettingsDataStoreFactory;
+Lin/devh/mail/di/AppModule_ProvideEmailRepositoryFactory;
 
 # ── Compose Theme / Fonts ─────────────────────────────────────────────
-Lcom/shrivatsav/monomail/ui/theme/ThemeKt;
-HSPLcom/shrivatsav/monomail/ui/theme/ThemeKt;->MonoMailTheme(**)**
-Lcom/shrivatsav/monomail/ui/theme/FontFamiliesKt;
-Lcom/shrivatsav/monomail/ui/theme/TypeKt;
+Lin/devh/mail/ui/theme/ThemeKt;
+HSPLin/devh/mail/ui/theme/ThemeKt;->MonoMailTheme(**)**
+Lin/devh/mail/ui/theme/FontFamiliesKt;
+Lin/devh/mail/ui/theme/TypeKt;
 
 # ── Navigation / NavGraph ─────────────────────────────────────────────
-Lcom/shrivatsav/monomail/ui/navigation/NavGraphKt;
-HSPLcom/shrivatsav/monomail/ui/navigation/NavGraphKt;->NavGraph(**)**
-Lcom/shrivatsav/monomail/ui/navigation/Screen;
+Lin/devh/mail/ui/navigation/NavGraphKt;
+HSPLin/devh/mail/ui/navigation/NavGraphKt;->NavGraph(**)**
+Lin/devh/mail/ui/navigation/Screen;
 
 # ── Inbox Screen & ViewModel ──────────────────────────────────────────
-Lcom/shrivatsav/monomail/ui/screens/inbox/InboxScreenKt;
-HSPLcom/shrivatsav/monomail/ui/screens/inbox/InboxScreenKt;->InboxScreen(**)**
-Lcom/shrivatsav/monomail/ui/screens/inbox/InboxViewModel;
-Lcom/shrivatsav/monomail/ui/screens/inbox/InboxState;
-Lcom/shrivatsav/monomail/ui/screens/inbox/InboxTab;
+Lin/devh/mail/ui/screens/inbox/InboxScreenKt;
+HSPLin/devh/mail/ui/screens/inbox/InboxScreenKt;->InboxScreen(**)**
+Lin/devh/mail/ui/screens/inbox/InboxViewModel;
+Lin/devh/mail/ui/screens/inbox/InboxState;
+Lin/devh/mail/ui/screens/inbox/InboxTab;
 
 # ── Sign-In Flow ──────────────────────────────────────────────────────
 
 # ── Background Worker ─────────────────────────────────────────────────
-Lcom/shrivatsav/monomail/data/worker/ActionQueueManager;
-HSPLcom/shrivatsav/monomail/data/worker/ActionQueueManager;->**(**)**
-Lcom/shrivatsav/monomail/worker/EmailSyncWorker;
-Lcom/shrivatsav/monomail/worker/GraphSubscriptionRenewalWorker;
+Lin/devh/mail/data/worker/ActionQueueManager;
+HSPLin/devh/mail/data/worker/ActionQueueManager;->**(**)**
+Lin/devh/mail/worker/EmailSyncWorker;
+Lin/devh/mail/worker/GraphSubscriptionRenewalWorker;
 
 # ── Compose / UI Framework Critical Paths ─────────────────────────────
 Landroidx/compose/runtime/ComposerKt;
