@@ -41,6 +41,7 @@ class LocalMedia(context: Context) {
     private var proximity: PowerManager.WakeLock? = null
     var route: AudioRoute = AudioRoute.Speaker; private set
     private var released = false
+    var onCameraError: (String) -> Unit = {}
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
@@ -70,16 +71,26 @@ class LocalMedia(context: Context) {
     /** Starts the camera (creating it on first use). Returns false if there is none. */
     fun startCamera(): Boolean {
         if (released) return false
+        if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onCameraError("Camera permission is off"); return false
+        }
         if (cameraTrack == null) {
             val en = Camera2Enumerator(app)
             val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) == frontCamera } ?: en.deviceNames.firstOrNull() ?: return false
             cameraHelper = SurfaceTextureHelper.create("cam", egl.eglBaseContext)
             cameraSource = factory.createVideoSource(false)
-            camera = en.createCapturer(name, null) as? CameraVideoCapturer ?: return false
+            camera = en.createCapturer(name, object : CameraVideoCapturer.CameraEventsHandler {
+                override fun onCameraError(errorDescription: String?) { onCameraError("Camera error: $errorDescription") }
+                override fun onCameraDisconnected() { onCameraError("Camera disconnected") }
+                override fun onCameraFreezed(errorDescription: String?) { onCameraError("Camera froze") }
+                override fun onCameraOpening(cameraName: String?) {}
+                override fun onFirstFrameAvailable() {}
+                override fun onCameraClosed() {}
+            }) as? CameraVideoCapturer ?: return false
             camera!!.initialize(cameraHelper, app, cameraSource!!.capturerObserver)
             cameraTrack = factory.createVideoTrack("cam", cameraSource)
         }
-        runCatching { camera?.startCapture(1280, 720, 30) }
+        runCatching { camera?.startCapture(1280, 720, 30) }.onFailure { onCameraError("Couldn't start the camera"); return false }
         cameraTrack?.setEnabled(true)
         return true
     }
