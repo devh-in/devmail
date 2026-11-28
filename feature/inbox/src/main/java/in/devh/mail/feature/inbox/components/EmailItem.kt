@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import `in`.devh.mail.ui.theme.cornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -82,16 +85,8 @@ fun EmailItem(
 ) {
     val isUnread = !thread.isRead
     val senderInitial = thread.from.firstOrNull()?.uppercase() ?: "?"
-    val unreadShape = if (isUnread) {
-        val r = cornerShape(14.dp)
-        when (unreadPosition) {
-            UnreadPosition.SOLO   -> r
-            UnreadPosition.TOP    -> RoundedCornerShape(r.topStart, r.topEnd, CornerSize(0.dp), CornerSize(0.dp))
-            UnreadPosition.MIDDLE -> RoundedCornerShape(CornerSize(0.dp), CornerSize(0.dp), CornerSize(0.dp), CornerSize(0.dp))
-            UnreadPosition.BOTTOM -> RoundedCornerShape(CornerSize(0.dp), CornerSize(0.dp), r.bottomEnd, r.bottomStart)
-        }
-    } else null
-    val verticalPad = if (compactMode) 7.dp else 11.dp
+    val unreadShape: androidx.compose.ui.graphics.Shape? = null
+    val verticalPad = if (compactMode) 8.dp else 13.dp
     val hapticFeedback = LocalHapticFeedback.current
     val avatarClickAction = if (selection.isBulkMode) selection.onSelectToggle else onClick
     val interactionSource = remember { MutableInteractionSource() }
@@ -107,17 +102,7 @@ fun EmailItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(
-                start = 8.dp, end = 8.dp,
-                top = if (isUnread) when (unreadPosition) {
-                    UnreadPosition.SOLO, UnreadPosition.TOP -> 8.dp
-                    else -> 0.dp
-                } else 0.dp,
-                bottom = if (isUnread) when (unreadPosition) {
-                    UnreadPosition.SOLO, UnreadPosition.BOTTOM -> 8.dp
-                    else -> 0.dp
-                } else 0.dp
-            )
+            .padding(horizontal = 4.dp)
             .then(
                 if (unreadShape != null)
                     Modifier
@@ -147,6 +132,7 @@ fun EmailItem(
         Box {
             SenderAvatar(
                 senderInitial = senderInitial,
+                seed = thread.fromEmail.ifBlank { thread.from },
                 isSelected = selection.isSelected,
                 isBulkMode = selection.isBulkMode,
                 onClick = avatarClickAction,
@@ -173,7 +159,7 @@ fun EmailItem(
 
 @Composable
 private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24HourTime: Boolean) {
-    val senderWeight = if (isUnread) FontWeight.ExtraBold else FontWeight.Medium
+    val senderWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,14 +195,30 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
+        if (thread.isStarred) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = "Starred",
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         Text(
             text = formatTimestamp(thread.date, use24HourTime),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface.copy(
-                alpha = if (isUnread) 0.85f else MonoOpacity.tertiary
-            )
+            color = if (isUnread) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.tertiary)
         )
+        if (isUnread) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+            )
+        }
     }
 }
 
@@ -247,18 +249,23 @@ private fun EmailItemSnippet(thread: EmailThread, compactMode: Boolean) {
 @Composable
 private fun SenderAvatar(
     senderInitial: String,
+    seed: String = senderInitial,
     isSelected: Boolean = false,
     isBulkMode: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val hue = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val avatarBg = Color.hsl(hue, 0.42f, if (dark) 0.26f else 0.86f)
+    val avatarFg = Color.hsl(hue, 0.55f, if (dark) 0.86f else 0.26f)
     val avatarModifier = modifier
-        .size(40.dp)
+        .size(44.dp)
         .clip(CircleShape)
     Box(
         modifier = avatarModifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(avatarBg)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -272,8 +279,9 @@ private fun SenderAvatar(
         ) {
             Text(
                 text = senderInitial,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = avatarFg
             )
         }
         AnimatedVisibility(

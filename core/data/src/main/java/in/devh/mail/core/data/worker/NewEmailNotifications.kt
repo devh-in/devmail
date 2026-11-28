@@ -121,7 +121,7 @@ fun showNewEmailNotification(
     val cleanSnippet = thread.snippet.replace(Regex("\\bOn\\s+[A-Z][a-z]{2},.*?wrote:.*"), "").trim()
     val channelId = NotificationChannelManager.channelIdFor(account.id, profile)
     val builder = NotificationCompat.Builder(context, channelId)
-        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_leaf)
+        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_mail)
         .setContentTitle(thread.from)
         .setContentText(thread.subject)
         .setStyle(
@@ -181,7 +181,7 @@ private fun postGroupSummary(
     }
     if (count == 0) return
     val summary = NotificationCompat.Builder(context, channelId)
-        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_leaf)
+        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_mail)
         .setContentTitle("Devmail")
         .setContentText(if (count == 1) "1 new message" else "$count new messages")
         .setSubText(account.email)

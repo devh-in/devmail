@@ -95,7 +95,7 @@ internal fun ensureBodyBackfillDoneChannel(context: Context) {
 @SuppressLint("NewApi")
 internal fun buildBodyBackfillNotification(context: Context, completed: Int, total: Int, folder: String? = null): Notification {
     val builder = Notification.Builder(context, BODY_BACKFILL_CHANNEL_ID)
-        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_leaf)
+        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_mail)
         .setContentTitle(if (folder != null) "Downloading $folder content" else "Downloading email content")
         .setContentText(if (total > 0) "$completed of $total" else "Starting...")
         .setOngoing(true)
@@ -142,7 +142,7 @@ internal fun buildBodyBackfillDoneNotification(context: Context): Notification {
         )
     }
     val builder = Notification.Builder(context, BODY_BACKFILL_DONE_CHANNEL_ID)
-        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_leaf)
+        .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_mail)
         .setContentTitle("Email content downloaded")
         .setContentText("All email content is now available offline")
         .setContentIntent(contentIntent)
