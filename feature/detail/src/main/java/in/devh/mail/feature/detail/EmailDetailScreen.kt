@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Archive
@@ -913,6 +914,8 @@ private fun MessageBodyContent(
         extractVerificationCode(email.subject, safeBodyText, bodyIsHtml)
     }
     if (verificationCode != null) VerificationCodeBanner(verificationCode)
+    val callLink = remember(email.id, rawBodyText) { CALL_LINK.find(rawBodyText)?.value }
+    if (callLink != null) JoinCallBanner(callLink)
     if (config.deferHeavy) {
         Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -2126,6 +2129,35 @@ private fun VerificationCodeBanner(code: String) {
                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(code))
                 android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show()
             }) { Text("Copy") }
+        }
+    }
+}
+
+
+/** Opens a calls.devh.in link; the app's navigation provides an in-app handler. */
+val LocalCallLinkHandler = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+
+private val CALL_LINK = Regex("""https://calls\.devh\.in/c/[A-Za-z0-9-]+""")
+
+@Composable
+private fun JoinCallBanner(link: String) {
+    val handler = LocalCallLinkHandler.current
+    Surface(
+        shape = cornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Call invitation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
+                Text("calls.devh.in", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            androidx.compose.material3.Button(onClick = { handler(link) }, shape = cornerShape(16.dp)) { Text("Join") }
         }
     }
 }
