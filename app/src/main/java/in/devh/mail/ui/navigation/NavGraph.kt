@@ -70,6 +70,9 @@ sealed class Screen(val route: String) {
         fun createRoute(prefillEmail: String? = null): String =
             if (prefillEmail == null) "imap_setup" else "imap_setup?prefillEmail=${Uri.encode(prefillEmail)}"
     }
+    object Calls        : Screen("calls?url={url}") {
+        fun createRoute(url: String? = null): String = if (url == null) "calls" else "calls?url=${Uri.encode(url)}"
+    }
     object Inbox        : Screen("inbox")
     object ThreadDetail : Screen("thread/{accountId}/{threadId}?focusedId={focusedId}") {
         fun createRoute(accountId: String, threadId: String, focusedId: String? = null): String {
@@ -168,7 +171,7 @@ private fun ReauthDialog(
 
 private fun routeType(route: String?): String = when {
     route?.startsWith("compose") == true -> "compose"
-    route?.startsWith("thread") == true || route?.startsWith("settings") == true -> "thread"
+    route?.startsWith("thread") == true || route?.startsWith("settings") == true || route?.startsWith("calls") == true -> "thread"
     else -> ""
 }
 
@@ -300,6 +303,7 @@ fun NavGraph(
                                 viewModel = vm,
                                 userProfile = activeAccount,
                                 navActions = InboxNavActions(
+                                    onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
                                         selectedThreadId = threadId
@@ -456,6 +460,11 @@ fun NavGraph(
                 )
             ) { _ ->
                 val vm: EmailDetailViewModel = hiltViewModel()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    `in`.devh.mail.feature.detail.LocalCallLinkHandler provides { url ->
+                        navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
+                    }
+                ) {
                 EmailDetailScreen(
                     viewModel = vm,
                     onBack    = { navController.popBackStack() },
@@ -491,6 +500,18 @@ fun NavGraph(
                             Screen.AttachmentViewer.createRoute(vm.accountId, messageId, attachmentId, mimeType, name)
                         )
                     }
+                )
+                }
+            }
+            composable(
+                route = Screen.Calls.route,
+                arguments = listOf(
+                    navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }
+                )
+            ) { entry ->
+                `in`.devh.mail.ui.calls.CallsScreen(
+                    startUrl = entry.arguments?.getString("url"),
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

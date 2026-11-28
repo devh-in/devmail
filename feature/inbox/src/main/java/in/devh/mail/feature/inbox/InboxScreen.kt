@@ -71,7 +71,8 @@ data class InboxNavActions(
     val onSettings: () -> Unit = {},
     val onAddAccount: () -> Unit = {},
     val onScheduledClick: () -> Unit = {},
-    val onNavigateToImapSetup: (String?, String?) -> Unit = { _, _ -> }
+    val onNavigateToImapSetup: (String?, String?) -> Unit = { _, _ -> },
+    val onCalls: () -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -829,7 +830,8 @@ fun InboxScreen(
                     onBackToProfile = { activeModal = ModalType.PROFILE },
                     onSettings = { activeModal = null; navActions.onSettings() },
                     onNavigateToImapSetup = navActions.onNavigateToImapSetup,
-                    onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) }
+                    onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) },
+                    onCalls = { activeModal = null; navActions.onCalls() }
                 ),
                 unifiedInboxEnabled = unifiedInboxEnabled
             )
