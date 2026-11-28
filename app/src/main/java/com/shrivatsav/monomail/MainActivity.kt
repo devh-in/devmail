@@ -98,7 +98,8 @@ class MainActivity : ComponentActivity() {
                     themeMode = settings.themeMode.name,
                     useSystemFont = settings.useSystemFont,
                     cornerStyle = settings.cornerStyle.name,
-                    monochrome = settings.monochromeTheme
+                    monochrome = settings.monochromeTheme,
+                    dynamicColor = settings.dynamicColor
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         NavGraph(

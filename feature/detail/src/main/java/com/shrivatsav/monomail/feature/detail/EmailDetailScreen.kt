@@ -82,6 +82,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -830,6 +833,21 @@ private fun MessageBodyContent(
     onFetchAttachment: suspend (String, String) -> ByteArray?,
     onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit
 ) {
+    // Text / HTML / HTML + images, like the webmail. Images stay blocked unless asked for.
+    var viewMode by remember(email.id) {
+        mutableStateOf(if (config.loadRemoteImages) BodyViewMode.HTML_IMAGES else BodyViewMode.HTML)
+    }
+    val rawBodyText = safeBodyText
+    val rawBodyIsHtml = bodyIsHtml
+    @Suppress("NAME_SHADOWING")
+    val safeBodyText = if (rawBodyIsHtml && viewMode == BodyViewMode.TEXT) {
+        remember(rawBodyText) {
+            androidx.core.text.HtmlCompat.fromHtml(rawBodyText, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY)
+                .toString().trim()
+        }
+    } else rawBodyText
+    @Suppress("NAME_SHADOWING")
+    val bodyIsHtml = rawBodyIsHtml && viewMode != BodyViewMode.TEXT
     var showQuotedText by remember { mutableStateOf(false) }
     val hasQuotedText = remember(safeBodyText) { hasQuotedTextBlock(safeBodyText) }
     if (showSender) {
@@ -844,8 +862,8 @@ private fun MessageBodyContent(
         )
         Spacer(modifier = Modifier.height(8.dp))
     }
-    var showRemoteImages by remember { mutableStateOf(false) }
-    RemoteImagesBanner(config.loadRemoteImages, showRemoteImages, bodyIsHtml) { showRemoteImages = true }
+    val showRemoteImages = viewMode == BodyViewMode.HTML_IMAGES
+    if (rawBodyIsHtml) BodyViewModeSwitch(viewMode) { viewMode = it }
     val textColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.onBackground.toArgb())
     val linkColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.primary.toArgb())
     val useOverviewScaling = remember(safeBodyText, bodyIsHtml) {
@@ -864,7 +882,6 @@ private fun MessageBodyContent(
         config.fontScaleMultiplier,
         showQuotedText,
         config.showInlineImages,
-        config.loadRemoteImages,
         showRemoteImages,
         config.emailTheme,
         useOverviewScaling,
@@ -880,7 +897,7 @@ private fun MessageBodyContent(
                 HtmlBuildParams(
                     showQuotedText,
                     config.showInlineImages,
-                    config.loadRemoteImages,
+                    false, // the Text/HTML/HTML+images switch decides, seeded from the global setting
                     showRemoteImages,
                     useOverviewScaling,
                     emailZoomFactor,
@@ -899,7 +916,7 @@ private fun MessageBodyContent(
         htmlContent,
         config.emailTheme,
         useOverviewScaling,
-        allowRemoteImages = config.loadRemoteImages || showRemoteImages
+        allowRemoteImages = showRemoteImages
     )
     if (hasQuotedText) {
         QuotedTextToggle(showQuotedText) { showQuotedText = !showQuotedText }
@@ -1062,27 +1079,21 @@ private fun CcBccDetails(email: Email) {
     }
 }
 
+private enum class BodyViewMode(val label: String) { TEXT("Text"), HTML("HTML"), HTML_IMAGES("HTML + images") }
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun RemoteImagesBanner(
-    loadRemoteImages: Boolean,
-    showRemoteImages: Boolean,
-    bodyIsHtml: Boolean,
-    onShow: () -> Unit
-) {
-    if (!loadRemoteImages && !showRemoteImages && bodyIsHtml) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f), cornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Remote images blocked",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+private fun BodyViewModeSwitch(selected: BodyViewMode, onSelect: (BodyViewMode) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        BodyViewMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index, BodyViewMode.entries.size),
+                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
             )
-            TextButton(onClick = onShow) { Text("Show images", style = MaterialTheme.typography.labelSmall) }
         }
     }
 }
