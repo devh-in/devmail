@@ -74,6 +74,27 @@ internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, mod
     DisposableEffect(view) { val v = view; onDispose { runCatching { v?.release() } } }
 }
 
+/** Tells "no frames from the camera" apart from "frames captured but not drawn". */
+@Composable
+internal fun CameraDiag(media: LocalMedia, modifier: Modifier = Modifier) {
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(media) {
+        var last = -1L
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            val n = media.framesCaptured
+            text = when {
+                media.capturerStarted == false -> "Camera failed to start"
+                n == 0L -> "Waiting for camera frames…"
+                n == last -> "Camera frozen ($n frames)"
+                else -> ""
+            }
+            last = n
+        }
+    }
+    if (text.isNotEmpty()) Text(text, color = Color(0xFFFFD180), style = MaterialTheme.typography.labelSmall, modifier = modifier)
+}
+
 private data class Tile(
     val id: String, val name: String, val track: VideoTrack?, val camOn: Boolean, val micOn: Boolean, val hand: Boolean,
     val self: Boolean, val screen: Boolean = false, val host: Boolean = false, val speaking: Boolean = false,
@@ -293,6 +314,7 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
     ) {
         if (t.camOn && t.track != null) {
             VideoSurface(t.track, client.egl, mirror = t.self && !t.screen && client.state.value.frontCamera, modifier = Modifier.fillMaxSize(), fit = t.screen)
+            if (t.self && !t.screen) CameraDiag(client.media, Modifier.align(Alignment.TopStart).padding(8.dp))
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 AvatarCircle(photoUrl = null, displayName = t.name, size = if (compact) 44.dp else 76.dp, textStyle = MaterialTheme.typography.titleLarge)
