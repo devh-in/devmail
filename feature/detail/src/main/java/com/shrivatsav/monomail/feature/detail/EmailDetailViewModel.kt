@@ -6,8 +6,6 @@ import androidx.lifecycle.viewModelScope
 import android.util.Log
 import com.shrivatsav.monomail.core.data.auth.AuthManager
 import com.shrivatsav.monomail.data.model.Email
-import com.shrivatsav.monomail.data.pgp.PgpDecryptionResult
-import com.shrivatsav.monomail.data.pgp.PgpManager
 import com.shrivatsav.monomail.core.data.repository.EmailRepository
 import com.shrivatsav.monomail.core.data.settings.EmailTheme
 import com.shrivatsav.monomail.core.data.settings.FontScale
@@ -53,7 +51,6 @@ sealed class EmailDetailState {
 class EmailDetailViewModel @Inject constructor(
     private val repository: EmailRepository,
     private val settingsDataStore: SettingsDataStore,
-    private val pgpManager: PgpManager,
     private val authManager: AuthManager,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -95,9 +92,6 @@ class EmailDetailViewModel @Inject constructor(
 
     private val _isLoading = kotlinx.coroutines.flow.MutableStateFlow(true)
     private val _error = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-
-    private val _decryptedBodies = MutableStateFlow<Map<String, PgpDecryptionResult>>(emptyMap())
-    val decryptedBodies: StateFlow<Map<String, PgpDecryptionResult>> = _decryptedBodies.asStateFlow()
 
     val fontScaleMultiplier: StateFlow<Float> = settingsDataStore.settingsFlow
         .map { settings ->
@@ -253,30 +247,6 @@ class EmailDetailViewModel @Inject constructor(
                     }
                 }
             }
-        }
-        viewModelScope.launch {
-            state
-                .map { s -> if (s is EmailDetailState.Success) s.emails.map { it.id to it.body } else emptyList() }
-                .distinctUntilChanged()
-                .collect { idsAndBodies ->
-                    val currentIds = idsAndBodies.map { it.first }.toSet()
-                    val decrypted = _decryptedBodies.value.filterKeys { it in currentIds }.toMutableMap()
-                    for ((id, body) in idsAndBodies) {
-                        if (decrypted.containsKey(id)) continue
-                        try {
-                            val isPgp = withContext(Dispatchers.Default) { pgpManager.isPgpMessage(body) }
-                            if (isPgp) {
-                                val result = withContext(Dispatchers.Default) { pgpManager.decryptBody(body) }
-                                if (result != null) {
-                                    decrypted[id] = result
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.e("EmailDetailVM", "PGP processing failed for $id", e)
-                        }
-                    }
-                    _decryptedBodies.value = decrypted
-                }
         }
     }
 

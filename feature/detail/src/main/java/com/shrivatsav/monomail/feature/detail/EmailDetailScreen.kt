@@ -112,7 +112,6 @@ import com.shrivatsav.monomail.data.model.EmailAttachmentInfo
 import com.shrivatsav.monomail.data.model.Email
 import com.shrivatsav.monomail.core.data.settings.EmailTheme
 
-import com.shrivatsav.monomail.data.pgp.PgpDecryptionResult
 import com.shrivatsav.monomail.util.normalizeEmailBody
 import com.shrivatsav.monomail.util.stripUnsafeHtml
 import com.shrivatsav.monomail.util.blockRemoteImageSources
@@ -159,7 +158,6 @@ fun EmailDetailScreen(
     val showInlineAttachments by viewModel.showInlineAttachments.collectAsState()
     val state by viewModel.state.collectAsState()
     val isStarred by viewModel.isStarred.collectAsState()
-    val decryptedBodies by viewModel.decryptedBodies.collectAsState()
     val isDeveloperMode by viewModel.isDeveloperMode.collectAsState()
     val use24HourTime by viewModel.use24HourTime.collectAsState()
     val currentUserEmail by viewModel.currentUserEmail.collectAsState()
@@ -247,7 +245,6 @@ fun EmailDetailScreen(
                 isDeveloperMode = isDeveloperMode,
                 currentUserEmail = currentUserEmail
             ),
-            decryptedBodies = decryptedBodies,
             onReply = onReply,
             onForward = onForward,
             onFetchAttachment = onFetchAttachment,
@@ -277,7 +274,6 @@ private fun DetailContent(
     state: EmailDetailState,
     padding: androidx.compose.foundation.layout.PaddingValues,
     config: EmailDisplayConfig,
-    decryptedBodies: Map<String, PgpDecryptionResult>,
     onReply: (to: String, subject: String, body: String, threadId: String, messageId: String) -> Unit,
     onForward: (subject: String, body: String, threadId: String, messageId: String) -> Unit,
     onFetchAttachment: suspend (String, String) -> ByteArray?,
@@ -371,7 +367,7 @@ private fun DetailContent(
                         }
                     } else {
                         val latestEmail = emails.lastOrNull() ?: return@Crossfade
-                        val latestBody = decryptedBodies[latestEmail.id]?.decryptedBody ?: latestEmail.body
+                        val latestBody = latestEmail.body
                         val myEmail = config.currentUserEmail
                         val replyTarget = emails.lastOrNull {
                             it.fromEmail.isNotBlank() && !it.fromEmail.equals(myEmail, ignoreCase = true)
@@ -381,7 +377,6 @@ private fun DetailContent(
                         ThreadConversationContent(
                             items = items,
                             emails = emails,
-                            decryptedBodies = decryptedBodies,
                             modifier = Modifier.fillMaxSize(),
                             config = config,
                             onReply = {
@@ -420,7 +415,6 @@ private fun DetailContent(
 fun ThreadConversationContent(
     items: List<ThreadListItem>,
     emails: List<Email>,
-    decryptedBodies: Map<String, PgpDecryptionResult> = emptyMap(),
     modifier: Modifier = Modifier,
     config: EmailDisplayConfig = EmailDisplayConfig(),
     onReply: () -> Unit = {},
@@ -493,7 +487,6 @@ fun ThreadConversationContent(
                             isExpanded = isExpanded,
                             onToggleExpand = { expandedMap[email.id] = !isExpanded },
                             config = config,
-                            decryptedBodies = decryptedBodies,
                             onFetchAttachment = onFetchAttachment,
                             onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
                             onStar = { onStarMessage(email.id, email.isStarred) },
@@ -503,7 +496,6 @@ fun ThreadConversationContent(
                     } else {
                         MessageBody(
                             email = email,
-                            decryptedResult = decryptedBodies[email.id],
                             config = config,
                             onFetchAttachment = onFetchAttachment,
                             onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
@@ -593,7 +585,6 @@ private fun ConversationEmailItem(
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
     config: EmailDisplayConfig,
-    decryptedBodies: Map<String, PgpDecryptionResult>,
     onFetchAttachment: suspend (String, String) -> ByteArray?,
     onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit,
     onStar: () -> Unit,
@@ -719,14 +710,13 @@ private fun ConversationEmailItem(
             enter = fadeIn(tween(200)) + expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)),
             exit = fadeOut(tween(150)) + shrinkVertically(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 400f))
         ) {
-            ConversationEmailBody(email, index, config, decryptedBodies, onFetchAttachment, onNavigateToAttachmentViewer)
+            ConversationEmailBody(email, index, config, onFetchAttachment, onNavigateToAttachmentViewer)
         }
     }
 }
 @Composable
 private fun ConversationEmailBody(
     email: Email, index: Int, config: EmailDisplayConfig,
-    decryptedBodies: Map<String, PgpDecryptionResult>,
     onFetchAttachment: suspend (String, String) -> ByteArray?,
     onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit
 ) {
@@ -744,7 +734,6 @@ private fun ConversationEmailBody(
             CcBccBlock(email)
             MessageBody(
                 email = email,
-                decryptedResult = decryptedBodies[email.id],
                 config = config,
                 onFetchAttachment = onFetchAttachment,
                 onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
@@ -814,7 +803,6 @@ private fun CcBccBlock(email: Email) {
 @Composable
 private fun MessageBody(
     email: Email,
-    decryptedResult: PgpDecryptionResult? = null,
     config: EmailDisplayConfig,
     onFetchAttachment: suspend (String, String) -> ByteArray?,
     onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit = { _, _, _, _ -> },
@@ -822,35 +810,15 @@ private fun MessageBody(
     messageCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val isEncryptedBlob = isEncryptedBlob(email)
-    val normalizedBody = if (isEncryptedBlob) {
-        normalizeEmailBody("", bodyIsHtml = false)
-    } else {
-        normalizeEmailBody(decryptedResult?.decryptedBody ?: email.body, email.bodyIsHtml)
-    }
+    val normalizedBody = normalizeEmailBody(email.body, email.bodyIsHtml)
     val bodyText = normalizedBody.text
-    val bodyIsHtml = !isEncryptedBlob && normalizedBody.isHtml
+    val bodyIsHtml = normalizedBody.isHtml
     val safeBodyText = if (bodyIsHtml) stripUnsafeHtml(bodyText) else bodyText
     Column(modifier = modifier) {
-        EncryptionBadge(decryptedResult)
-        if (isEncryptedBlob) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp)) {
-                Text(
-                    text = "Decrypting…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
-            return
-        }
         MessageBodyContent(email, safeBodyText, bodyIsHtml, config, showSender, messageCount, onFetchAttachment, onNavigateToAttachmentViewer)
     }
 }
 
-private fun isEncryptedBlob(email: Email): Boolean =
-    email.body.startsWith("-----BEGIN PGP MESSAGE-----") ||
-            email.body.contains("multipart/encrypted;") ||
-            email.body.contains("multipart/encrypted\r\n")
 @Composable
 private fun MessageBodyContent(
     email: Email,
@@ -954,46 +922,6 @@ private fun hasQuotedTextBlock(body: String): Boolean =
             body.contains("appendonsend", ignoreCase = true) ||
             body.contains("divRplyFwdMsg", ignoreCase = true) ||
             (body.contains("On ", ignoreCase = true) && body.contains(" wrote:", ignoreCase = true))
-
-@Composable
-private fun EncryptionBadge(decryptedResult: PgpDecryptionResult?) {
-    if (decryptedResult == null) return
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), cornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Lock,
-            contentDescription = "Encrypted",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = "Encrypted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        val sigs = decryptedResult.signatures
-        if (!sigs.isNullOrEmpty()) {
-            Spacer(modifier = Modifier.width(12.dp))
-            sigs.forEach { sig ->
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = if (sig.isValid) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
-                    contentDescription = if (sig.isValid) "Valid signature" else "Invalid signature",
-                    tint = if (sig.isValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = sig.signer,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun SenderInfoSection(email: Email, messageCount: Int, use24HourTime: Boolean) {

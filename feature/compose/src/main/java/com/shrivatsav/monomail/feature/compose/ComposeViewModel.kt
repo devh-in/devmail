@@ -9,8 +9,6 @@ import com.shrivatsav.monomail.ScheduledEmailEvent
 import com.shrivatsav.monomail.SentEmailEvent
 import com.shrivatsav.monomail.core.data.auth.AuthManager
 import com.shrivatsav.monomail.data.model.EmailAttachment
-import com.shrivatsav.monomail.data.pgp.PgpManager
-import com.shrivatsav.monomail.data.pgp.PgpKeyInfo
 import com.shrivatsav.monomail.core.network.provider.SendAsAlias
 import com.shrivatsav.monomail.core.data.repository.EmailContact
 import com.shrivatsav.monomail.core.data.repository.EmailRepository
@@ -56,10 +54,6 @@ data class ComposeUiState(
     val showConfirmSendDialog: Boolean = false,
     val showSchedulePicker: Boolean = false,
     val scheduledAt: Long? = null,
-    val encryptEnabled: Boolean = false,
-    val signEnabled: Boolean = false,
-    val hasEncryptionKeys: Boolean = false,
-    val hasSigningKeys: Boolean = false,
     val unifiedMode: Boolean = false,
     val allAccounts: List<com.shrivatsav.monomail.core.data.auth.UserProfile> = emptyList(),
     val currentDraftId: String? = null
@@ -72,8 +66,6 @@ class ComposeViewModel @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val sentEmailEvents: MutableSharedFlow<SentEmailEvent>,
     private val scheduledEmailEvents: MutableSharedFlow<ScheduledEmailEvent>,
-    private val pgpManager: PgpManager,
-    private val pgpKeyManager: com.shrivatsav.monomail.data.pgp.PgpKeyManager,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -124,14 +116,6 @@ class ComposeViewModel @Inject constructor(
     private var confirmBeforeSending = false
 
     init {
-        viewModelScope.launch {
-            val encKeys = pgpManager.getAvailableEncryptionKeys()
-            val sigKeys = pgpManager.getAvailableSigningKeys()
-            _state.value = _state.value.copy(
-                hasEncryptionKeys = encKeys.isNotEmpty(),
-                hasSigningKeys = sigKeys.isNotEmpty()
-            )
-        }
         viewModelScope.launch {
             settingsDataStore.settingsFlow.collect { settings ->
                 confirmBeforeSending = settings.confirmBeforeSending
@@ -219,14 +203,6 @@ class ComposeViewModel @Inject constructor(
 
     fun dismissFromDropdown() {
         _state.value = _state.value.copy(showFromDropdown = false)
-    }
-
-    fun toggleEncrypt() {
-        _state.value = _state.value.copy(encryptEnabled = !_state.value.encryptEnabled)
-    }
-
-    fun toggleSign() {
-        _state.value = _state.value.copy(signEnabled = !_state.value.signEnabled)
     }
 
     fun updateTo(value: String) {
@@ -372,9 +348,7 @@ class ComposeViewModel @Inject constructor(
                     append("</blockquote>")
                 }
             }
-            val finalBody = if (current.encryptEnabled || current.signEnabled) {
-                applyPgp(current, fullBody) ?: return@launch
-            } else fullBody
+            val finalBody = fullBody
 
             if (settings.undoSendEnabled) {
                 val pendingId = repository.stagePendingSend(
@@ -459,9 +433,7 @@ class ComposeViewModel @Inject constructor(
                     append("</blockquote>")
                 }
             }
-            val finalBody = if (current.encryptEnabled || current.signEnabled) {
-                applyPgp(current, fullBody) ?: return@launch
-            } else fullBody
+            val finalBody = fullBody
 
             val cachedAttachments = repository.copyAttachmentsToCache(
                 "schedule_${System.currentTimeMillis()}",
@@ -487,52 +459,6 @@ class ComposeViewModel @Inject constructor(
             current.currentDraftId?.let { repository.deleteDraft(it, current.accountId) }
             _state.value = _state.value.copy(isSent = true, currentDraftId = null)
         }
-    }
-
-    /** Apply PGP encryption and/or signing. Returns the transformed body or null on failure (sets error). */
-    private suspend fun applyPgp(current: ComposeUiState, bodyText: String): String? {
-        return if (current.encryptEnabled) {
-            val recipients = parseRecipients(current.to, current.cc, current.bcc)
-            if (recipients.isEmpty()) {
-                _state.value = current.copy(isSending = false, error = "No valid recipient addresses for encryption")
-                return null
-            }
-            val signingFp = if (current.signEnabled) getBestSigningKey(current) else null
-            val result = if (signingFp != null) {
-                pgpManager.encryptAndSignBody(bodyText, recipients, signingFp)
-            } else {
-                pgpManager.encryptBody(bodyText, recipients)
-            }
-            if (result == null) {
-                _state.value = current.copy(
-                    isSending = false,
-                    error = "Missing PGP key for one or more recipients. Import their public key first."
-                )
-                return null
-            }
-            result.encryptedBody
-        } else if (current.signEnabled) {
-            val signingFp = getBestSigningKey(current)
-            if (signingFp == null) {
-                _state.value = current.copy(
-                    isSending = false,
-                    error = "No private key available for signing. Generate or import one in Settings > PGP Keys."
-                )
-                return null
-            }
-            pgpManager.signBody(bodyText, signingFp) ?: run {
-                _state.value = current.copy(isSending = false, error = "Failed to sign message")
-                return null
-            }
-        } else bodyText
-    }
-
-    private fun getBestSigningKey(state: ComposeUiState): String? {
-        val keys = pgpManager.getAvailableSigningKeys()
-        if (keys.isEmpty()) return null
-        val currentEmail = selectedPrimaryEmail(state)
-        val matching = keys.find { it.userId.contains(currentEmail, ignoreCase = true) }
-        return matching?.fingerprint ?: keys.first().fingerprint
     }
 
     private fun selectedPrimaryEmail(state: ComposeUiState): String =

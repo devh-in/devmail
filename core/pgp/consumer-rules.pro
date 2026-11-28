@@ -1,5 +1,3 @@
-# PgpKeyInfo is persisted as Gson JSON. Keep its annotated field metadata stable across R8 builds.
+# core:pgp now only holds SecurityUtil (credential encryption).
+# Keep generic/annotation metadata that Gson-persisted models elsewhere depend on.
 -keepattributes Signature,*Annotation*
--keepclassmembers class com.shrivatsav.monomail.data.pgp.PgpKeyInfo {
-    @com.google.gson.annotations.SerializedName <fields>;
-}

@@ -27,7 +27,6 @@ hilt = "2.59.2"
 hiltNavigationCompose = "1.2.0"
 googleServices = "4.4.2"
 firebaseMessaging = "24.1.0"
-pgpainless = "2.0.3"
 webkit = "1.12.1"
 media3 = "1.5.1"
 
@@ -105,8 +104,6 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltNavigationCompose" }
 hilt-work-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltNavigationCompose" }
 
-# PGP
-pgpainless-core = { group = "org.pgpainless", name = "pgpainless-core", version.ref = "pgpainless" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

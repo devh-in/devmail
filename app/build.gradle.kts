@@ -266,8 +266,6 @@ dependencies {
     implementation(libs.sqlcipher)
     implementation(libs.androidx.sqlite.ktx)
 
-    // PGP — PGPainless (OpenPGP encryption)
-    implementation(libs.pgpainless.core)
     implementation(libs.androidx.webkit)
 
     // Hilt

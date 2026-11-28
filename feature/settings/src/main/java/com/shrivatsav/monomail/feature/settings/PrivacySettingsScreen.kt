@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PrivacySettingsScreen(
     viewModel: SettingsViewModel,
-    onNavigateToPgpKeys: () -> Unit,
     onBack: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -25,13 +24,6 @@ internal fun PrivacySettingsScreen(
                 subtitle = "When off, external images in emails are blocked until you tap to load them",
                 checked = settings.loadRemoteImages,
                 onCheckedChange = { viewModel.setLoadRemoteImages(it) }
-            )
-            CardDivider()
-            SettingsActionRow(
-                icon = Icons.Rounded.Lock,
-                title = "PGP Encryption",
-                subtitle = "Manage encryption keys",
-                onClick = onNavigateToPgpKeys
             )
         }
     }
