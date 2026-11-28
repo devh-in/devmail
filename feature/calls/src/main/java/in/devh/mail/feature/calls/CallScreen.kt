@@ -58,6 +58,7 @@ internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, mod
             SurfaceViewRenderer(ctx).apply {
                 init(egl.eglBaseContext, null)
                 setEnableHardwareScaler(true)
+                setZOrderMediaOverlay(true)
                 view = this
             }
         },
@@ -141,6 +142,11 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
         }
     }
 
+    val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) client.toggleCam() }
+    val toggleCam = {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) client.toggleCam()
+        else camPerm.launch(android.Manifest.permission.CAMERA)
+    }
     val tiles = remember(st.peers, st.local, st.hand, st.isHost, st.netQ, st.selfId) { tilesOf(st, client.media) }
     val screens = screensOf(st, client.media)
 
@@ -161,13 +167,13 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
                 }
                 if (!st.online) {
                     Surface(shape = CircleShape, color = Color(0xFFB26A00), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
-                        Text("Reconnecting…", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                        Text(if (st.connectError.isNotBlank()) "Reconnecting… (${st.connectError})" else "Reconnecting…", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                     }
                 }
                 st.reactions.forEach { r -> key(r.key) { FloatingReaction(r.emoji, st.peers.firstOrNull { it.id == r.peer }?.name ?: if (r.peer == st.selfId) "You" else "", Modifier.align(Alignment.BottomCenter)) } }
             }
             Controls(
-                st, client,
+                st, client, toggleCam,
                 onChat = { sheet = "chat"; client.readChat() },
                 onMore = { sheet = "more" },
                 onLeave = { client.leave() }
@@ -277,7 +283,7 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
     Box(
         modifier.clip(RoundedCornerShape(if (compact) 14.dp else 20.dp)).background(TileBg)
             .then(if (t.speaking) Modifier.border(3.dp, Color(0xFF4DD0C4), RoundedCornerShape(if (compact) 14.dp else 20.dp)) else Modifier)
-            .alpha(if (t.away) 0.5f else 1f)
+            .then(if (t.away) Modifier.alpha(0.5f) else Modifier)
     ) {
         if (t.camOn && t.track != null) {
             VideoSurface(t.track, client.egl, mirror = t.self && !t.screen && client.state.value.frontCamera, modifier = Modifier.fillMaxSize(), fit = t.screen)
@@ -326,7 +332,7 @@ private fun CtlButton(icon: androidx.compose.ui.graphics.vector.ImageVector, des
 }
 
 @Composable
-private fun Controls(st: CallUiState, client: CallClient, onChat: () -> Unit, onMore: () -> Unit, onLeave: () -> Unit) {
+private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onChat: () -> Unit, onMore: () -> Unit, onLeave: () -> Unit) {
     val routeIcon = when (st.route) {
         AudioRoute.Speaker -> Icons.AutoMirrored.Rounded.VolumeUp
         AudioRoute.Earpiece -> Icons.Rounded.Phone
@@ -334,7 +340,7 @@ private fun Controls(st: CallUiState, client: CallClient, onChat: () -> Unit, on
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         CtlButton(if (st.local.mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, "Microphone", st.local.mic) { client.toggleMic() }
-        CtlButton(if (st.local.cam) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, "Camera", st.local.cam) { client.toggleCam() }
+        CtlButton(if (st.local.cam) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, "Camera", st.local.cam) { onCam() }
         CtlButton(routeIcon, "Audio output ${st.route}") { client.cycleRoute() }
         CtlButton(Icons.Rounded.Chat, "Chat", badge = st.unread) { onChat() }
         CtlButton(Icons.Rounded.MoreVert, "More", on = !st.hand && !st.local.screen) { onMore() }

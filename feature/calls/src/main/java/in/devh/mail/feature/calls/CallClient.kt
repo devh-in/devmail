@@ -74,6 +74,7 @@ data class CallUiState(
     val recordingBy: String? = null,
     val netQ: Int = 3,
     val frontCamera: Boolean = true,
+    val connectError: String = "",
 )
 
 /**
@@ -127,6 +128,7 @@ class CallClient(
 
     fun start(micOn: Boolean, camOn: Boolean) {
         media.setMicEnabled(true)
+        media.onCameraError = { msg -> notice(msg) }
         var cam = false
         if (camOn) cam = media.startCamera()
         _state.update { it.copy(local = Media(mic = micOn, cam = cam), startedAt = System.currentTimeMillis()) }
@@ -163,6 +165,7 @@ class CallClient(
         if (closed || ws != null) return
         val url = "wss://calls.devh.in/ws/${java.net.URLEncoder.encode(code, "UTF-8")}?as=${if (asGuest) "guest" else "user"}&client=$clientId"
         val req = Request.Builder().url(url).apply { if (asGuest) header("X-Devh-Client", "android") }.build()
+        lastSeen = System.currentTimeMillis() // the 12 s dead-socket timer must not fire before the first frame
         val socket = try {
             api.http.newWebSocket(req, listener())
         } catch (e: Exception) { scheduleReconnect(); return }
@@ -172,7 +175,7 @@ class CallClient(
     private fun listener() = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             retryMs = 1000; lastSeen = System.currentTimeMillis()
-            _state.update { it.copy(online = true) }
+            _state.update { it.copy(online = true, connectError = "") }
             webSocket.send(JSONObject().put("type", "ping").put("t", System.currentTimeMillis()).toString())
         }
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -181,6 +184,7 @@ class CallClient(
         }
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             val code = response?.code
+            _state.update { it.copy(connectError = if (code != null) "HTTP $code ${response.message}" else (t.message ?: t.javaClass.simpleName)) }
             if (code == 401 || code == 403 || code == 404) end(Phase.Error, "You can't join this call. Sign in again or ask the host to add you.")
             else lost(webSocket)
         }
