@@ -1,1 +1,1 @@
--keep class com.shrivatsav.monomail.feature.inbox.** { *; }
+-keep class in.devh.mail.feature.inbox.** { *; }

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shrivatsav.monomail.core.designsystem"
+    namespace = "in.devh.mail.core.designsystem"
     compileSdk = 37
 
     defaultConfig {

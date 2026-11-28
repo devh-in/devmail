@@ -1,2 +1,2 @@
 # Consumer rules for core:database
--keep class com.shrivatsav.monomail.core.database.local.** { *; }
+-keep class in.devh.mail.core.database.local.** { *; }
