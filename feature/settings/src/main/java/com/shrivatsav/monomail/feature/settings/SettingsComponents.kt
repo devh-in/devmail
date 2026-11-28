@@ -1153,6 +1153,7 @@ internal fun dockTabIcon(tab: DockTabId): ImageVector = when (tab) {
     DockTabId.STARRED  -> Icons.Rounded.Star
     DockTabId.TRASH    -> Icons.Rounded.Delete
     DockTabId.SPAM     -> Icons.Rounded.Report
+    DockTabId.DRAFTS   -> Icons.Rounded.Drafts
 }
 
 internal fun dockTabLabel(tab: DockTabId): String = when (tab) {
@@ -1164,6 +1165,7 @@ internal fun dockTabLabel(tab: DockTabId): String = when (tab) {
     DockTabId.STARRED  -> "Starred"
     DockTabId.TRASH    -> "Trash"
     DockTabId.SPAM     -> "Spam"
+    DockTabId.DRAFTS   -> "Drafts"
 }
 
 @Composable

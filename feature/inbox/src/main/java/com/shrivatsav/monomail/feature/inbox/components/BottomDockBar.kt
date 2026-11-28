@@ -70,6 +70,7 @@ internal fun DockTabId.toInboxTab(): InboxTab = when (this) {
     DockTabId.STARRED -> InboxTab.STARRED
     DockTabId.TRASH -> InboxTab.TRASH
     DockTabId.SPAM -> InboxTab.SPAM
+    DockTabId.DRAFTS -> InboxTab.DRAFTS
 }
 
 internal fun DockTabId.icon(unifiedInboxEnabled: Boolean): ImageVector = when (this) {
@@ -81,6 +82,7 @@ internal fun DockTabId.icon(unifiedInboxEnabled: Boolean): ImageVector = when (t
     DockTabId.STARRED -> Icons.Rounded.Star
     DockTabId.TRASH -> Icons.Rounded.Delete
     DockTabId.SPAM -> Icons.Rounded.Report
+    DockTabId.DRAFTS -> Icons.Rounded.Drafts
 }
 
 internal fun DockTabId.label(unifiedInboxEnabled: Boolean): String = when (this) {
@@ -92,4 +94,5 @@ internal fun DockTabId.label(unifiedInboxEnabled: Boolean): String = when (this)
     DockTabId.STARRED -> "Starred"
     DockTabId.TRASH -> "Trash"
     DockTabId.SPAM -> "Spam"
+    DockTabId.DRAFTS -> "Drafts"
 }

@@ -52,7 +52,7 @@ data class NotificationProfile(
         fun defaults() = NotificationProfile()
     }
 }
-enum class DockTabId { UNIFIED, INBOX, SENT, ARCHIVED, SNOOZED, STARRED, TRASH, SPAM }
+enum class DockTabId { UNIFIED, INBOX, SENT, ARCHIVED, SNOOZED, STARRED, TRASH, SPAM, DRAFTS }
 data class DockConfig(
     val primaryTabs: List<DockTabId> = listOf(
         DockTabId.INBOX, DockTabId.SENT, DockTabId.ARCHIVED
