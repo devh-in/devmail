@@ -145,27 +145,10 @@ class DeepSyncService : Service() {
     }
 
 
+    /** A finished sync is not announced; the progress notification is simply removed. */
     private fun showDoneNotification() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        // Tapping the persistent "All synced" notification opens the app.
-        val openIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val contentIntent = openIntent?.let {
-            PendingIntent.getActivity(
-                this, 0, it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-        val done = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(`in`.devh.mail.core.data.R.drawable.ic_notification_leaf)
-            .setContentTitle("All synced")
-            .setContentText("Inbox is ready")
-            .setContentIntent(contentIntent)
-            .setAutoCancel(true)
-            .setSilent(true)
-            .build()
-        nm.notify(notificationId, done)
+        nm.cancel(notificationId)
     }
 
     private fun showErrorNotification(error: String) {

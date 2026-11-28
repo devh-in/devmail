@@ -165,9 +165,9 @@ internal class BodyBackfillNotificationHelper(private val context: Context) {
         nm.cancel(BODY_BACKFILL_NOTIFICATION_ID)
     }
 
+    /** Finished downloads are not announced: the progress notification just goes away. */
     fun showDone() {
-        ensureBodyBackfillDoneChannel(context)
-        nm.notify(BODY_BACKFILL_DONE_NOTIFICATION_ID, buildBodyBackfillDoneNotification(context))
+        nm.cancel(BODY_BACKFILL_DONE_NOTIFICATION_ID)
     }
 }
 
