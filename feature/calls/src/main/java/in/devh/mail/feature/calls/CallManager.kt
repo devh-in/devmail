@@ -68,6 +68,7 @@ class CallService : Service() {
         val projection = intent?.getBooleanExtra(EXTRA_PROJECTION, false) == true
         ensureChannel()
         goForeground(notification(CallManager.active.value, ""), withCamera, projection)
+        if (projection) projectionReady = true
         if (watcher == null) {
             watcher = scope.launch {
                 val client = CallManager.active.value ?: run { stopSelf(); return@launch }
@@ -116,7 +117,7 @@ class CallService : Service() {
             .build()
     }
 
-    override fun onDestroy() { watcher?.cancel(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { projectionReady = false; watcher?.cancel(); scope.cancel(); super.onDestroy() }
 
     companion object {
         private const val CHANNEL = "devh_calls"
@@ -124,6 +125,8 @@ class CallService : Service() {
         const val ACTION_HANGUP = "in.devh.mail.calls.HANGUP"
         const val ACTION_MUTE = "in.devh.mail.calls.MUTE"
         const val ACTION_STOP = "in.devh.mail.calls.STOP"
+        /** True once the service runs with the mediaProjection type; screen capture may only start after that. */
+        @Volatile var projectionReady = false
         const val EXTRA_CAMERA = "camera"
         const val EXTRA_PROJECTION = "projection"
 
