@@ -89,8 +89,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-  val selectedContent = MaterialTheme.colorScheme.onSurface
+  val selectedSurface = MaterialTheme.colorScheme.primaryContainer
+  val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
       Row(
