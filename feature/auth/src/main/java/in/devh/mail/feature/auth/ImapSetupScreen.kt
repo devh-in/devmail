@@ -78,11 +78,7 @@ fun ImapSetupScreen(
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                BrandTile(
-                    size = 72.dp,
-                    tile = MaterialTheme.colorScheme.primaryContainer,
-                    mark = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                BrandTile(size = 72.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Welcome back", style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text(

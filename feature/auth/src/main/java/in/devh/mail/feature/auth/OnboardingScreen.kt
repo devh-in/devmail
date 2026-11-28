@@ -38,7 +38,7 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                BrandTile(size = 112.dp, tile = Color.White.copy(alpha = 0.14f), mark = Color.White)
+                BrandTile(size = 112.dp)
                 Text(
                     "Devmail",
                     style = MaterialTheme.typography.displaySmall,

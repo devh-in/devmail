@@ -838,10 +838,7 @@ private fun MessageBodyContent(
     val rawBodyIsHtml = bodyIsHtml
     @Suppress("NAME_SHADOWING")
     val safeBodyText = if (rawBodyIsHtml && viewMode == BodyViewMode.TEXT) {
-        remember(rawBodyText) {
-            androidx.core.text.HtmlCompat.fromHtml(rawBodyText, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY)
-                .toString().trim()
-        }
+        remember(rawBodyText) { htmlToReadableText(rawBodyText) }
     } else rawBodyText
     @Suppress("NAME_SHADOWING")
     val bodyIsHtml = rawBodyIsHtml && viewMode != BodyViewMode.TEXT
@@ -2072,16 +2069,18 @@ private val CODE_VALUE = Regex("""(?<![\w.@-])(\d{4,8})(?![\w.@-])""")
 
 /** Finds a short numeric sign-in / verification code in a message, or null when it does not look like one. */
 internal fun extractVerificationCode(subject: String, body: String, bodyIsHtml: Boolean): String? {
-    val text = if (bodyIsHtml) {
-        androidx.core.text.HtmlCompat.fromHtml(body.take(20_000), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
-    } else body.take(20_000)
+    val text = if (bodyIsHtml) htmlToReadableText(body.take(60_000)) else body.take(20_000)
     val haystack = (subject + "\n" + text).replace(Regex("[ \\t]+"), " ")
-    if (!CODE_HINT.containsMatchIn(haystack)) return null
-    // Prefer a code on the same line as, or right after, the hint; otherwise the first standalone number.
-    val hint = CODE_HINT.find(haystack)!!
-    val after = haystack.substring(hint.range.first).take(200)
-    return (CODE_VALUE.find(after) ?: CODE_VALUE.find(haystack))?.groupValues?.get(1)
+    val hint = CODE_HINT.find(haystack) ?: return null
+    // Look right after the hint first (the code is almost always next to its label),
+    // then anywhere in the text. Years (e.g. "Outlook 2007") are never a code.
+    val after = haystack.substring(hint.range.first).take(300)
+    return CODE_VALUE.findAll(after).map { it.groupValues[1] }.firstOrNull { !looksLikeYear(it) }
+        ?: CODE_VALUE.findAll(haystack).map { it.groupValues[1] }.firstOrNull { !looksLikeYear(it) }
 }
+
+private fun looksLikeYear(value: String): Boolean =
+    value.length == 4 && value.toInt() in 1990..2100
 
 @Composable
 private fun VerificationCodeBanner(code: String) {

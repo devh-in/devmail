@@ -9,6 +9,7 @@
     <style name="Theme.Devmail.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="windowSplashScreenIconBackgroundColor">#FF141414</item>
         <item name="postSplashScreenTheme">@style/Theme.Devmail</item>
     </style>
 </resources>
