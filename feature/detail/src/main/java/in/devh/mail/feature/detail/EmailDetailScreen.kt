@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Delete
@@ -184,6 +185,27 @@ fun EmailDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { viewModel.archiveThread(onComplete = { onBack() }) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Archive,
+                            contentDescription = "Archive",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = { viewModel.trashThread(onComplete = { onBack() }) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = "Move to trash",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = { viewModel.markUnread(onComplete = { onBack() }) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MarkEmailUnread,
+                            contentDescription = "Mark unread",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleStar() }) {
                         AnimatedContent(
                             targetState = isStarred,
@@ -197,33 +219,6 @@ fun EmailDetailScreen(
                                 imageVector = if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = if (starred) "Unstar" else "Star",
                                 tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                    var showMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        androidx.compose.material3.DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
-                        ) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Mark Unread") },
-                                onClick = { showMenu = false; viewModel.markUnread(onComplete = { onBack() }) }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Archive") },
-                                onClick = { showMenu = false; viewModel.archiveThread(onComplete = { onBack() }) }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Move to Trash") },
-                                onClick = { showMenu = false; viewModel.trashThread(onComplete = { onBack() }) }
                             )
                         }
                     }

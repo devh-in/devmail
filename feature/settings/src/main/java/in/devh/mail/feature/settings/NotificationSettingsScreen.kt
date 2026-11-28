@@ -43,6 +43,31 @@ internal fun NotificationSettingsScreen(
             Spacer(Modifier.height(16.dp))
         }
 
+        val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+        var batteryExempt by remember { mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true) }
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    batteryExempt = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        if (!batteryExempt) {
+            GroupLabel(text = "Reliable delivery", modifier = Modifier.padding(horizontal = 16.dp))
+            SettingsCard {
+                InfoRow(
+                    icon = Icons.Rounded.BatteryAlert,
+                    title = "Allow background activity",
+                    value = "Recommended",
+                    onClick = { `in`.devh.mail.core.data.util.BatteryOptimization.requestExemptionIfNeeded(context) }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
         if (accounts.isNotEmpty()) {
             GroupLabel(text = "Accounts", modifier = Modifier.padding(horizontal = 16.dp))
             SettingsCard {
