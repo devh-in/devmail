@@ -42,6 +42,8 @@ class LocalMedia(context: Context) {
     var route: AudioRoute = AudioRoute.Speaker; private set
     private var released = false
     var onCameraError: (String) -> Unit = {}
+    @Volatile var capturerStarted: Boolean? = null; private set
+    @Volatile var framesCaptured = 0L; private set
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
@@ -87,7 +89,12 @@ class LocalMedia(context: Context) {
                 override fun onFirstFrameAvailable() {}
                 override fun onCameraClosed() {}
             }) as? CameraVideoCapturer ?: return false
-            camera!!.initialize(cameraHelper, app, cameraSource!!.capturerObserver)
+            val inner = cameraSource!!.capturerObserver
+            camera!!.initialize(cameraHelper, app, object : org.webrtc.CapturerObserver {
+                override fun onCapturerStarted(success: Boolean) { capturerStarted = success; inner.onCapturerStarted(success) }
+                override fun onCapturerStopped() { inner.onCapturerStopped() }
+                override fun onFrameCaptured(frame: org.webrtc.VideoFrame) { framesCaptured++; inner.onFrameCaptured(frame) }
+            })
             cameraTrack = factory.createVideoTrack("cam", cameraSource)
         }
         runCatching { camera?.startCapture(1280, 720, 30) }.onFailure { onCameraError("Couldn't start the camera"); return false }

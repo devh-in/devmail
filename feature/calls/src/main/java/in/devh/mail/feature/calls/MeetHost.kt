@@ -244,6 +244,8 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
     var camDenied by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) { onDispose { if (!handedOver) media.release() } }
+    var camMsg by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { media.onCameraError = { camMsg = it } }
 
     LaunchedEffect(route.code) {
         runCatching { if (route.guestPin != null) api.guestInfo(route.code) else api.joinInfo(route.code) }
@@ -275,6 +277,8 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B2222)), contentAlignment = Alignment.Center) {
             if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize())
             else `in`.devh.mail.ui.components.AvatarCircle(photoUrl = null, displayName = info?.you ?: "You", size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)
+            if (cam && camTrack != null) CameraDiag(media, Modifier.align(Alignment.TopStart).padding(12.dp))
+            camMsg?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.align(Alignment.TopCenter).padding(12.dp), style = MaterialTheme.typography.bodySmall) }
             if (camDenied) Text("Camera access is off. You can still join with audio.", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
         error?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium) }
