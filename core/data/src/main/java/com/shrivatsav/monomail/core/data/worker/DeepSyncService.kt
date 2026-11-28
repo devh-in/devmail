@@ -119,7 +119,7 @@ class DeepSyncService : Service() {
 
     private fun buildNotification(progress: Int, indeterminate: Boolean, folder: String? = null): Notification {
         return NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(com.shrivatsav.monomail.core.data.R.drawable.ic_notification_leaf)
             .setContentTitle(if (folder != null) "Syncing $folder" else "Syncing your inbox")
             .setContentText(
                 when {
@@ -171,7 +171,7 @@ class DeepSyncService : Service() {
     private fun showErrorNotification(error: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val err = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setSmallIcon(com.shrivatsav.monomail.core.data.R.drawable.ic_notification_leaf)
             .setContentTitle("Sync incomplete")
             .setContentText(error)
             .setAutoCancel(true)

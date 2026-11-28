@@ -151,10 +151,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-artifacts distribution/whatsnew
-          cp app/build/outputs/apk/github/release/app-github-release.apk "release-artifacts/MonoMail-$TAG.apk"
-          cp app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab "release-artifacts/MonoMail-$TAG-playstore.aab"
-          cp app/build/outputs/mapping/githubRelease/mapping.txt "release-artifacts/MonoMail-$TAG-github-mapping.txt"
-          cp app/build/outputs/mapping/playstoreRelease/mapping.txt "release-artifacts/MonoMail-$TAG-playstore-mapping.txt"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "release-artifacts/Devmail-$TAG.apk"
+          cp app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab "release-artifacts/Devmail-$TAG-playstore.aab"
+          cp app/build/outputs/mapping/githubRelease/mapping.txt "release-artifacts/Devmail-$TAG-github-mapping.txt"
+          cp app/build/outputs/mapping/playstoreRelease/mapping.txt "release-artifacts/Devmail-$TAG-playstore-mapping.txt"
           (cd release-artifacts && sha256sum * > SHA256SUMS)
 
           previous_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
@@ -213,7 +213,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
           packageName: com.shrivatsav.monomail
-          releaseFiles: release-artifacts/MonoMail-${{ steps.version.outputs.tag }}-playstore.aab
+          releaseFiles: release-artifacts/Devmail-${{ steps.version.outputs.tag }}-playstore.aab
           track: beta
           status: completed
           whatsNewDirectory: distribution/whatsnew
@@ -225,9 +225,9 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$TAG" \
-            "release-artifacts/MonoMail-$TAG.apk" \
-            "release-artifacts/MonoMail-$TAG-github-mapping.txt" \
-            "release-artifacts/MonoMail-$TAG-playstore-mapping.txt" \
+            "release-artifacts/Devmail-$TAG.apk" \
+            "release-artifacts/Devmail-$TAG-github-mapping.txt" \
+            "release-artifacts/Devmail-$TAG-playstore-mapping.txt" \
             "release-artifacts/SHA256SUMS" \
             --draft \
             --title "$TAG" \

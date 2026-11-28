@@ -449,7 +449,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val thread = EmailThread(
             threadId = "test-notification-${System.currentTimeMillis()}",
             subject = "Test notification",
-            from = "Monomail",
+            from = "Devmail",
             fromEmail = account.email,
             snippet = "This is a test notification. Tap an action below to try it.",
             date = System.currentTimeMillis(),

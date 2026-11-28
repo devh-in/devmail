@@ -95,7 +95,7 @@ internal fun ensureBodyBackfillDoneChannel(context: Context) {
 @SuppressLint("NewApi")
 internal fun buildBodyBackfillNotification(context: Context, completed: Int, total: Int, folder: String? = null): Notification {
     val builder = Notification.Builder(context, BODY_BACKFILL_CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setSmallIcon(com.shrivatsav.monomail.core.data.R.drawable.ic_notification_leaf)
         .setContentTitle(if (folder != null) "Downloading $folder content" else "Downloading email content")
         .setContentText(if (total > 0) "$completed of $total" else "Starting...")
         .setOngoing(true)

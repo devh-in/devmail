@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Mono mail"
+rootProject.name = "Devmail"
 include(":app")
 include(":core:model")
 include(":core:network")
