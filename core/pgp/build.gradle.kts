@@ -49,9 +49,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     
-    // Security & PGP
+    // Security (credential encryption)
     implementation(libs.androidx.security.crypto)
-    implementation(libs.pgpainless.core)
 
     // Gson
     implementation("com.google.code.gson:gson:2.10.1")

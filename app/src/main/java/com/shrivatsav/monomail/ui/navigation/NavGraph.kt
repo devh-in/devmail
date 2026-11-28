@@ -57,7 +57,6 @@ import com.shrivatsav.monomail.feature.inbox.scheduled.ScheduledMessagesScreen
 import com.shrivatsav.monomail.feature.inbox.scheduled.ScheduledMessagesViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
-import com.shrivatsav.monomail.feature.settings.pgp.PgpKeyManagementScreen
 import com.shrivatsav.monomail.feature.settings.SettingsScreen
 import com.shrivatsav.monomail.feature.settings.SettingsViewModel
 import com.shrivatsav.monomail.feature.attachment.AttachmentViewerScreen
@@ -96,7 +95,6 @@ sealed class Screen(val route: String) {
     object Legal : Screen("legal/{type}") {
         fun createRoute(type: String) = "legal/$type"
     }
-    object PgpKeys : Screen("pgp_keys")
     object AttachmentViewer : Screen("attachment-viewer/{accountId}/{messageId}/{attachmentId}?mimeType={mimeType}&name={name}") {
         fun createRoute(accountId: String, messageId: String, attachmentId: String, mimeType: String, name: String): String {
             val enc = { s: String -> Uri.encode(s) }
@@ -432,17 +430,9 @@ fun NavGraph(
                     authManager = authManager,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToLegal = { type -> openLegalUrl(ctx, type) },
-                    onNavigateToPgpKeys = {
-                        navController.navigate(Screen.PgpKeys.route) { launchSingleTop = true }
-                    },
                 )
             }
 
-            composable(Screen.PgpKeys.route) {
-                PgpKeyManagementScreen(
-                    onNavigateBack = { navController.popBackStack() }
-                )
-            }
             composable(
                 route = Screen.Legal.route,
                 arguments = listOf(navArgument("type") { type = NavType.StringType })

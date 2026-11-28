@@ -372,30 +372,6 @@ private fun TopBarActions(state: ComposeUiState, viewModel: ComposeViewModel) {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
         )
     }
-    if (state.hasEncryptionKeys || state.hasSigningKeys) {
-        IconButton(
-            onClick = { viewModel.toggleEncrypt() },
-            enabled = state.hasEncryptionKeys
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Lock,
-                contentDescription = "Encrypt",
-                tint = if (state.encryptEnabled) MaterialTheme.colorScheme.primary
-                       else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-            )
-        }
-        IconButton(
-            onClick = { viewModel.toggleSign() },
-            enabled = state.hasSigningKeys
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = "Sign",
-                tint = if (state.signEnabled) MaterialTheme.colorScheme.primary
-                       else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-            )
-        }
-    }
 }
 
 @Composable

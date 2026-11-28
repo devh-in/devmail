@@ -37,7 +37,7 @@ import com.shrivatsav.monomail.ui.theme.cornerShape
  * screen, with a drag handle, an optional title + divider header, an optional divider +
  * action row footer, and a scrim that dismisses on tap.
  *
- * This encapsulates the scaffolding that was previously copy-pasted across the PGP,
+ * This encapsulates the scaffolding that was previously copy-pasted across the settings,
  * template, picker, provider and attachment sheets so the individual sheets only need to
  * supply their own body [content].
  */
