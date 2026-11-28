@@ -407,6 +407,16 @@ fun ComposeScreen(
     val showSentAnimation = remember { mutableStateOf(false) }
     var showDrafts by remember { mutableStateOf(false) }
     val drafts by viewModel.drafts.collectAsState()
+    val editor = remember { arrayOfNulls<WebView>(1) }
+    // The JS bridge can drop or reorder updates, so read what the editor actually holds
+    // before sending or saving instead of trusting the last pushed value.
+    val withLatestBody: (() -> Unit) -> Unit = { then ->
+        val wv = editor[0]
+        if (wv == null) then() else wv.evaluateJavascript("document.body.innerHTML") { raw ->
+            runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()?.let { viewModel.updateBody(it) }
+            then()
+        }
+    }
 
     val handleBack = {
         if (!state.isSending && !state.isSent) {
@@ -538,7 +548,7 @@ fun ComposeScreen(
                 canSend = canSend,
                 onAttach = { showAttachmentPicker = true },
                 onDraftsClick = { showDrafts = true },
-                onSend = { viewModel.send() }
+                onSend = { withLatestBody { viewModel.send() } }
             )
         },
         snackbarHost = {
@@ -635,7 +645,8 @@ fun ComposeScreen(
             Spacer(modifier = Modifier.height(8.dp))
             ComposeBodyEditor(
                 initialBody = state.body,
-                onBodyChanged = viewModel::updateBody
+                onBodyChanged = viewModel::updateBody,
+                onWebView = { editor[0] = it }
             )
             val originalBody = state.originalBody
             if (originalBody != null) {
@@ -1041,11 +1052,13 @@ private fun CcBccFields(
 @Composable
 private fun ComposeBodyEditor(
     initialBody: String,
-    onBodyChanged: (String) -> Unit
+    onBodyChanged: (String) -> Unit,
+    onWebView: (WebView?) -> Unit = {}
 ) {
     var bodyWebView by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
         onDispose {
+            onWebView(null)
             bodyWebView?.apply { removeAllViews(); destroy() }
             bodyWebView = null
         }
@@ -1119,6 +1132,7 @@ private fun ComposeBodyEditor(
                         }
                     })
                     bodyWebView = this
+                    onWebView(this)
                 }
             }
         )

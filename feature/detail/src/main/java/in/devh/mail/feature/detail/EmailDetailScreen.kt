@@ -851,7 +851,15 @@ private fun MessageBodyContent(
     } else rawBodyText
     @Suppress("NAME_SHADOWING")
     val bodyIsHtml = rawBodyIsHtml && viewMode != BodyViewMode.TEXT
-    var showQuotedText by remember { mutableStateOf(false) }
+    // A message that is nothing but quoted text would render as an empty card; show it instead.
+    var showQuotedText by remember(email.id) {
+        mutableStateOf(
+            rawBodyIsHtml && rawBodyText.contains("<blockquote", ignoreCase = true) &&
+                rawBodyText.replace(Regex("(?is)<blockquote.*?</blockquote>"), "")
+                    .replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), "")
+                    .replace(Regex("<[^>]+>"), "").replace("&nbsp;", " ").isBlank()
+        )
+    }
     val hasQuotedText = remember(safeBodyText) { hasQuotedTextBlock(safeBodyText) }
     if (showSender) {
         SenderInfoSection(email, messageCount, config.use24HourTime)
