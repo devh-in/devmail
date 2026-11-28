@@ -69,6 +69,3 @@
 # ImapAccountConfig is serialized via Gson — keep all fields
 -keep class in.devh.mail.core.network.provider.imap.ImapAccountConfig { *; }
 
-# WebRTC (JNI)
--keep class org.webrtc.** { *; }
--dontwarn org.webrtc.**

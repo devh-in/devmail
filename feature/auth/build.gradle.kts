@@ -49,7 +49,8 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:designsystem"))
-    implementation(project(":core:pgp")) // Auth uses SecurityUtil
+    implementation(project(":core:pgp"))
+    implementation(project(":feature:calls")) // Auth uses SecurityUtil
     implementation(project(":core:database")) // Auth might need DataStore/Room
     implementation(project(":core:data"))
     implementation(project(":core:network")) // Auth uses ImapProvider and Exceptions

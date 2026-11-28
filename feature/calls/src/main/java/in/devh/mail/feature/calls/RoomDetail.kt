@@ -1,0 +1,269 @@
+package `in`.devh.mail.feature.calls
+
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import `in`.devh.mail.ui.components.AvatarCircle
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit, onJoin: (code: String, title: String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var room by remember { mutableStateOf<RoomDetail?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var chatLog by remember { mutableStateOf<Pair<String, List<Triple<String, String, String>>>?>(null) }
+
+    fun <T> run(block: suspend () -> T, ok: (T) -> Unit = {}) {
+        scope.launch { runCatching { block() }.fold({ error = null; ok(it) }, { error = it.message }) }
+    }
+    LaunchedEffect(roomId) { run({ api.room(roomId) }) { room = it } }
+
+    val r = room
+    val isHost = r?.summary?.role == "owner" || r?.summary?.role == "host"
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(r?.summary?.title ?: "Room", maxLines = 1) },
+                navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                actions = {
+                    if (r != null) IconButton(onClick = {
+                        context.startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_SUBJECT, r.summary.title)
+                                .putExtra(Intent.EXTRA_TEXT, "Join \"${r.summary.title}\" on devh Meet: ${r.url}"), "Share meeting link"))
+                    }) { Icon(Icons.Rounded.Share, "Share link") }
+                    if (r?.summary?.role == "owner") IconButton({ confirmDelete = true }) { Icon(Icons.Rounded.Delete, "Delete room") }
+                }
+            )
+        }
+    ) { pad ->
+        if (r == null) {
+            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error) else CircularProgressIndicator() }
+            return@Scaffold
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp)) {
+                        if (r.summary.description.isNotBlank()) { Text(r.summary.description, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(8.dp)) }
+                        Text("Meeting ID  ${r.summary.code}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(r.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (r.summary.access == "org") "Everyone in the organization can join" else "Only people you add can join", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { onJoin(r.summary.code, r.summary.title) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp))
+                            Text(if (r.summary.live > 0) "Join (${r.summary.live} in call)" else "Start meeting")
+                        }
+                    }
+                }
+            }
+            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+
+            // ── schedule ──
+            item { SectionHeader("Schedule") { if (isHost) TextButton({ dialog = "schedule" }) { Icon(Icons.Rounded.Add, null); Text("Schedule") } } }
+            val upcoming = r.meetings.filter { !it.cancelled }
+            if (upcoming.isEmpty()) item { Muted("No scheduled meetings") }
+            items(upcoming, key = { it.id }) { m ->
+                ListItem(
+                    headlineContent = { Text(m.title.ifBlank { r.summary.title }) },
+                    supportingContent = { Text("${fmtWhen(m.startsAt)} · ${m.durationMin} min" + if (m.notes.isNotBlank()) "\n${m.notes}" else "") },
+                    leadingContent = { Icon(Icons.Rounded.Event, null) },
+                    trailingContent = { if (isHost) IconButton({ run({ api.cancelMeeting(roomId, m.id, notify = true, whenText = fmtWhen(m.startsAt)) }) { room = it } }) { Icon(Icons.Rounded.EventBusy, "Cancel meeting") } }
+                )
+            }
+
+            // ── people ──
+            item { SectionHeader("People (${r.members.size})") { if (isHost) TextButton({ dialog = "add" }) { Icon(Icons.Rounded.PersonAdd, null); Text("Add") } } }
+            items(r.members, key = { it.id }) { mem -> MemberRow(mem, isHost, roomId, api, r.url, onUpdate = { room = it }, onError = { error = it }) }
+
+            // ── history ──
+            item { SectionHeader("Recent calls") {} }
+            if (r.calls.isEmpty()) item { Muted("No calls yet") }
+            items(r.calls, key = { it.id }) { c ->
+                ListItem(
+                    headlineContent = { Text(fmtWhen(c.started)) },
+                    supportingContent = { Text("${c.participants.joinToString(", ").ifBlank { "—" }} · peak ${c.peak}") },
+                    leadingContent = { Icon(Icons.Rounded.History, null) },
+                    modifier = Modifier.clickable { run({ api.callChat(roomId, c.id) }) { chatLog = fmtWhen(c.started) to it } }
+                )
+            }
+        }
+    }
+
+    when (dialog) {
+        "add" -> AddMemberDialog(api, r?.members?.mapNotNull { it.sub }?.toSet() ?: emptySet(), onDismiss = { dialog = null }) { f -> run({ f(roomId) }) { room = it; dialog = null } }
+        "schedule" -> ScheduleDialog(r?.summary?.title.orEmpty(), onDismiss = { dialog = null }) { title, start, dur, notes, notify ->
+            run({ api.createMeeting(roomId, title, start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), dur, notes, fmtWhen(start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)), notify) }) { room = it; dialog = null }
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete this room?") }, text = { Text("The meeting ID stops working and history is lost.") },
+        confirmButton = { TextButton({ confirmDelete = false; run({ api.deleteRoom(roomId) }) { onBack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } }
+    )
+    chatLog?.let { (whenText, msgs) ->
+        AlertDialog(
+            onDismissRequest = { chatLog = null }, title = { Text("Chat · $whenText") },
+            text = { if (msgs.isEmpty()) Text("No messages") else Column { msgs.takeLast(40).forEach { Text("${it.first}: ${it.second}", style = MaterialTheme.typography.bodySmall) } } },
+            confirmButton = { TextButton({ chatLog = null }) { Text("Close") } }
+        )
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+@Composable
+private fun MemberRow(m: Member, isHost: Boolean, roomId: String, api: CallsApi, url: String, onUpdate: (RoomDetail) -> Unit, onError: (String?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    fun act(block: suspend () -> RoomDetail) { scope.launch { runCatching { block() }.fold({ onUpdate(it) }, { onError(it.message) }) } }
+    ListItem(
+        headlineContent = { Text(m.name.ifBlank { m.email }) },
+        supportingContent = { Text(m.email + if (m.kind == "external") " · guest" else "") },
+        leadingContent = { AvatarCircle(photoUrl = null, displayName = m.name.ifBlank { m.email }, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (m.role == "host") Text("Host", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (isHost) Box {
+                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text(if (m.role == "host") "Make member" else "Make host") }, onClick = { menu = false; act { api.setMemberRole(roomId, m.id, if (m.role == "host") "member" else "host") } })
+                        if (m.kind == "external") {
+                            DropdownMenuItem({ Text("Resend invite") }, onClick = { menu = false; act { api.inviteMember(roomId, m.id) } })
+                            DropdownMenuItem({ Text("New guest code") }, onClick = { menu = false; act { api.newMemberCode(roomId, m.id) } })
+                            m.code?.let { c -> DropdownMenuItem({ Text("Share guest link") }, onClick = {
+                                menu = false
+                                val link = "https://calls.devh.in/j/${url.substringAfterLast('/')}#$c"
+                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share guest link"))
+                            }) }
+                        }
+                        DropdownMenuItem({ Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; act { api.removeMember(roomId, m.id) } })
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddMemberDialog(api: CallsApi, existing: Set<String>, onDismiss: () -> Unit, onAdd: (suspend (String) -> RoomDetail) -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
+    var people by remember { mutableStateOf<List<OrgMember>?>(null) }
+    var query by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { people = runCatching { api.orgMembers() }.getOrDefault(emptyList()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add people") },
+        text = {
+            Column {
+                TabRow(tab) { Tab(tab == 0, { tab = 0 }, text = { Text("Colleague") }); Tab(tab == 1, { tab = 1 }, text = { Text("Guest") }) }
+                Spacer(Modifier.height(8.dp))
+                if (tab == 0) {
+                    OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val shown = people.orEmpty().filter { it.sub !in existing && (query.isBlank() || it.name.contains(query, true) || it.email.contains(query, true)) }
+                    LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                        if (people == null) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                        items(shown, key = { it.sub }) { p ->
+                            ListItem(headlineContent = { Text(p.name) }, supportingContent = { Text(p.email) },
+                                modifier = Modifier.clickable { onAdd { id -> api.addInternalMember(id, p.sub, invite = true) } })
+                        }
+                    }
+                } else {
+                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Text("They get an email with a personal link.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        },
+        confirmButton = { if (tab == 1) TextButton(enabled = email.contains("@"), onClick = { onAdd { id -> api.addExternalMember(id, name.ifBlank { email.substringBefore("@") }, email.trim()) } }) { Text("Invite") } },
+        dismissButton = { TextButton(onDismiss) { Text("Close") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (String, ZonedDateTime, Int, String, Boolean) -> Unit) {
+    var title by remember { mutableStateOf(roomTitle) }
+    var notes by remember { mutableStateOf("") }
+    var notify by remember { mutableStateOf(true) }
+    var duration by remember { mutableStateOf("30") }
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    var time by remember { mutableStateOf(LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0)) }
+    var pickDate by remember { mutableStateOf(false) }
+    var pickTime by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text("Schedule meeting") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ pickDate = true }, Modifier.weight(1f)) { Text(date.format(DateTimeFormatter.ofPattern("d MMM yyyy"))) }
+                    OutlinedButton({ pickTime = true }, Modifier.weight(1f)) { Text(time.format(DateTimeFormatter.ofPattern("HH:mm"))) }
+                }
+                OutlinedTextField(duration, { duration = it.filter(Char::isDigit).take(3) }, label = { Text("Duration (minutes)") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Email an invite to members", Modifier.weight(1f)); Switch(notify, { notify = it }) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = (duration.toIntOrNull() ?: 0) > 0, onClick = {
+                onSave(title.trim(), ZonedDateTime.of(date, time, ZoneId.systemDefault()), duration.toInt(), notes.trim(), notify)
+            }) { Text("Schedule") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }
+    )
+    if (pickDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = { TextButton({ state.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(ZoneId.of("UTC")).toLocalDate() }; pickDate = false }) { Text("OK") } },
+            dismissButton = { TextButton({ pickDate = false }) { Text("Cancel") } }
+        ) { DatePicker(state) }
+    }
+    if (pickTime) {
+        val state = rememberTimePickerState(time.hour, time.minute, true)
+        AlertDialog(
+            onDismissRequest = { pickTime = false },
+            confirmButton = { TextButton({ time = LocalTime.of(state.hour, state.minute); pickTime = false }) { Text("OK") } },
+            dismissButton = { TextButton({ pickTime = false }) { Text("Cancel") } },
+            text = { TimePicker(state) }
+        )
+    }
+}

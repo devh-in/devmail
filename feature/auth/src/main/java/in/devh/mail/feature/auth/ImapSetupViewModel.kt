@@ -162,6 +162,17 @@ class ImapSetupViewModel @Inject constructor(
                     return@launch
                 }
                 `in`.devh.mail.core.data.worker.DeepSyncService.start(context, profile.id, 7)
+                // Same credentials give a devh token for Meet, so the user never types them twice.
+                // Best effort and never retried automatically: failed attempts count towards the IP limit.
+                val email = profile.email
+                val pw = `in`.devh.mail.security.SecurityUtil.decryptString(profile.refreshToken)
+                if (!pw.isNullOrEmpty()) viewModelScope.launch {
+                    runCatching {
+                        `in`.devh.mail.feature.calls.DevhSession
+                            .of(context, profile.id) { email to pw }
+                            .signIn(email, pw)
+                    }
+                }
                 onSuccess()
             }
         }

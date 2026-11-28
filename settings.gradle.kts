@@ -26,4 +26,4 @@ rootProject.name = "Devmail"
 include(":app")
 include(":core:model")
 include(":core:network")
-include(":core:designsystem", ":core:database", ":core:pgp", ":core:data", ":feature:auth", ":feature:inbox", ":feature:detail", ":feature:compose", ":feature:settings", ":feature:attachment")
+include(":core:designsystem", ":core:database", ":core:pgp", ":core:data", ":feature:auth", ":feature:inbox", ":feature:detail", ":feature:compose", ":feature:settings", ":feature:attachment", ":feature:calls")
