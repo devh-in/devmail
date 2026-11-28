@@ -940,14 +940,25 @@ class EmailRepository(
                 throw IncompleteProviderResponseException("The mail server returned an empty thread. Please retry.")
             }
 
+            // The thread search only follows Message-ID/References/In-Reply-To of the thread id, so a
+            // member that is linked another way (e.g. a Sent copy) is missed. Fetch such members
+            // directly by their own Message-ID instead of reporting "content not returned".
+            val fetchedMessages = threadResponse.messages.toMutableList()
+            val fetchedIds = fetchedMessages.mapTo(mutableSetOf()) { it.id }
+            for (stored in storedBeforeFetch.filter { it.body.isBlank() && it.id !in fetchedIds }) {
+                runCatching { provider.getThread(stored.id, folderHints) }.getOrNull()
+                    ?.messages?.filter { it.id == stored.id }
+                    ?.forEach { if (fetchedIds.add(it.id)) fetchedMessages.add(it.copy(threadId = threadId)) }
+            }
+
             var missingFetchedContent = false
             emailContentWriteMutex.withLock {
                 val existingById = emailDao.getEmailEntitiesForThread(threadId, accountId).associateBy { it.id }
-                val returnedIds = threadResponse.messages.mapTo(mutableSetOf()) { it.id }
+                val returnedIds = fetchedIds
                 if (!threadResponse.isComplete && existingById.values.any { it.body.isBlank() && it.id !in returnedIds }) {
                     missingFetchedContent = true
                 }
-                val emails = threadResponse.messages.map { msg ->
+                val emails = fetchedMessages.map { msg ->
                     val existing = existingById[msg.id]
                     val mergedLabels = (msg.folders.map { it.name } + existing?.labels.orEmpty()).distinct()
                     val knownSnippet = msg.snippet.ifBlank { existing?.snippet.orEmpty() }
