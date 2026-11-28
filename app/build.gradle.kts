@@ -51,9 +51,9 @@ abstract class ValidatePlaystoreReleaseConfigTask : DefaultTask() {
             "Play Store release signing is incomplete or the configured keystore does not exist."
         }
 
-        val googleServicesFile = File(rootDirectory, "app/src/playstore/google-services.json")
+        val googleServicesFile = File(rootDirectory, "app/google-services.json")
         check(googleServicesFile.isFile && !googleServicesFile.readText().isMissingOrPlaceholder()) {
-            "A non-placeholder app/src/playstore/google-services.json is required for Play Store releases."
+            "A non-placeholder app/google-services.json is required for Play Store releases."
         }
     }
 }
@@ -71,7 +71,8 @@ val secrets = Properties()
 if (secretsFile.exists()) {
     secrets.load(FileInputStream(secretsFile))
 }
-val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL") ?: "https://monomail-push.yourdomain.workers.dev"
+val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL") ?: ""
+val pushRegisterKey = secrets.getProperty("PUSH_REGISTER_KEY") ?: ""
 
 val keystoreFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties()
@@ -101,11 +102,13 @@ android {
         create("github") {
             dimension = "distribution"
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
+            buildConfigField("String", "PUSH_REGISTER_KEY", "\"$pushRegisterKey\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "true")
         }
         create("playstore") {
             dimension = "distribution"
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
+            buildConfigField("String", "PUSH_REGISTER_KEY", "\"$pushRegisterKey\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "false")
         }
     }
@@ -213,7 +216,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     // Push notifications
-    "playstoreImplementation"(libs.firebase.messaging)
+    implementation(libs.firebase.messaging)
 
     // Local modules
     implementation(project(":core:model"))

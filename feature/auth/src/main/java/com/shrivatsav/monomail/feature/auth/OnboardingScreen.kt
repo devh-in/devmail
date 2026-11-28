@@ -11,16 +11,27 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(32.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text("DEVMAIL", style = MaterialTheme.typography.labelLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Icon(painterResource(R.drawable.ic_signin_mark), contentDescription = null,
-                    modifier = Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Your mail.\nYour space.", style = MaterialTheme.typography.displayMedium)
-                Text("A quieter inbox for your everyday conversations.", style = MaterialTheme.typography.bodyLarge)
-            }
-            Button(onClick = onFinishOnboarding, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Get started")
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Devmail", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_signin_mark), contentDescription = null,
+                        modifier = Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text("Mail for\nmail.devh.in", style = MaterialTheme.typography.displayMedium)
+                    Text(
+                        "A fast, quiet inbox with instant new-mail notifications, built only for your devh.in address.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(onClick = onFinishOnboarding, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text("Get started")
+                }
             }
         }
     }

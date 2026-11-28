@@ -61,10 +61,16 @@ class ImapSetupViewModel @Inject constructor(
     /** Verifies the credentials against the server without creating an account. */
     fun testCredentials() {
         if (_testState.value is ImapTestState.Testing || _testState.value is ImapTestState.Syncing) return
-        val username = _username.value.trim()
+        val typed = _username.value.trim()
+        // "naveenxd" is shorthand for "naveenxd@devh.in".
+        val username = (if (typed.isNotEmpty() && '@' !in typed) "$typed@devh.in" else typed).lowercase()
         val password = _password.value
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(username).matches() || password.isEmpty()) {
-            _testState.value = ImapTestState.Error("Enter your full email address and password")
+            _testState.value = ImapTestState.Error("Enter your username and password")
+            return
+        }
+        if (!username.endsWith("@devh.in")) {
+            _testState.value = ImapTestState.Error("Devmail only works with @devh.in addresses")
             return
         }
         pendingProfile = null

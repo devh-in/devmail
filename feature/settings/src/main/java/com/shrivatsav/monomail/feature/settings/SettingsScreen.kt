@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.shrivatsav.monomail.feature.settings.BuildConfig
 
 enum class SettingsSection(val icon: ImageVector, val title: String, val subtitle: String) {
-    ACCOUNTS(Icons.Rounded.ManageAccounts, "Accounts", "Manage accounts, providers, connection status"),
+    ACCOUNTS(Icons.Rounded.ManageAccounts, "Accounts", "Your mailbox and server connection"),
     APPEARANCE(Icons.Rounded.Palette, "Appearance", "Theme, font size, colors"),
     INBOX(Icons.Rounded.Inbox, "Inbox", "Threading, grouping, list density, swipe actions"),
     READING(Icons.Rounded.MenuBook, "Reading", "Inline attachments, markdown renderer"),

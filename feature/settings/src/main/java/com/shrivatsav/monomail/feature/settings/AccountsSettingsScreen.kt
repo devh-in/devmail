@@ -70,7 +70,7 @@ internal fun AccountsSettingsScreen(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = account.provider.replaceFirstChar { it.uppercase() },
+                                    text = "mail.devh.in",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -170,7 +170,7 @@ private fun AccountIdentityHeader(account: UserProfile, isReauthNeeded: Boolean)
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
                 )
                 Text(
-                    text = "· ${account.provider.replaceFirstChar { it.uppercase() }}",
+                    text = "· ${"mail.devh.in"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
                 )
