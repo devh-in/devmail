@@ -200,6 +200,23 @@ fun InboxScreen(
     }
 
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) { drawerScope.launch { drawerState.close() } }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = drawerState.isOpen || !isSearchFocused,
+        drawerContent = {
+            MailDrawerContent(
+                account = userProfile,
+                currentTab = immediateTab,
+                onTab = { viewModel.switchTab(it); drawerScope.launch { drawerState.close() } },
+                onCalls = { drawerScope.launch { drawerState.close() }; navActions.onCalls() },
+                onSettings = { drawerScope.launch { drawerState.close() }; navActions.onSettings() },
+                onAccounts = { drawerScope.launch { drawerState.close() }; activeModal = ModalType.PROFILE }
+            )
+        }
+    ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) { Snackbar(
@@ -244,6 +261,7 @@ fun InboxScreen(
                             scheduledCount = scheduledCount,
                             onUndo = { viewModel.undoAction() },
                             onOpenProfile = { activeModal = ModalType.PROFILE },
+                            onOpenDrawer = { drawerScope.launch { drawerState.open() } },
                             showMarkAllRead = appSettings.showMarkAllRead
                         ),
                         isRefreshing = isRefreshing,
@@ -845,6 +863,7 @@ fun InboxScreen(
                 )
             }
     }
+    }
 
     // ── Welcome to Devmail modal ────────────────────────────────────
 
@@ -1178,7 +1197,7 @@ private fun BottomFabArea(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = navBarHeight + 8.dp)
+            .padding(bottom = 0.dp)
     ) {
         BottomDockBar(
             currentTab = tabForDock,
@@ -1192,7 +1211,7 @@ private fun BottomFabArea(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = 88.dp, top = 12.dp, end = 16.dp)
+                .padding(bottom = navBarHeight + 84.dp, top = 12.dp, end = 16.dp)
         ) {
             AnimatedContent(
                 targetState = when (immediateTab) {

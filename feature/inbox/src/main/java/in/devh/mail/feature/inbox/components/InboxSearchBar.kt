@@ -43,6 +43,7 @@ data class SearchBarActions(
     val scheduledCount: Int = 0,
     val onUndo: () -> Unit,
     val onOpenProfile: () -> Unit,
+    val onOpenDrawer: () -> Unit = {},
     val showMarkAllRead: Boolean = true
 )
 
@@ -205,7 +206,7 @@ private fun SearchInputContent(
         leadingIcon = if (display.isRefreshing) {
             { LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.primary) }
         } else {
-            { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            { IconButton(onClick = actions.onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
         },
         trailingIcon = { SearchTrailingIcon(actions, display) }
     )

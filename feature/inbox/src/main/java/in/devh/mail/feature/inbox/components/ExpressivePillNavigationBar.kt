@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,9 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 /**
- * Floating bottom navigation: a solid rounded bar with a pill indicator behind the
- * selected icon. Deliberately cheap to draw (no blur or per-frame path animation) so
- * scrolling and screen transitions stay smooth; labels collapse while the list scrolls.
+ * Flat, edge-to-edge bottom bar: icon over label, a pill behind the selected icon and a
+ * hairline top edge. No floating shadow, no blur, so it is cheap to draw and doesn't
+ * cover list content with a detached capsule.
  */
 @Composable
 internal fun ExpressivePillNavigationBar(
@@ -54,70 +57,50 @@ internal fun ExpressivePillNavigationBar(
 ) {
     if (visibleTabs.isEmpty()) return
     val haptics = LocalHapticFeedback.current
-    val labelFraction by animateFloatAsState(
-        targetValue = NavigationBarState.navLabelVisibility,
-        animationSpec = tween(180),
-        label = "navLabels"
-    )
-    val barHeight by animateDpAsState(
-        targetValue = 52.dp + 16.dp * labelFraction,
-        animationSpec = tween(180),
-        label = "navHeight"
-    )
-    androidx.compose.runtime.LaunchedEffect(selectedTab) { NavigationBarState.expandNavLabels() }
-
     Surface(
-        modifier = modifier.widthIn(max = 400.dp).fillMaxWidth(),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
-        tonalElevation = 2.dp
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier.height(barHeight).padding(horizontal = 6.dp).selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            visibleTabs.forEachIndexed { index, tab ->
-                val selected = tab == selectedTab
-                val indicator by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else androidx.compose.ui.graphics.Color.Transparent,
-                    animationSpec = tween(160),
-                    label = "navIndicator"
-                )
-                val content by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(160),
-                    label = "navContent"
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .selectable(
-                            selected = selected,
-                            role = Role.Tab,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (!selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTabSelected(tab)
-                            }
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
+        Column(Modifier.navigationBarsPadding()) {
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 8.dp).selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                visibleTabs.forEachIndexed { index, tab ->
+                    val selected = tab == selectedTab
+                    val indicator by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                        tween(160), label = "navIndicator"
+                    )
+                    val content by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tween(160), label = "navContent"
+                    )
+                    Column(
                         modifier = Modifier
-                            .height(32.dp)
-                            .widthIn(min = 56.dp)
-                            .background(indicator, CircleShape),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (!selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onTabSelected(tab)
+                                }
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(icons[index], contentDescription = labels[index], tint = content, modifier = Modifier.size(24.dp))
-                    }
-                    if (labelFraction > 0.01f) {
+                        Box(
+                            modifier = Modifier.height(30.dp).width(60.dp).background(indicator, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icons[index], contentDescription = labels[index], tint = content, modifier = Modifier.size(22.dp))
+                        }
                         Text(
                             text = labels[index],
                             style = MaterialTheme.typography.labelSmall,
@@ -125,9 +108,7 @@ internal fun ExpressivePillNavigationBar(
                             color = content,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .graphicsLayer { alpha = labelFraction }
+                            modifier = Modifier.padding(top = 3.dp)
                         )
                     }
                 }

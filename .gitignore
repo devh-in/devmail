@@ -56,3 +56,4 @@ guide.md
 email_body_dump.md
 app/src/androidTest/java/in/devh/mail/EmailBodyDumpTest.kt
 *.keystore
+telegram.properties
