@@ -48,8 +48,8 @@ fun MonoIllustration(
     size: Dp = 160.dp,
     animated: Boolean = true
 ) {
-    val primaryColor = MaterialTheme.colorScheme.onSurface
-    val glowColor = primaryColor.copy(alpha = 0.05f)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val glowColor = primaryColor.copy(alpha = 0.16f)
     val surfaceColor = MaterialTheme.colorScheme.surface
     
     var isDrawn by remember { mutableStateOf(!animated) }

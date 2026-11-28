@@ -78,6 +78,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1208,16 +1209,19 @@ private fun ComposeBottomBar(
                         modifier = Modifier.size(36.dp),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    !isSent -> IconButton(
+                    !isSent -> Button(
                         onClick = onSend,
-                        enabled = canSend
+                        enabled = canSend,
+                        shape = cornerShape(20.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send",
-                            tint = if (canSend) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Send", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
