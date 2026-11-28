@@ -1214,16 +1214,18 @@ private fun ComposeFab(appSettings: `in`.devh.mail.core.data.settings.AppSetting
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "fabScale"
     )
-    FloatingActionButton(
+    ExtendedFloatingActionButton(
         onClick = onClick,
         interactionSource = fabInteractionSource,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        shape = CircleShape,
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-        modifier = Modifier.size((52 * appSettings.navScale).dp).graphicsLayer(scaleX = fabScale, scaleY = fabScale)
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = RoundedCornerShape(20.dp),
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+        modifier = Modifier.graphicsLayer(scaleX = fabScale, scaleY = fabScale)
     ) {
-        Icon(Icons.Rounded.Edit, contentDescription = "Compose")
+        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Compose", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
     }
 }
 

@@ -78,14 +78,15 @@ fun ImapSetupScreen(
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_signin_mark), contentDescription = null,
-                    modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary
+                BrandTile(
+                    size = 72.dp,
+                    tile = MaterialTheme.colorScheme.primaryContainer,
+                    mark = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Sign in", style = MaterialTheme.typography.displaySmall)
+                    Text("Welcome back", style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text(
-                        "Use your mail.devh.in account.",
+                        "Sign in with your mail.devh.in address.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -105,6 +106,7 @@ fun ImapSetupScreen(
                         imeAction = ImeAction.Next
                     ),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                         .semantics { contentType = ContentType.Username + ContentType.EmailAddress }
                 )
@@ -130,6 +132,7 @@ fun ImapSetupScreen(
                             )
                         }
                     },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                         .semantics { contentType = ContentType.Password }
                 )
@@ -150,7 +153,8 @@ fun ImapSetupScreen(
                 Button(
                     onClick = submit,
                     enabled = canSubmit,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) { Text(if (busy) "Connecting…" else "Sign in") }
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(
