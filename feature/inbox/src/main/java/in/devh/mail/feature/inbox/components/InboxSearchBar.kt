@@ -197,14 +197,16 @@ private fun SearchInputContent(
         interactionSource = interactionSource,
         placeholder = {
             Text(
-                if (display.isRefreshing) "Syncing..." else if (display.placeholder != null) display.placeholder else if (display.unifiedInboxEnabled) "Search all accounts..." else "Search in mail",
+                if (display.isRefreshing) "Syncing..." else if (display.placeholder != null) display.placeholder else if (display.unifiedInboxEnabled) "Search all accounts..." else "Search mail",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             )
         },
         leadingIcon = if (display.isRefreshing) {
-            { LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.onSurface) }
-        } else null,
+            { LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.primary) }
+        } else {
+            { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        },
         trailingIcon = { SearchTrailingIcon(actions, display) }
     )
 }
@@ -313,11 +315,11 @@ private fun AvatarButton(
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(32.dp).clip(CircleShape))
         } else {
-            Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface),
+            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center) {
                 Text(userProfile?.displayName?.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.background)
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimary)
             }
         }
     }

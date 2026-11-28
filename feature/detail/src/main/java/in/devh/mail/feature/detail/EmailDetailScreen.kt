@@ -539,8 +539,8 @@ fun ThreadConversationContent(
                             .height(52.dp),
                         shape = cornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Icon(
@@ -559,7 +559,7 @@ fun ThreadConversationContent(
                         shape = cornerShape(16.dp),
                         border = BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                         )
                     ) {
                         Icon(
