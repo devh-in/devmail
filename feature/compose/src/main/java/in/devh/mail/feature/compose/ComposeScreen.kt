@@ -1127,16 +1127,13 @@ private fun ComposeBodyEditor(
 
 @Composable
 private fun QuotedBodySection(originalBody: String) {
-    // Mail HTML carries its own dark-on-light colours, so on a dark theme show it on a light card
-    // instead of recolouring it (which would break buttons and banners).
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val bodyTextColor = if (dark) "#202124" else "#%06X".format(MaterialTheme.colorScheme.onBackground.toArgb() and 0xFFFFFF)
+    val bodyTextColor = "#%06X".format(MaterialTheme.colorScheme.onBackground.toArgb() and 0xFFFFFF)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 200.dp)
             .padding(horizontal = 4.dp)
-            .then(if (dark) Modifier.clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color(0xFFF1F3F4)) else Modifier)
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -1144,6 +1141,10 @@ private fun QuotedBodySection(originalBody: String) {
                 WebView(ctx).apply {
                     setBackgroundColor(Color.TRANSPARENT)
                     settings.javaScriptEnabled = false
+                    // Same darkening the reader uses, so mail with its own dark text stays legible.
+                    if (dark && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.ALGORITHMIC_DARKENING)) {
+                        androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, true)
+                    }
                     settings.cacheMode = WebSettings.LOAD_NO_CACHE
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1151,7 +1152,7 @@ private fun QuotedBodySection(originalBody: String) {
                     )
                     val quoted = buildString {
                         append("""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0"><style>
-                            body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:1.4;margin:8px 16px;padding:0;color:$bodyTextColor;word-break:break-word;overflow-wrap:break-word;${if (dark) "" else "opacity:0.6;"}}
+                            body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:1.4;margin:8px 16px;padding:0;color:$bodyTextColor;word-break:break-word;overflow-wrap:break-word;opacity:0.75;}
                             img{max-width:100%;height:auto;}
                             blockquote,.gmail_quote,.gmail_extra,.yahoo_quoted,.moz-cite-prefix,[name="quoted-content"]{display:none!important;}
                         </style></head><body>""")
