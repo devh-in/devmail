@@ -1209,6 +1209,12 @@ private fun EmailWebViewCard(
     var rendererRetryCount by remember(emailId, htmlContent, allowRemoteImages) { mutableStateOf(0) }
     var isLoaded by remember(emailId, htmlContent, allowRemoteImages, renderGeneration) { mutableStateOf(false) }
     var loadError by remember(emailId, htmlContent, allowRemoteImages, renderGeneration) { mutableStateOf<String?>(null) }
+    // onPageFinished can be missed (heavy pages, renderer hiccups). Reveal the content anyway
+    // after a few seconds instead of leaving the card invisible with a progress bar forever.
+    androidx.compose.runtime.LaunchedEffect(emailId, htmlContent, allowRemoteImages, renderGeneration) {
+        kotlinx.coroutines.delay(6_000)
+        if (!isLoaded && loadError == null) isLoaded = true
+    }
     val alpha by animateFloatAsState(
         targetValue = if (isLoaded) 1f else 0f,
         animationSpec = tween(300),

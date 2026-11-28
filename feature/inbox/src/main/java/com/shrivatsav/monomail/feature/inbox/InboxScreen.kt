@@ -928,7 +928,6 @@ fun InboxScreen(
                 }
             }
 
-            // Donation / community links were removed: Devmail only serves mail.devh.in.
             val SupportBlock: @Composable () -> Unit = {}
 
             val ActionsBlock: @Composable () -> Unit = {
@@ -1412,39 +1411,6 @@ private fun SnoozePickerDialog(
 
 private data class SnoozeOption(val label: String, val timestamp: Long)
 
-@Composable
-private fun SupportCard(
-    modifier: Modifier = Modifier,
-    label: String,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .clip(cornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = cornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        contentColor = MaterialTheme.colorScheme.onSurface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 18.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            icon()
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-        }
-    }
-}
 
 @Composable
 private fun LongPressAction(

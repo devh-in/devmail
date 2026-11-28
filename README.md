@@ -19,12 +19,11 @@ Credentials are encrypted with Android KeyStore. TLS certificate and hostname ch
 
 ## Features
 
-- Multiple accounts and a unified inbox
-- Threaded conversations, search, folders, and attachments
-- Compose, reply, forward, scheduled send, and templates
-- PGP encryption and signatures
-- Offline mail cache and WorkManager background sync
-- Themes, swipe actions, and notification settings
+- Inbox, Sent, Archive, Starred, Snoozed, Spam and Trash with threaded conversations
+- Instant new-mail notifications through a small push relay (see [backend](backend/README.md)), with Reply, Mark read, Archive, Trash and Snooze actions. Without it the app falls back to periodic background sync
+- Reliable offline cache: bodies and inline images are stored locally
+- Search, attachments, compose, reply, forward, scheduled send and templates
+- Themed launcher icon, light/dark themes, swipe actions
 
 ## Build
 
@@ -35,9 +34,9 @@ Requires Android Studio, JDK 21, Android SDK Platform 37, and Build Tools 36. Mi
 ./gradlew testGithubDebugUnitTest
 ```
 
-Both `github` and `playstore` variants use the same IMAP/SMTP password login. No Google or Azure authentication configuration is needed. The `playstore` variant retains optional Firebase/push infrastructure; release builds require its Firebase configuration, `PUSH_BACKEND_URL` in `secrets.properties`, and signing details in `keystore.properties`.
+Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push also needs `PUSH_BACKEND_URL` and `PUSH_REGISTER_KEY` in `secrets.properties`. Release builds additionally need signing details in `keystore.properties`.
 
-The Cloudflare worker in [backend](backend/README.md) is legacy Gmail/Outlook push infrastructure and is not required for IMAP/SMTP login or mail delivery.
+The Cloudflare Worker in [backend](backend/README.md) relays your mail server's new-mail webhook to the app through FCM.
 
 ## Project structure
 
