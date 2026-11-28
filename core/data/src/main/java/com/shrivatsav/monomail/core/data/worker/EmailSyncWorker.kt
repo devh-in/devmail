@@ -89,36 +89,34 @@ class EmailSyncWorker @AssistedInject constructor(
             return Pair(false, false)
         }
 
-        val newTimestamp = newestThread.date
-        Log.i("EmailSyncWorker", "Latest thread for $accountId: subject='${newestThread.subject}', date=$newTimestamp")
-        
-        // Check if the latest message is a draft or was sent by this account to avoid false notifications
-        val latestEmail = emailRepository.getEmailEntityById(newestThread.latestMessageId, accountId)
-        val isLatestDraft = latestEmail?.inDrafts == true
-        val isSelfSent = latestEmail?.fromEmail?.equals(account.email, ignoreCase = true) == true
-
         // Claim before posting so overlapping push, periodic, and adaptive
-        // workers cannot all notify for the same message.
-        val timestampAdvance = accountManager.advanceLastKnownEmailTimestamp(accountId, newTimestamp)
-        val isTrulyNew = timestampAdvance.advanced && timestampAdvance.previousTimestamp != null
-        val isUnread = !newestThread.isRead
+        // workers cannot all notify for the same messages.
+        val advance = accountManager.advanceLastKnownEmailTimestamp(accountId, newestThread.date)
+        val previous = advance.previousTimestamp
+        if (previous == null) {
+            Log.i("EmailSyncWorker", "First sync baseline for $accountId. Skipping notification banner.")
+            return Pair(false, false)
+        }
+        if (!advance.advanced) {
+            Log.i("EmailSyncWorker", "No new emails detected for $accountId.")
+            return Pair(false, false)
+        }
 
-        if (isTrulyNew && !isLatestDraft && !isSelfSent && isUnread) {
-            val disabledAccounts = settingsDataStore.settingsFlow.value.disabledNotificationAccounts
-            if (disabledAccounts.contains(accountId)) {
-                Log.i("EmailSyncWorker", "New email detected for $accountId, but notifications are disabled for this account. Skipping notification banner.")
-            } else {
-                Log.i("EmailSyncWorker", "New email detected for $accountId! Showing notification...")
-                showNotification(account, newestThread, accountId.hashCode())
-            }
-        } else if (isLatestDraft) {
-            Log.i("EmailSyncWorker", "Newest message is a draft. Skipping notification banner.")
-        } else if (isSelfSent) {
-            Log.i("EmailSyncWorker", "Newest message was sent by this account. Skipping notification banner.")
-        } else if (timestampAdvance.previousTimestamp == null) {
-            Log.i("EmailSyncWorker", "lastKnownTimestamp was null (first sync baseline). Skipping notification banner.")
-        } else {
-            Log.i("EmailSyncWorker", "No new emails detected (timestamp matched lastKnownTimestamp).")
+        val disabledAccounts = settingsDataStore.settingsFlow.value.disabledNotificationAccounts
+        if (disabledAccounts.contains(accountId)) {
+            Log.i("EmailSyncWorker", "New email for $accountId, but notifications are disabled for this account.")
+            return Pair(false, false)
+        }
+
+        // One notification per new thread (not just the newest), oldest first so the
+        // newest ends up on top. Skips drafts and mail this account sent itself.
+        val newThreads = emailRepository.getNewUnreadInboxThreads(accountId, previous).reversed()
+        for (thread in newThreads) {
+            val email = emailRepository.getEmailEntityById(thread.latestMessageId, accountId)
+            if (email?.inDrafts == true) continue
+            if (email?.fromEmail?.equals(account.email, ignoreCase = true) == true) continue
+            Log.i("EmailSyncWorker", "New email for $accountId: '${thread.subject}'. Showing notification...")
+            showNotification(account, thread, notificationIdFor(accountId, thread.threadId))
         }
         return Pair(false, false)
     }

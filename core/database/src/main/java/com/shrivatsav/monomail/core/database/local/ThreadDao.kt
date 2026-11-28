@@ -24,6 +24,8 @@ interface ThreadDao {
     fun getAllInboxThreads(): Flow<List<ThreadEntity>>
     @Query("SELECT * FROM threads WHERE accountId = :accountId AND inInbox = 1 AND inTrash = 0 ORDER BY date DESC LIMIT 1")
     suspend fun getLatestInboxThread(accountId: String): ThreadEntity?
+    @Query("SELECT * FROM threads WHERE accountId = :accountId AND inInbox = 1 AND inTrash = 0 AND isRead = 0 AND inDrafts = 0 AND date > :since ORDER BY date DESC LIMIT :limit")
+    suspend fun getUnreadInboxThreadsSince(accountId: String, since: Long, limit: Int): List<ThreadEntity>
     @Query("""
         SELECT t.threadId, t.accountId, t.subject, t.messageCount, t.isRead, t.isStarred, t.participants, t.inInbox, t.inSent, t.inArchived, t.inTrash, t.isSnoozed, t.snoozedUntil, t.inSpam, t.inDrafts,
                e.id as latestMessageId, e.snippet as snippet, MAX(e.date) as date, e.toEmail as fromName, e.toEmail as fromEmail

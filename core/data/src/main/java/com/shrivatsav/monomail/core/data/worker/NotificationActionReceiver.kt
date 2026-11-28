@@ -34,6 +34,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "com.shrivatsav.monomail.REPLY"
         const val ACTION_ARCHIVE = "com.shrivatsav.monomail.ARCHIVE"
+        const val ACTION_MARK_READ = "com.shrivatsav.monomail.MARK_READ"
         const val ACTION_UNDO_ARCHIVE = "com.shrivatsav.monomail.UNDO_ARCHIVE"
         const val ACTION_DELETE = "com.shrivatsav.monomail.DELETE"
         const val ACTION_UNDO_DELETE = "com.shrivatsav.monomail.UNDO_DELETE"
@@ -58,6 +59,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ARCHIVE_REQUEST_CODE_BASE = 20000
         const val UNDO_REQUEST_CODE_BASE = 30000
         const val SNOOZE_REQUEST_CODE_BASE = 40000
+        const val MARK_READ_REQUEST_CODE_BASE = 100000
         const val UNDO_SNOOZE_REQUEST_CODE_BASE = 50000
         const val DELETE_REQUEST_CODE_BASE = 80000
         const val UNDO_DELETE_REQUEST_CODE_BASE = 90000
@@ -90,6 +92,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
             }
             return PendingIntent.getBroadcast(
                 context, ARCHIVE_REQUEST_CODE_BASE + notificationId, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        fun createMarkReadPendingIntent(
+            context: Context, accountId: String, threadId: String, notificationId: Int
+        ): PendingIntent {
+            val intent = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = ACTION_MARK_READ
+                putExtra(EXTRA_ACCOUNT_ID, accountId)
+                putExtra(EXTRA_THREAD_ID, threadId)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            return PendingIntent.getBroadcast(
+                context, MARK_READ_REQUEST_CODE_BASE + notificationId, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
@@ -172,6 +189,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_REPLY -> handleReply(context, intent)
                     ACTION_ARCHIVE -> handleArchive(context, intent)
+                    ACTION_MARK_READ -> handleMarkRead(context, intent)
                     ACTION_UNDO_ARCHIVE -> handleUndoArchive(context, intent)
                     ACTION_DELETE -> handleDelete(context, intent)
                     ACTION_UNDO_DELETE -> handleUndoDelete(context, intent)
@@ -233,6 +251,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 "Failed to send reply", isProgress = false
             )
         }
+    }
+
+    private suspend fun handleMarkRead(context: Context, intent: Intent) {
+        val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID) ?: return
+        val threadId = intent.getStringExtra(EXTRA_THREAD_ID) ?: return
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
+        getDependencies(context).emailRepository().markThreadAsRead(threadId, accountId)
+        NotificationManagerCompat.from(context).cancel(accountId, notificationId)
     }
 
     private suspend fun handleArchive(context: Context, intent: Intent) {
