@@ -380,7 +380,8 @@ class EmailRepository(
     /** Failed queued sends are retried on each drain (every sync); after this
      *  many consecutive failures the row is dropped so a permanently failing
      *  send (bad credentials, dead SMTP server) cannot retry forever. */
-    private val PENDING_SEND_MAX_RETRIES = 5
+    // Never drop a queued message automatically; the inbox shows it with Retry / Discard.
+    private val PENDING_SEND_MAX_RETRIES = Int.MAX_VALUE
 
     suspend fun refreshInbox(tab: InboxTab, pageToken: String? = null, query: String? = null, accountId: String? = null): Result<String?> = refreshMutex.withLock {
         return try {
@@ -1395,6 +1396,13 @@ class EmailRepository(
         for (entity in pendingSendDao.getAllForAccount(accountId)) {
             completePendingSend(entity.id)
         }
+    }
+
+    fun getPendingSendCountFlow(accountId: String): kotlinx.coroutines.flow.Flow<Int> =
+        pendingSendDao.getAllForAccountFlow(accountId).map { it.size }
+
+    suspend fun discardPendingSends(accountId: String) {
+        pendingSendDao.getAllForAccount(accountId).forEach { cancelPendingSend(it.id) }
     }
 
     suspend fun cancelPendingSend(id: String) {
