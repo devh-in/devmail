@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.webkit)
     
     // Hilt
     implementation(libs.hilt.android)
