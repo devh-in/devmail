@@ -648,7 +648,13 @@ class ImapProvider(
         })
 
         val message = buildMimeMessage(session, from, to, subject, body, options)
-        Transport.send(message)
+        // Transport.send() ignores mail.transport.protocol and falls back to smtp://localhost:25,
+        // so connect explicitly to the configured host and port.
+        val eff = config.effectiveSmtp()
+        session.getTransport(if (eff.useSsl) "smtps" else "smtp").use { transport ->
+            transport.connect(eff.host, eff.port, config.username, password)
+            transport.sendMessage(message, message.allRecipients)
+        }
         saveToSentFolder(message)
         SendEmailResult(messageId = message.messageID, threadId = message.messageID)
     }
@@ -662,7 +668,8 @@ class ImapProvider(
         })
         val transport = session.getTransport()
         try {
-            transport.connect()
+            val eff = config.effectiveSmtp()
+            transport.connect(eff.host, eff.port, config.username, password)
         } finally {
             try { transport.close() } catch (_: Exception) {}
         }
