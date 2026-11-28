@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -170,25 +172,23 @@ private fun routeType(route: String?): String = when {
     else -> ""
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// Transitions are deliberately light: the screen underneath only fades (it is heavy to
+// redraw while moving), and the incoming screen slides a short distance with a fade.
+private val NavEasing = androidx.compose.animation.core.FastOutSlowInEasing
+
 private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideInForRoute() = when (routeType(targetState.destination.route)) {
-    "compose" -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Up, animationSpec = tween(300)) + fadeIn(animationSpec = tween(300))
-    "thread" -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(300)) + fadeIn(animationSpec = tween(300))
-    else -> fadeIn(animationSpec = tween(300))
+    "compose" -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Up, animationSpec = tween(260, easing = NavEasing)) + fadeIn(animationSpec = tween(200))
+    "thread" -> slideInHorizontally(animationSpec = tween(240, easing = NavEasing)) { it / 5 } + fadeIn(animationSpec = tween(200))
+    else -> fadeIn(animationSpec = tween(180))
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideOutForRoute() = when (routeType(initialState.destination.route)) {
-    "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-    "thread" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-    else -> fadeOut(animationSpec = tween(300))
-}
+private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideOutForRoute() =
+    fadeOut(animationSpec = tween(120))
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popExitForRoute() = when (routeType(initialState.destination.route)) {
-    "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-    "thread" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-    else -> fadeOut(animationSpec = tween(300))
+    "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(220, easing = NavEasing)) + fadeOut(animationSpec = tween(180))
+    "thread" -> slideOutHorizontally(animationSpec = tween(220, easing = NavEasing)) { it / 5 } + fadeOut(animationSpec = tween(180))
+    else -> fadeOut(animationSpec = tween(150))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -240,7 +240,7 @@ fun NavGraph(
             startDestination = startDestination,
             enterTransition = { slideInForRoute() },
             exitTransition = { slideOutForRoute() },
-            popEnterTransition = { fadeIn(animationSpec = tween(300)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
             popExitTransition = { popExitForRoute() }
         ) {
             composable(Screen.Onboarding.route) {

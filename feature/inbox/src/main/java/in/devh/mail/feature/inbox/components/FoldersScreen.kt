@@ -14,7 +14,6 @@ import `in`.devh.mail.core.data.auth.UserProfile
 import `in`.devh.mail.core.data.settings.AppSettings
 import `in`.devh.mail.core.data.settings.DockTabId
 import `in`.devh.mail.model.InboxTab
-import dev.chrisbanes.haze.hazeSource
 
 @Composable
 internal fun FoldersScreen(
@@ -38,7 +37,6 @@ internal fun FoldersScreen(
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
             .nestedScroll(NavigationBarState.navScrollConnection)
-            .hazeSource(NavigationBarState.backdrop)
             .verticalScroll(rememberScrollState()).padding(bottom = padding.calculateBottomPadding())) {
             androidx.compose.material3.Text(
                 "Folders",

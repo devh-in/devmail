@@ -1,259 +1,137 @@
-/*
- * SPDX-License-Identifier: AGPL-3.0-or-later
- * Ported from Riteshp2001/mpvRx. See third_party/mpvrx/NOTICE.md.
- */
 package `in`.devh.mail.feature.inbox.components
 
-import dev.chrisbanes.haze.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.layout.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.*
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Floating bottom navigation: a solid rounded bar with a pill indicator behind the
+ * selected icon. Deliberately cheap to draw (no blur or per-frame path animation) so
+ * scrolling and screen transitions stay smooth; labels collapse while the list scrolls.
+ */
 @Composable
 internal fun ExpressivePillNavigationBar(
-  visibleTabs: List<Int>,
-  selectedTab: Int,
-  onTabSelected: (Int) -> Unit,
-  modifier: Modifier = Modifier,
-  labels: List<String>,
-  icons: List<ImageVector>,
+    visibleTabs: List<Int>,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    labels: List<String>,
+    icons: List<ImageVector>,
 ) {
-  if (visibleTabs.isEmpty()) return
+    if (visibleTabs.isEmpty()) return
+    val haptics = LocalHapticFeedback.current
+    val labelFraction by animateFloatAsState(
+        targetValue = NavigationBarState.navLabelVisibility,
+        animationSpec = tween(180),
+        label = "navLabels"
+    )
+    val barHeight by animateDpAsState(
+        targetValue = 52.dp + 16.dp * labelFraction,
+        animationSpec = tween(180),
+        label = "navHeight"
+    )
+    androidx.compose.runtime.LaunchedEffect(selectedTab) { NavigationBarState.expandNavLabels() }
 
-  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val selectedIndex = visibleTabs.indexOf(selectedTab).coerceAtLeast(0)
-  fun visualIndex(index: Int) = if (isRtl) visibleTabs.lastIndex - index else index
-  val motion = remember(visibleTabs, isRtl) { NavigationJellyMotion(visualIndex(selectedIndex), visibleTabs.size) }
-  val reducedMotion = !android.animation.ValueAnimator.areAnimatorsEnabled()
-  val density = LocalDensity.current
-  val currentSelectedTab by rememberUpdatedState(selectedTab)
-  val currentOnTabSelected by rememberUpdatedState(onTabSelected)
-  val navigationHaptics = LocalHapticFeedback.current
-  val glowStrength = 1f
-  val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
-  val iconSize = if (compactIcons) 24.dp else 28.dp
-  val labelStyle = if (compactIcons) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-  val activeLabelStyle =
-    if (compactIcons) MaterialTheme.typography.labelSmallEmphasized else MaterialTheme.typography.labelMediumEmphasized
-  val labelLineCount = if (density.fontScale > 1f) 2 else 1
-  val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
-  val labelFraction by animateFloatAsState(
-    targetValue = NavigationBarState.navLabelVisibility,
-    animationSpec = if (reducedMotion) snap() else tween(300, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
-    label = "navigation_labels",
-  )
-  val dockProgress = 0f
-  val standaloneCorner = (48.dp + labelHeight * labelFraction) / 2f
-  val joiningCorner = standaloneCorner * (1f - dockProgress) + 4.dp * dockProgress
-  val outsideCorner = standaloneCorner * (1f - dockProgress) + 20.dp * dockProgress
-  val navigationShape = if (dockProgress <= 0f) CircleShape else RoundedCornerShape(
-    topStart = joiningCorner,
-    topEnd = joiningCorner,
-    bottomEnd = outsideCorner,
-    bottomStart = outsideCorner,
-  )
-  LaunchedEffect(selectedTab) { NavigationBarState.expandNavLabels() }
-  LaunchedEffect(selectedIndex, motion, reducedMotion) {
-    if (reducedMotion) motion.snapTo(visualIndex(selectedIndex)) else motion.select(visualIndex(selectedIndex))
-  }
-  LaunchedEffect(motion.running, reducedMotion) {
-    if (!motion.running || reducedMotion) return@LaunchedEffect
-    var previousFrame = withFrameNanos { it }
-    while (motion.running) {
-      withFrameNanos { now ->
-        motion.advance((now - previousFrame) / 1_000_000_000.0)
-        previousFrame = now
-      }
-    }
-  }
-
-  val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
-  val accentColor = MaterialTheme.colorScheme.primary
-  val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.primaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
-
-  val tabRow: @Composable (Boolean) -> Unit = { active ->
-      Row(
-        modifier = Modifier.fillMaxSize().padding(4.dp).clearAndSetSemantics {},
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        visibleTabs.forEachIndexed { index, tab ->
-          key(tab) {
-            val label = labels[index]
-            val contentColor = if (active) selectedContent else mutedColor
-
-            Box(
-              modifier =
-                Modifier
-                  .weight(1f)
-                  .fillMaxHeight()
-                  .graphicsLayer {
-                    val contentScale = if (active) motion.frame.contentScale else 1f
-                    scaleX = contentScale
-                    scaleY = contentScale
-                  },
-              contentAlignment = Alignment.Center,
-            ) {
-              Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-              ) {
-                Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction }) {
-                  Icon(icons[index], contentDescription = null, tint = contentColor, modifier = Modifier.size(iconSize))
-                }
-                Box(Modifier.height(labelHeight * labelFraction).fillMaxWidth().clipToBounds().graphicsLayer { alpha = labelFraction }) {
-                Text(
-                  text = label,
-                  style = if (active) activeLabelStyle else labelStyle,
-                  color = contentColor,
-                  maxLines = labelLineCount,
-                  softWrap = true,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Center,
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                )
-                }
-              }
-            }
-          }
-        }
-      }
-  }
-
-  val baseModifier =
-    modifier
-      .widthIn(max = 400.dp)
-      .fillMaxWidth()
-      .height(48.dp + labelHeight * labelFraction)
-      .onSizeChanged { motion.resize(it.width / density.density, it.height / density.density) }
-      .then(
-        if (reducedMotion) Modifier else Modifier.pointerInput(motion, density, isRtl, navigationHaptics) {
-          awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            motion.begin(down.position.x / density.density, down.position.y / density.density)
-            var claimed = false
-            var finished = false
-            try {
-              while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (!motion.dragging) { finished = true; break }
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (event.changes.count { it.pressed } > 1) break
-                val delta = change.position - down.position
-                if (maxOf(kotlin.math.abs(delta.x), kotlin.math.abs(delta.y)) > viewConfiguration.touchSlop) claimed = true
-                if (claimed) change.consume()
-                awaitPointerEvent(PointerEventPass.Main)
-                if (!motion.dragging) { finished = true; break }
-                if (change.isConsumed && !claimed) break
-                motion.drag(delta.x / density.density, delta.y / density.density)
-                if (!change.pressed) {
-                  val target = motion.finish()
-                  finished = true
-                  val targetTab = visibleTabs[if (isRtl) visibleTabs.lastIndex - target else target]
-                  if (targetTab != currentSelectedTab) navigationHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                  currentOnTabSelected(targetTab)
-                  change.consume()
-                  break
-                }
-              }
-            } finally {
-              if (!finished) {
-                val restoreIndex = visualIndex(visibleTabs.indexOf(currentSelectedTab).coerceAtLeast(0))
-                if (reducedMotion) motion.snapTo(restoreIndex) else motion.select(restoreIndex)
-              }
-            }
-          }
-        },
-      )
-
-  val renderLiquidGlass = false
-  val pixelsPerDp = density.density
-  val navigationMotionLayer: GraphicsLayerScope.() -> Unit = {
-    val frame = motion.frame
-    val scale = frame.trackScale
-    val stretch = frame.trackScaleX
-    val origin = frame.originX * pixelsPerDp
-    transformOrigin = TransformOrigin.Center
-    scaleX = scale * stretch
-    scaleY = scale
-    translationX = scale * (stretch * frame.panelOffset * pixelsPerDp + (1f - stretch) * (origin - size.width / 2f))
-    translationY = scale * frame.trackOffsetY * pixelsPerDp
-  }
-  val navigationMotionModifier = Modifier.graphicsLayer(block = navigationMotionLayer)
-
-  Box(baseModifier) {
-    Box(
-      Modifier.matchParentSize().then(if (renderLiquidGlass) Modifier else navigationMotionModifier),
+    Surface(
+        modifier = modifier.widthIn(max = 400.dp).fillMaxWidth(),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+        tonalElevation = 2.dp
     ) {
-
-        Box(
-          modifier = Modifier.matchParentSize()
-            .clip(navigationShape)
-            .drawWithContent {
-              drawContent()
-              drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength))
-            },
+        Row(
+            modifier = Modifier.height(barHeight).padding(horizontal = 6.dp).selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-          Box(Modifier.matchParentSize().hazeEffect(
-            state = NavigationBarState.backdrop,
-            style = HazeStyle(backgroundColor = surfaceColor, tint = HazeTint(surfaceColor.copy(alpha = 0.65f)), blurRadius = 24.dp, noiseFactor = 0f)
-          ))
-        }
-
-      Box(Modifier.matchParentSize().then(if (renderLiquidGlass) navigationMotionModifier else Modifier)) {
-        Box(Modifier.matchParentSize().drawWithContent {
-          clipPath(navigationJellyPath(motion.frame, visibleTabs.size), ClipOp.Difference) {
-            this@drawWithContent.drawContent()
-          }
-        }) { tabRow(false) }
-        Box(Modifier.matchParentSize().drawWithContent {
-          val pillPath = navigationJellyPath(motion.frame, visibleTabs.size)
-          drawPath(pillPath, selectedSurface)
-          clipPath(pillPath) {
-            drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength))
-            this@drawWithContent.drawContent()
-          }
-        }) { tabRow(true) }
-        Row(Modifier.matchParentSize().padding(horizontal = 4.dp).selectableGroup()) {
-          visibleTabs.forEachIndexed { index, tab ->
-            Box(
-              Modifier.weight(1f).fillMaxHeight()
-                .clip(CircleShape)
-                .selectable(
-                  selected = tab == selectedTab,
-                  role = Role.Tab,
-                  interactionSource = remember { MutableInteractionSource() },
-                  indication = null,
+            visibleTabs.forEachIndexed { index, tab ->
+                val selected = tab == selectedTab
+                val indicator by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else androidx.compose.ui.graphics.Color.Transparent,
+                    animationSpec = tween(160),
+                    label = "navIndicator"
+                )
+                val content by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(160),
+                    label = "navContent"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (!selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTabSelected(tab)
+                            }
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                  if (tab != selectedTab) navigationHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                  if (reducedMotion) motion.snapTo(visualIndex(index)) else motion.select(visualIndex(index))
-                  onTabSelected(tab)
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .widthIn(min = 56.dp)
+                            .background(indicator, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(icons[index], contentDescription = labels[index], tint = content, modifier = Modifier.size(24.dp))
+                    }
+                    if (labelFraction > 0.01f) {
+                        Text(
+                            text = labels[index],
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = content,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .graphicsLayer { alpha = labelFraction }
+                        )
+                    }
                 }
-                .semantics { contentDescription = labels[index] },
-            )
-          }
+            }
         }
-      }
     }
-  }
 }
