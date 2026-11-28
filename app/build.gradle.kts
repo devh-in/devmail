@@ -245,6 +245,8 @@ dependencies {
 
     // Coil
     implementation(libs.coil.compose)
+    implementation(libs.webrtc)
+    implementation(libs.okhttp)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)
