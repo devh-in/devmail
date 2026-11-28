@@ -1,5 +1,6 @@
 package com.shrivatsav.monomail.core.network.provider.imap
 
+import android.util.Log
 import android.content.Context
 import com.shrivatsav.monomail.data.model.EmailAttachment
 import com.shrivatsav.monomail.data.model.EmailAttachmentInfo
@@ -177,7 +178,10 @@ class ImapProvider(
             }
 
             val threads = ImapThreader.groupByReferences(rawMessages)
-                .map { (threadId, msgs) -> ProviderThread(threadId, msgs) }
+                // Every message must carry its thread's root id. Otherwise replies are
+                // stored under their own Message-ID while the thread row uses the root,
+                // and opening the thread finds no local messages (endless loader).
+                .map { (threadId, msgs) -> ProviderThread(threadId, msgs.map { it.copy(threadId = threadId) }) }
                 .sortedByDescending { t -> t.messages.maxOfOrNull { it.date } ?: 0L }
 
             ProviderThreadListResult(threads, nextToken)
@@ -398,7 +402,12 @@ class ImapProvider(
         try {
             processPart(msg, state)
         } catch (e: Exception) {
-            throw ProviderContentException("Could not fetch or parse message $messageId", e)
+            // One broken part (bad charset, corrupt encoding) must not fail the whole
+            // thread. Keep whatever was parsed; only give up if nothing usable came out.
+            if (state.htmlBody.isEmpty() && state.plainBody.isEmpty() && state.attachments.isEmpty()) {
+                throw ProviderContentException("Could not fetch or parse message $messageId", e)
+            }
+            Log.w("ImapProvider", "Partial parse for $messageId: ${e.message}")
         }
 
         val preCleanHtml = state.htmlBody
@@ -415,16 +424,19 @@ class ImapProvider(
 
 
         var plainClean = state.plainBody
-            .replace(Regex("=+[ \t]*"), " ")
-            .replace(Regex("[ \t]+"), " ")          // collapse horizontal whitespace only
             .replace(Regex("(\\r?\\n){3,}"), "\n\n") // cap runs of blank lines at 2
             .trim()
-            
-        if (plainClean.isEmpty() || plainClean.contains("@media") || plainClean.contains("{") || plainClean.contains("@import") || plainClean.contains("<!--")) {
-            plainClean = cleanHtml.replace(Regex("\\s+"), " ").trim()
+
+        // Only fall back to text derived from the HTML part when there is an HTML part.
+        // A genuine text-only mail (code, braces, "@media") must keep its own text.
+        val htmlText = cleanHtml.replace(Regex("\\s+"), " ").trim()
+        if (htmlText.isNotEmpty() &&
+            (plainClean.isEmpty() || plainClean.contains("@media") || plainClean.contains("@import") || plainClean.contains("<!--"))
+        ) {
+            plainClean = htmlText
         }
 
-        val body = state.htmlBody.ifEmpty { plainClean.replace("\n", "<br>") }
+        val body = state.htmlBody.ifEmpty { android.text.TextUtils.htmlEncode(plainClean).replace("\n", "<br>") }
         val snippet = plainClean.replace(Regex("\\s+"), " ").trim().take(150)
 
         val providerMsg = ProviderMessage(

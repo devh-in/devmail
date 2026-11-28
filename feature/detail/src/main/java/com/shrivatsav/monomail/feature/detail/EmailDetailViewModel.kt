@@ -295,18 +295,23 @@ class EmailDetailViewModel @Inject constructor(
         try {
             repository.markThreadAsRead(id, accountId)
             var failure: Throwable? = null
-            for (attempt in 0 until DETAIL_FETCH_ATTEMPTS) {
-                val result = repository.refreshThread(id, accountId)
-                failure = result.exceptionOrNull()
-                if (failure == null) break
-                if (!failure.isTransientDetailFailure() || attempt == DETAIL_FETCH_ATTEMPTS - 1) {
-                    break
+            // Hard deadline for the whole load so the UI can never spin forever.
+            try {
+                kotlinx.coroutines.withTimeout(DETAIL_LOAD_TIMEOUT_MS) {
+                    for (attempt in 0 until DETAIL_FETCH_ATTEMPTS) {
+                        val result = repository.refreshThread(id, accountId)
+                        failure = result.exceptionOrNull()
+                        if (failure == null) break
+                        if (!failure!!.isTransientDetailFailure() || attempt == DETAIL_FETCH_ATTEMPTS - 1) {
+                            break
+                        }
+                        delay(DETAIL_RETRY_BASE_DELAY_MS * (1L shl attempt))
+                    }
                 }
-                delay(DETAIL_RETRY_BASE_DELAY_MS * (1L shl attempt))
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                failure = java.io.IOException("Loading this email timed out. Check your connection and try again.")
             }
-            if (failure != null) {
-                _error.value = failure?.message ?: "Failed to refresh thread"
-            }
+            failure?.let { _error.value = it.message ?: "Failed to refresh thread" }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -342,6 +347,7 @@ class EmailDetailViewModel @Inject constructor(
     private companion object {
         const val DETAIL_FETCH_ATTEMPTS = 3
         const val DETAIL_RETRY_BASE_DELAY_MS = 500L
+        const val DETAIL_LOAD_TIMEOUT_MS = 40_000L
     }
 
     fun toggleStar() {
