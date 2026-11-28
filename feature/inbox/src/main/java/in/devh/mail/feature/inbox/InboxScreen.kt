@@ -1485,13 +1485,13 @@ private fun GroupHeaderItem(
             Box(
                 modifier = Modifier
                     .size(22.dp)
-                    .background(MaterialTheme.colorScheme.onSurface, CircleShape),
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (unreadCount > 99) "99+" else unreadCount.toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.background,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontWeight = FontWeight.Bold
                 )
             }
