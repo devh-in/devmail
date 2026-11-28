@@ -688,6 +688,7 @@ class ImapProvider(
         if (options.cc.isNotBlank()) setRecipients(Message.RecipientType.CC, InternetAddress.parse(options.cc))
         if (options.bcc.isNotBlank()) setRecipients(Message.RecipientType.BCC, InternetAddress.parse(options.bcc))
         this.subject = subject
+        sentDate = java.util.Date()
         if (options.inReplyToMessageId != null) {
             setHeader(HEADER_IN_REPLY_TO, options.inReplyToMessageId)
         }

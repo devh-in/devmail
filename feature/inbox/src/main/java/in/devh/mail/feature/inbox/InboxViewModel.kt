@@ -96,6 +96,32 @@ class InboxViewModel @Inject constructor(
     val organizeByThread = _organizeByThread.asStateFlow()
     private val _showWelcomePrompt = MutableStateFlow(false)
     val showWelcomePrompt = _showWelcomePrompt.asStateFlow()
+    private val _outboxCount = MutableStateFlow(0)
+    val outboxCount: StateFlow<Int> = _outboxCount.asStateFlow()
+    private val _outboxBusy = MutableStateFlow(false)
+    val outboxBusy: StateFlow<Boolean> = _outboxBusy.asStateFlow()
+
+    fun retryOutbox() {
+        viewModelScope.launch {
+            val id = authManager.currentUser?.id ?: return@launch
+            _outboxBusy.value = true
+            try {
+                for (p in repository.getAllPendingSendsForAccount(id)) {
+                    repository.completePendingSend(p.id).onFailure {
+                        _uiError.tryEmit("Still can't send: ${it.message ?: "network error"}")
+                    }
+                }
+            } finally { _outboxBusy.value = false }
+        }
+    }
+
+    fun discardOutbox() {
+        viewModelScope.launch {
+            val id = authManager.currentUser?.id ?: return@launch
+            repository.discardPendingSends(id)
+        }
+    }
+
     private val _scheduledCount = MutableStateFlow(0)
     val scheduledCount: StateFlow<Int> = _scheduledCount.asStateFlow()
     private val _isBulkSelectMode = MutableStateFlow(false)
@@ -321,6 +347,7 @@ class InboxViewModel @Inject constructor(
         viewModelScope.launch {
             authManager.activeAccountFlow.collect { profile ->
                 val accountId = profile?.id ?: return@collect
+                launch { repository.getPendingSendCountFlow(accountId).collect { _outboxCount.value = it } }
                 repository.getPendingScheduledCountFlow(accountId).collect { count ->
                     _scheduledCount.value = count
                 }

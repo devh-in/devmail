@@ -86,6 +86,8 @@ fun InboxScreen(
     val unifiedInboxEnabled by viewModel.unifiedInboxEnabled.collectAsState()
     val showWelcomePrompt by viewModel.showWelcomePrompt.collectAsState()
     val scheduledCount by viewModel.scheduledCount.collectAsState()
+    val outboxCount by viewModel.outboxCount.collectAsState()
+    val outboxBusy by viewModel.outboxBusy.collectAsState()
     val accounts by viewModel.accounts.collectAsState()
     val syncState by viewModel.inboxSyncState.collectAsState()
     val immediateTab by viewModel.currentTab.collectAsState()
@@ -526,6 +528,23 @@ fun InboxScreen(
                                             .nestedScroll(NavigationBarState.navScrollConnection),
                                         contentPadding = PaddingValues(bottom = 100.dp)
                                     ) {
+                                        if (outboxCount > 0 && !isSearchActive) item(key = "outbox_banner") {
+                                            androidx.compose.material3.Surface(
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.errorContainer,
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                            ) {
+                                                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        if (outboxCount == 1) "1 message waiting to send" else "$outboxCount messages waiting to send",
+                                                        modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    androidx.compose.material3.TextButton(onClick = { viewModel.retryOutbox() }, enabled = !outboxBusy) { Text(if (outboxBusy) "Sending…" else "Retry") }
+                                                    androidx.compose.material3.TextButton(onClick = { viewModel.discardOutbox() }) { Text("Discard") }
+                                                }
+                                            }
+                                        }
                                         itemsIndexed(displayItems, key = { _, it -> itemKeyFn(it) }) { index, displayItem ->
                                             `in`.devh.mail.ui.components.AnimatedListItem(
                                                 index = index,
