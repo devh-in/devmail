@@ -1,7 +1,7 @@
 {
-  "name": "monomail-push-backend",
+  "name": "devmail-push",
   "version": "1.0.0",
-  "description": "Lightweight Cloudflare Worker backend for Monomail FCM push notifications (Gmail Pub/Sub & Outlook Webhooks)",
+  "description": "Lightweight Cloudflare Worker backend relaying mail.devh.in new-mail webhooks to the Devmail app through FCM",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {

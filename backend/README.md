@@ -1,126 +1,67 @@
-# Monomail Push Backend
+# Devmail push relay
 
-This Cloudflare Worker verifies Gmail or Outlook account ownership, manages provider subscriptions, and fans provider notifications out to every registered Android installation through FCM. Provider OAuth access tokens are used only for the current request and are never persisted.
+A tiny Cloudflare Worker that turns a **mail.devh.in new-mail webhook** into an **FCM wake-up** for the Devmail app.
 
-## Protocol
-
-`POST /register` and `POST /unregister` require `Authorization: Bearer <provider-access-token>` and `Content-Type: application/json`. There is no application-wide API key.
-
-Registration body:
-
-```json
-{
-  "accountId": "local-account-id",
-  "email": "owner@example.com",
-  "fcmToken": "firebase-registration-token",
-  "installationId": "stable-random-installation-id",
-  "provider": "gmail"
-}
+```
+mail server ──webhook──► Worker (/webhook/mail) ──FCM data push──► Devmail ──IMAP sync──► notification
 ```
 
-Unregistration body:
+The push contains no message content, only "new mail for `you@devh.in`". The app wakes, syncs over IMAP with its own stored credentials and builds the notification locally. A leaked FCM token or webhook secret therefore cannot expose mail metadata.
 
-```json
-{
-  "accountId": "local-account-id",
-  "email": "owner@example.com",
-  "installationId": "stable-random-installation-id",
-  "provider": "gmail"
-}
-```
+## Endpoints
 
-The Worker validates Gmail tokens with Google userinfo and Outlook tokens with Microsoft Graph `/me`. The verified provider subject and email are bound to expiring, per-installation KV records. Unregistration removes only the matching installation and only stops/deletes the provider subscription when the last installation is removed.
+| Route | Auth | Purpose |
+|---|---|---|
+| `POST /register` | `X-Register-Key` | `{ "email", "fcmToken", "installationId" }`. Called by the app. |
+| `POST /unregister` | `X-Register-Key` | `{ "email", "installationId" }`. Called on sign-out. |
+| `POST /webhook/mail` | `X-Webhook-Secret` header, `Authorization: Bearer`, or `?secret=` | Called by the mail server. Any JSON, form or plain-text body is accepted. Every `@devh.in` address found in it is treated as a recipient. |
+| `GET /` | none | Health check. |
 
-Gmail watch creation happens after the installation mapping is stored. Watch `expiration` and `historyId` are retained. Outlook subscriptions are created and renewed with a random 256-bit `clientState`; callback notifications must match both the stored subscription ID and client state.
+Only `@devh.in` addresses are accepted (`MAIL_DOMAIN`). Registrations expire after `INSTALLATION_TTL_SECONDS` (default 60 days) and the app renews them on every launch.
 
-## Cloudflare
-
-Create a KV namespace and set its ID in `wrangler.toml`:
+## Deploy
 
 ```bash
-npx wrangler kv namespace create FCM_TOKENS
+cd backend && npm install
+npx wrangler kv namespace create FCM_TOKENS      # paste the id into wrangler.toml
+npx wrangler secret put GCP_SERVICE_ACCOUNT_KEY  # Firebase service account JSON (Firebase Admin / Cloud Messaging)
+npx wrangler secret put WEBHOOK_SECRET           # long random string, also configured in the mail server webhook
+npx wrangler secret put REGISTER_KEY             # long random string, also put in the app (below)
+npx wrangler deploy
 ```
 
-Configure these Worker variables:
+Test: `npm test`
 
-- `GCP_PROJECT_ID`: Firebase/GCP project ID.
-- `PUBSUB_TOPIC`: full Gmail watch topic, such as `projects/project-id/topics/monomail-push`.
-- `PUBSUB_AUDIENCE`: exact audience configured on the authenticated Pub/Sub push subscription, normally the Gmail webhook URL.
-- `PUBSUB_SERVICE_ACCOUNT`: service account whose Google-signed OIDC token authenticates Pub/Sub pushes.
-- `PUBSUB_SUBSCRIPTION`: full subscription name expected in the Pub/Sub message envelope.
-- `WORKER_BASE_URL`: public HTTPS Worker base URL used for Graph callbacks.
-- `INSTALLATION_TTL_SECONDS`: registration TTL, from 3600 through 7776000 seconds; 2592000 is the default.
+## Point the app at it
 
-Set the Firebase service account JSON as a Worker secret:
-
-```bash
-npx wrangler secret put GCP_SERVICE_ACCOUNT_KEY
-```
-
-### Durable FCM Delivery
-
-A Cloudflare Queue is optional but recommended. Without one, the webhook sends synchronously and returns `503` for retryable FCM failures so Gmail/Graph can retry. Invalid/unregistered FCM tokens are removed in either mode.
-
-Create the queue:
-
-```bash
-npx wrangler queues create monomail-push-delivery
-```
-
-Add bindings to `wrangler.toml`:
-
-```toml
-[[queues.producers]]
-binding = "PUSH_QUEUE"
-queue = "monomail-push-delivery"
-
-[[queues.consumers]]
-queue = "monomail-push-delivery"
-max_batch_size = 10
-max_retries = 5
-```
-
-## Gmail Pub/Sub
-
-1. Create `PUBSUB_TOPIC` and grant `gmail-api-push@system.gserviceaccount.com` Pub/Sub Publisher on it.
-2. Create a dedicated push-auth service account matching `PUBSUB_SERVICE_ACCOUNT`.
-3. Allow the Pub/Sub service agent to mint OIDC tokens for that account by granting `roles/iam.serviceAccountTokenCreator` on it.
-4. Create the push subscription with endpoint `https://your-worker.example/webhook/gmail`, OIDC authentication enabled, and the exact `PUBSUB_AUDIENCE` value.
-
-Example:
-
-```bash
-gcloud pubsub subscriptions create monomail-push-worker \
-  --topic=monomail-push \
-  --push-endpoint=https://your-worker.example/webhook/gmail \
-  --push-auth-service-account=pubsub-push@project-id.iam.gserviceaccount.com \
-  --push-auth-token-audience=https://your-worker.example/webhook/gmail
-```
-
-The Worker validates the Google JWT signature against Google's JWKS and checks `alg`, issuer, exact audience, service-account email, `email_verified`, issue time, expiry, and the configured subscription name. Missing authentication configuration fails closed.
-
-The Android Google token must include `gmail.modify` and `userinfo.email`. The app's daily renewal worker refreshes registration before Gmail's watch expires.
-
-## Microsoft Graph
-
-The Android Microsoft access token must allow reading mail and creating subscriptions for `/me/mailFolders('Inbox')/messages`. Registration creates a roughly 60-hour subscription. Daily Android renewal calls registration again; the Worker retains a healthy subscription, patches one nearing expiry, or recreates one no longer present. Last-installation unregistration deletes it using the client-provided token.
-
-Graph's validation request to `POST /webhook/outlook?validationToken=...` is returned as plain text. Normal notifications do not trigger FCM unless stored `subscriptionId` and cryptographically random `clientState` metadata both match and remain unexpired.
-
-## Android
-
-Set only the backend URL in root `secrets.properties`:
+1. In the Firebase console create a project, add an Android app with package `in.devh.mail`, and download `google-services.json` to `app/google-services.json` (git-ignored).
+2. Create `secrets.properties` in the repo root (git-ignored):
 
 ```properties
-PUSH_BACKEND_URL=https://your-worker.example
+PUSH_BACKEND_URL=https://devmail-push.<your-subdomain>.workers.dev
+PUSH_REGISTER_KEY=<same value as REGISTER_KEY>
 ```
 
-The Play Store flavor creates a stable random installation ID in app-private preferences. OAuth tokens are sent over HTTPS in the authorization header for registration and unregistration, but are not placed in request JSON or backend storage.
+For CI release builds set the matching `PUSH_BACKEND_URL`, `PUSH_REGISTER_KEY` and `GOOGLE_SERVICES_JSON` (base64) repository secrets.
 
-## Verification
+Without these the app still works and falls back to periodic background sync.
+
+## Mail server webhook
+
+Configure mail.devh.in to POST to the Worker whenever a message is delivered, for example:
+
+```
+POST https://devmail-push.<your-subdomain>.workers.dev/webhook/mail
+X-Webhook-Secret: <WEBHOOK_SECRET>
+Content-Type: application/json
+
+{ "to": "naveenxd@devh.in" }
+```
+
+The body format is flexible; only the recipient address needs to appear somewhere in it. Check delivery with:
 
 ```bash
-npm test
-npm run typecheck
-npm run deploy
+curl -X POST "$WORKER_URL/webhook/mail" -H "X-Webhook-Secret: $WEBHOOK_SECRET" \
+     -H 'Content-Type: application/json' -d '{"to":"you@devh.in"}'
+# {"ok":true,"delivered":1}
 ```

@@ -28,6 +28,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
 
+      - name: Create placeholder Firebase config for debug builds
+        run: |
+          [ -f app/google-services.json ] || cat > app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"123456789012","project_id":"devmail-ci-placeholder","storage_bucket":"devmail-ci-placeholder.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0000000000000000","android_client_info":{"package_name":"in.devh.mail"}},"api_key":[{"current_key":"AIzaPlaceholderKeyForCiBuildOnly0000000"}]}],"configuration_version":"1"}
+          JSON
+
       - name: Run Android checks and build both flavors
         run: >-
           ./gradlew

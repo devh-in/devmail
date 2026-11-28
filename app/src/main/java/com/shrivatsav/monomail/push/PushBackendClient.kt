@@ -8,92 +8,51 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Talks to the Devmail push relay (see /backend). The relay only ever learns
+ * "this FCM token wants a wake-up when mail arrives for this address".
+ */
 @Singleton
 class PushBackendClient @Inject constructor() {
-    private val okHttpClient = OkHttpClient()
+    private val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
 
-    /** The backend uses this short-lived provider token to verify ownership and create
-     * provider subscriptions, without persisting the token. */
-    suspend fun registerDevice(
-        accountId: String,
-        email: String,
-        fcmToken: String,
-        installationId: String,
-        provider: String,
-        accessToken: String
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    val isConfigured: Boolean
+        get() = BuildConfig.PUSH_BACKEND_URL.isNotBlank() && BuildConfig.PUSH_REGISTER_KEY.isNotBlank()
+
+    suspend fun registerDevice(email: String, fcmToken: String, installationId: String): Result<Unit> =
+        post("/register", JSONObject().apply {
+            put("email", email)
+            put("fcmToken", fcmToken)
+            put("installationId", installationId)
+        })
+
+    suspend fun unregisterDevice(email: String, installationId: String): Result<Unit> =
+        post("/unregister", JSONObject().apply {
+            put("email", email)
+            put("installationId", installationId)
+        })
+
+    private suspend fun post(path: String, json: JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext Result.failure(IllegalStateException("Push relay is not configured"))
         try {
-            val baseUrl = BuildConfig.PUSH_BACKEND_URL
-            if (baseUrl.isBlank()) {
-                return@withContext Result.failure(Exception("PUSH_BACKEND_URL is not configured"))
-            }
-
-            val json = JSONObject().apply {
-                put("accountId", accountId)
-                put("email", email)
-                put("fcmToken", fcmToken)
-                put("installationId", installationId)
-                put("provider", provider)
-            }
-
-            val requestBody = json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
             val request = Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/register")
-                .addHeader("Authorization", "Bearer $accessToken")
-                .post(requestBody)
-                .build()
-
-            okHttpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    Result.success(Unit)
-                } else {
-                    val errorBody = response.body?.string() ?: ""
-                    Result.failure(Exception("Failed to register device: ${response.code} ${response.message}. Body: $errorBody"))
-                }
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /** Remove this device's FCM mapping from the backend. */
-    suspend fun unregisterDevice(
-        accountId: String,
-        email: String,
-        installationId: String,
-        provider: String,
-        accessToken: String
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val baseUrl = BuildConfig.PUSH_BACKEND_URL
-            if (baseUrl.isBlank()) return@withContext Result.success(Unit)
-
-            val json = JSONObject().apply {
-                put("accountId", accountId)
-                put("email", email)
-                put("installationId", installationId)
-                put("provider", provider)
-            }
-
-            val request = Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/unregister")
-                .addHeader("Authorization", "Bearer $accessToken")
+                .url(BuildConfig.PUSH_BACKEND_URL.trimEnd('/') + path)
+                .addHeader("X-Register-Key", BuildConfig.PUSH_REGISTER_KEY)
                 .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
-
             okHttpClient.newCall(request).execute().use { response ->
                 if (response.isSuccessful) Result.success(Unit)
-                else {
-                    val errorBody = response.body?.string() ?: ""
-                    Result.failure(Exception("Unregister failed: ${response.code}. Body: $errorBody"))
-                }
+                else Result.failure(Exception("Push relay returned ${response.code}"))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
 }
