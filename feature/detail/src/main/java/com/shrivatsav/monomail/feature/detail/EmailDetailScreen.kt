@@ -922,6 +922,10 @@ private fun MessageBodyContent(
             )
         }
     }
+    val verificationCode = remember(email.id, email.subject, safeBodyText) {
+        extractVerificationCode(email.subject, safeBodyText, bodyIsHtml)
+    }
+    if (verificationCode != null) VerificationCodeBanner(verificationCode)
     EmailWebViewCard(
         email.id,
         htmlContent,
@@ -2122,6 +2126,57 @@ fun CollapsedGroupItem(count: Int, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+
+private val CODE_HINT = Regex("""(?i)\b(verification|security|login|log-in|sign-in|one[- ]time|otp|passcode|access|confirmation|auth(entication)?)\b.{0,40}\b(code|pin|otp)\b|\b(code|otp|pin)\b.{0,30}\b(is|:)""")
+private val CODE_VALUE = Regex("""(?<![\w.@-])(\d{4,8})(?![\w.@-])""")
+
+/** Finds a short numeric sign-in / verification code in a message, or null when it does not look like one. */
+internal fun extractVerificationCode(subject: String, body: String, bodyIsHtml: Boolean): String? {
+    val text = if (bodyIsHtml) {
+        androidx.core.text.HtmlCompat.fromHtml(body.take(20_000), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
+    } else body.take(20_000)
+    val haystack = (subject + "\n" + text).replace(Regex("[ \\t]+"), " ")
+    if (!CODE_HINT.containsMatchIn(haystack)) return null
+    // Prefer a code on the same line as, or right after, the hint; otherwise the first standalone number.
+    val hint = CODE_HINT.find(haystack)!!
+    val after = haystack.substring(hint.range.first).take(200)
+    return (CODE_VALUE.find(after) ?: CODE_VALUE.find(haystack))?.groupValues?.get(1)
+}
+
+@Composable
+private fun VerificationCodeBanner(code: String) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Surface(
+        shape = cornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "VERIFICATION CODE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+                )
+                Text(
+                    code.toCharArray().joinToString(" "),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            OutlinedButton(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(code))
+                android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Copy") }
         }
     }
 }
