@@ -448,10 +448,10 @@ fun ThreadConversationContent(
         item {
             Text(
                 text = subject,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
             )
         }
         if (emails.size > 1) {
@@ -474,46 +474,48 @@ fun ThreadConversationContent(
                 is ThreadListItem.CollapsedGroup -> "group_${item.hiddenEmailIds.firstOrNull()}_$index"
             }
         }) { index, item ->
-            when (item) {
-                is ThreadListItem.Message -> {
-                    val email = item.email
-                    val isExpanded = expandedMap[email.id] ?: item.isExpanded
-                    if (config.isConversationView) {
-                        ConversationEmailItem(
-                            email = email,
-                            index = emails.indexOf(email),
-                            isExpanded = isExpanded,
-                            onToggleExpand = { expandedMap[email.id] = !isExpanded },
-                            config = config,
-                            onFetchAttachment = onFetchAttachment,
-                            onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
-                            onStar = { onStarMessage(email.id, email.isStarred) },
-                            onArchive = { onArchiveMessage(email.id) },
-                            onDelete = { onDeleteMessage(email.id) }
-                        )
-                    } else {
-                        MessageBody(
-                            email = email,
-                            config = config,
-                            onFetchAttachment = onFetchAttachment,
-                            onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
-                            showSender = true,
-                            messageCount = emails.size
+            Surface(
+                shape = cornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                when (item) {
+                    is ThreadListItem.Message -> {
+                        val email = item.email
+                        val isExpanded = expandedMap[email.id] ?: item.isExpanded
+                        if (config.isConversationView) {
+                            ConversationEmailItem(
+                                email = email,
+                                index = emails.indexOf(email),
+                                isExpanded = isExpanded,
+                                onToggleExpand = { expandedMap[email.id] = !isExpanded },
+                                config = config,
+                                onFetchAttachment = onFetchAttachment,
+                                onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
+                                onStar = { onStarMessage(email.id, email.isStarred) },
+                                onArchive = { onArchiveMessage(email.id) },
+                                onDelete = { onDeleteMessage(email.id) }
+                            )
+                        } else {
+                            MessageBody(
+                                email = email,
+                                config = config,
+                                onFetchAttachment = onFetchAttachment,
+                                onNavigateToAttachmentViewer = onNavigateToAttachmentViewer,
+                                showSender = true,
+                                messageCount = emails.size
+                            )
+                        }
+                    }
+                    is ThreadListItem.CollapsedGroup -> {
+                        CollapsedGroupItem(
+                            count = item.count,
+                            onClick = { onToggleGroup(item.hiddenEmailIds) }
                         )
                     }
                 }
-                is ThreadListItem.CollapsedGroup -> {
-                    CollapsedGroupItem(
-                        count = item.count,
-                        onClick = { onToggleGroup(item.hiddenEmailIds) }
-                    )
-                }
-            }
-            if (index < items.lastIndex) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
             }
         }
 
