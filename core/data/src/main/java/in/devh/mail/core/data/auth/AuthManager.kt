@@ -59,6 +59,9 @@ class AuthManager(
             // Propagate so the caller can show an error to the user
             throw e
         }
+    }
+    /** Send this device's FCM token for [profile]; call after the password sign-in. Best effort. */
+    suspend fun registerPush(profile: UserProfile) {
         try { pushNotificationManager.registerForPushNotifications(profile) } catch (e: Exception) { android.util.Log.w(TAG, PUSH_REGISTRATION_FAILED, e) }
     }
     suspend fun switchAccount(accountId: String) {

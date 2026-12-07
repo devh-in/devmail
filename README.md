@@ -20,7 +20,7 @@ Credentials are encrypted with Android KeyStore. TLS certificate and hostname ch
 ## Features
 
 - Inbox, Sent, Archive, Starred, Snoozed, Spam and Trash with threaded conversations
-- Instant new-mail notifications through a small push relay (see [backend](backend/README.md)), with Reply, Mark read, Archive, Trash and Snooze actions. Without it the app falls back to periodic background sync
+- Instant new-mail notifications through FCM push from the devh push backend, with Reply, Mark read, Archive, Trash and Snooze actions. Without it the app falls back to periodic background sync
 - Reliable offline cache: bodies and inline images are stored locally
 - Search, attachments, compose, reply, forward, scheduled send and templates
 - Themed launcher icon, light/dark themes, swipe actions
@@ -34,9 +34,7 @@ Requires Android Studio, JDK 21, Android SDK Platform 37, and Build Tools 36. Mi
 ./gradlew testGithubDebugUnitTest
 ```
 
-Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push also needs `PUSH_BACKEND_URL` and `PUSH_REGISTER_KEY` in `secrets.properties`. Release builds additionally need signing details in `keystore.properties`.
-
-The Cloudflare Worker in [backend](backend/README.md) relays your mail server's new-mail webhook to the app through FCM.
+Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push also needs `PUSH_BACKEND_URL` (the push backend's register endpoint) and optionally `PUSH_UNREGISTER_URL` in `secrets.properties`. Release builds additionally need signing details in `keystore.properties`.
 
 ## Project structure
 

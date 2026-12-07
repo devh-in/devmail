@@ -33,11 +33,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
-        with:
-          bun-version-file: backend/.bun-version
-
       - name: Validate release secrets
         env:
           KEYSTORE_FILE_BASE64: ${{ secrets.KEYSTORE_FILE_BASE64 }}
@@ -72,7 +67,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           PUSH_BACKEND_URL: ${{ secrets.PUSH_BACKEND_URL }}
-          PUSH_REGISTER_KEY: ${{ secrets.PUSH_REGISTER_KEY }}
+          PUSH_UNREGISTER_URL: ${{ secrets.PUSH_UNREGISTER_URL }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -euo pipefail
@@ -86,7 +81,7 @@ jobs:
           {
             printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID"
             printf 'PUSH_BACKEND_URL=%s\n' "$PUSH_BACKEND_URL"
-            printf 'PUSH_REGISTER_KEY=%s\n' "$PUSH_REGISTER_KEY"
+            printf 'PUSH_UNREGISTER_URL=%s\n' "$PUSH_UNREGISTER_URL"
           } > secrets.properties
           printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
           test -s app/monomail-release.keystore
@@ -128,14 +123,6 @@ jobs:
             echo "version_code=$next_version_code"
             echo "tag=$tag"
           } >> "$GITHUB_OUTPUT"
-
-      - name: Install locked backend dependencies
-        working-directory: backend
-        run: bun install --frozen-lockfile
-
-      - name: Validate backend
-        working-directory: backend
-        run: bun run typecheck && bun run test
 
       - name: Validate Android and build signed release artifacts
         run: >-

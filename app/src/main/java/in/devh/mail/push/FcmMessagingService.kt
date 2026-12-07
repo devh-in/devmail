@@ -19,7 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Receives the relay's "new mail" wake-up and runs an expedited sync, which posts the notification. */
+/**
+ * Receives the backend's "new mail" push and runs an expedited sync, which posts our own
+ * notification. (A push with a notification payload is shown by the system while the app is
+ * in the background; MailDeepLinks handles its tap.)
+ */
 @AndroidEntryPoint
 class FcmMessagingService : FirebaseMessagingService() {
 
@@ -33,11 +37,11 @@ class FcmMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val email = message.data["email"]
+        val email = message.data["email"] ?: message.data["account"]
         Log.i(TAG, "Push received for ${email ?: "unknown account"}")
         CoroutineScope(Dispatchers.IO).launch {
             val accounts = accountManager.getAccounts()
-            // Match the mailbox the relay named; if it is missing, sync every account.
+            // Match the mailbox the push named; if it is missing, sync every account.
             val targets = accounts.filter { email == null || it.email.equals(email, ignoreCase = true) }
                 .ifEmpty { accounts }
             targets.forEach { enqueueSync(it.id) }

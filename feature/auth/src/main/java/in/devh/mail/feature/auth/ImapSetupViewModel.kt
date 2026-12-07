@@ -166,12 +166,15 @@ class ImapSetupViewModel @Inject constructor(
                 // Best effort and never retried automatically: failed attempts count towards the IP limit.
                 val email = profile.email
                 val pw = `in`.devh.mail.security.SecurityUtil.decryptString(profile.refreshToken)
-                if (!pw.isNullOrEmpty()) viewModelScope.launch {
-                    runCatching {
+                // Push registration follows the sign-in so it can carry the devh token. App scope:
+                // it must finish after this screen closes.
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                    if (!pw.isNullOrEmpty()) runCatching {
                         `in`.devh.mail.feature.calls.DevhSession
                             .of(context, profile.id) { email to pw }
                             .signIn(email, pw)
                     }
+                    authManager.registerPush(profile)
                 }
                 onSuccess()
             }

@@ -23,6 +23,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import `in`.devh.mail.core.data.auth.AccountManager
 import `in`.devh.mail.core.data.auth.AuthManager
+import `in`.devh.mail.core.data.push.MailDeepLinks
 import `in`.devh.mail.core.data.repository.EmailRepository
 import `in`.devh.mail.core.data.repository.dismissSyncCompletionNotifications
 import `in`.devh.mail.core.data.settings.FontScale
@@ -53,10 +54,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Notification tap: open the thread it names (see [MailDeepLinks]). */
+    private fun handleMailLink(i: android.content.Intent?) {
+        MailDeepLinks.fromIntent(i)?.let { MailDeepLinks.pending.value = it }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleCallLink(intent)
+        handleMailLink(intent)
     }
 
     /** Leaving the app during a call keeps it on screen in a small window. */
@@ -107,6 +114,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleCallLink(intent)
+        if (savedInstanceState == null) handleMailLink(intent)
         splashScreen.setKeepOnScreenCondition {
             // Keep splash visible until content is ready
             !isContentReady

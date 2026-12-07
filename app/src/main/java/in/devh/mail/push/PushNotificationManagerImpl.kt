@@ -6,6 +6,8 @@ import com.google.firebase.messaging.FirebaseMessaging
 import `in`.devh.mail.core.data.auth.AccountManager
 import `in`.devh.mail.core.data.auth.UserProfile
 import `in`.devh.mail.core.data.push.PushNotificationManager
+import `in`.devh.mail.feature.calls.DevhSession
+import `in`.devh.mail.security.SecurityUtil
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -13,8 +15,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Registers this device's FCM token with the Devmail push relay so new mail on
- * mail.devh.in wakes the app immediately instead of waiting for the next poll.
+ * Registers this device's FCM token with the devh push backend so new mail on
+ * mail.devh.in reaches the app immediately instead of waiting for the next poll.
  * Everything here is best effort: when push is unavailable the periodic sync still runs.
  */
 @Singleton
@@ -24,6 +26,7 @@ class PushNotificationManagerImpl @Inject constructor(
     private val accountManager: AccountManager
 ) : PushNotificationManager {
 
+    /** Stable per-install id, sent as deviceId so the backend can replace a rotated token. */
     private val installationId: String by lazy {
         val preferences = context.getSharedPreferences("push_installation", Context.MODE_PRIVATE)
         preferences.getString("installation_id", null) ?: UUID.randomUUID().toString().also {
@@ -33,7 +36,7 @@ class PushNotificationManagerImpl @Inject constructor(
 
     override suspend fun registerForPushNotifications(account: UserProfile) {
         if (!pushBackendClient.isConfigured) {
-            Log.i(TAG, "Push relay not configured; relying on periodic sync")
+            Log.i(TAG, "Push backend not configured; relying on periodic sync")
             return
         }
         try {
@@ -46,7 +49,7 @@ class PushNotificationManagerImpl @Inject constructor(
 
     override suspend fun unregisterForPushNotifications(account: UserProfile) {
         if (!pushBackendClient.isConfigured) return
-        pushBackendClient.unregisterDevice(account.email, installationId)
+        pushBackendClient.unregisterDevice(account.email, installationId, devhAccessToken(account))
             .onFailure { Log.w(TAG, "Push unregistration failed (non-fatal)", it) }
     }
 
@@ -55,15 +58,29 @@ class PushNotificationManagerImpl @Inject constructor(
         accountManager.getAccounts().forEach { registerWithToken(it, newToken) }
     }
 
-    /** Re-register every account, e.g. on app start, to renew the relay's expiring registration. */
+    /** Re-register every account on app start, so the backend always has the current token. */
     suspend fun registerAll() {
         accountManager.getAccounts().forEach { registerForPushNotifications(it) }
     }
 
     private suspend fun registerWithToken(account: UserProfile, token: String) {
-        pushBackendClient.registerDevice(account.email, token, installationId)
+        pushBackendClient.registerDevice(account.email, token, installationId, devhAccessToken(account))
             .onSuccess { Log.i(TAG, "Registered for push (${account.email})") }
             .onFailure { Log.w(TAG, "Push registration rejected (non-fatal)", it) }
+    }
+
+    /**
+     * The account's devh access token from the password sign-in. Null if the account never
+     * signed in to devh, so registering never starts a password sign-in by itself.
+     */
+    private suspend fun devhAccessToken(account: UserProfile): String? {
+        val session = DevhSession.of(context, account.id) {
+            runCatching { SecurityUtil.decryptString(account.refreshToken) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { account.email to it }
+        }
+        if (session.cachedUser == null) return null
+        return runCatching { session.accessToken() }
+            .onFailure { Log.w(TAG, "No devh token for push registration (non-fatal)", it) }
+            .getOrNull()
     }
 
     private companion object {

@@ -214,6 +214,17 @@ fun NavGraph(
             navController.navigate(Screen.Calls.createRoute(l)) { launchSingleTop = true }
         }
     }
+    val pendingMailLink by `in`.devh.mail.core.data.push.MailDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingMailLink, isAuthenticated, isLoading) {
+        val link = pendingMailLink
+        if (link != null && isAuthenticated && !isLoading) {
+            `in`.devh.mail.core.data.push.MailDeepLinks.pending.value = null
+            val target = resolveMailLink(link, authManager, emailRepository)
+            if (target != null) {
+                navController.navigate(Screen.ThreadDetail.createRoute(target.first, target.second)) { launchSingleTop = true }
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         isAuthenticated = authManager.restoreSessionQuick()
         hasSeenWelcomePrompt = settingsDataStore.settingsFlow.first().hasSeenWelcomePrompt
@@ -655,4 +666,22 @@ private fun applyComposeIntent(intent: Intent, context: Context, vm: ComposeView
         listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
     }
     streamUris.forEach { vm.addAttachment(readSharedAttachment(context, it)) }
+}
+
+/** (accountId, threadId) for a notification tap, or null to stay on the inbox. */
+private suspend fun resolveMailLink(
+    link: `in`.devh.mail.core.data.push.MailDeepLinks.Target,
+    authManager: AuthManager,
+    emailRepository: EmailRepository
+): Pair<String, String>? {
+    val accounts = authManager.getAccounts()
+    val account = accounts.firstOrNull { it.id == link.accountId }
+        ?: accounts.firstOrNull { link.email != null && it.email.equals(link.email, ignoreCase = true) }
+        ?: return null
+    link.threadId?.let { return account.id to it }
+    // A push names the message by its Message-ID, which is the local email id (with or without <>).
+    val bare = link.messageId?.trim()?.removePrefix("<")?.removeSuffix(">") ?: return null
+    return listOf("<$bare>", bare).firstNotNullOfOrNull { id ->
+        emailRepository.getEmailEntityById(id, account.id)?.threadId
+    }?.let { account.id to it }
 }

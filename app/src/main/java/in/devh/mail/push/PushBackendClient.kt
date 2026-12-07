@@ -13,8 +13,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Talks to the Devmail push relay (see /backend). The relay only ever learns
- * "this FCM token wants a wake-up when mail arrives for this address".
+ * Sends this device's FCM token to the devh push backend, which sends the notifications.
+ * Endpoints come from secrets.properties: PUSH_BACKEND_URL (register, required) and
+ * PUSH_UNREGISTER_URL (optional). Requests carry the account's devh access token when there is one.
  */
 @Singleton
 class PushBackendClient @Inject constructor() {
@@ -24,35 +25,44 @@ class PushBackendClient @Inject constructor() {
         .build()
 
     val isConfigured: Boolean
-        get() = BuildConfig.PUSH_BACKEND_URL.isNotBlank() && BuildConfig.PUSH_REGISTER_KEY.isNotBlank()
+        get() = BuildConfig.PUSH_BACKEND_URL.isNotBlank()
 
-    suspend fun registerDevice(email: String, fcmToken: String, installationId: String): Result<Unit> =
-        post("/register", JSONObject().apply {
+    suspend fun registerDevice(email: String, fcmToken: String, deviceId: String, accessToken: String?): Result<Unit> =
+        post(BuildConfig.PUSH_BACKEND_URL, accessToken, JSONObject().apply {
             put("email", email)
             put("fcmToken", fcmToken)
-            put("installationId", installationId)
+            put("deviceId", deviceId)
+            put("platform", PLATFORM)
         })
 
-    suspend fun unregisterDevice(email: String, installationId: String): Result<Unit> =
-        post("/unregister", JSONObject().apply {
+    suspend fun unregisterDevice(email: String, deviceId: String, accessToken: String?): Result<Unit> {
+        val url = BuildConfig.PUSH_UNREGISTER_URL
+        if (url.isBlank()) return Result.success(Unit)
+        return post(url, accessToken, JSONObject().apply {
             put("email", email)
-            put("installationId", installationId)
+            put("deviceId", deviceId)
+            put("platform", PLATFORM)
         })
+    }
 
-    private suspend fun post(path: String, json: JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
-        if (!isConfigured) return@withContext Result.failure(IllegalStateException("Push relay is not configured"))
+    private suspend fun post(url: String, accessToken: String?, json: JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
+        if (url.isBlank()) return@withContext Result.failure(IllegalStateException("Push backend is not configured"))
         try {
             val request = Request.Builder()
-                .url(BuildConfig.PUSH_BACKEND_URL.trimEnd('/') + path)
-                .addHeader("X-Register-Key", BuildConfig.PUSH_REGISTER_KEY)
+                .url(url)
+                .apply { if (!accessToken.isNullOrBlank()) addHeader("Authorization", "Bearer $accessToken") }
                 .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
             okHttpClient.newCall(request).execute().use { response ->
                 if (response.isSuccessful) Result.success(Unit)
-                else Result.failure(Exception("Push relay returned ${response.code}"))
+                else Result.failure(Exception("Push backend returned ${response.code}"))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        const val PLATFORM = "android"
     }
 }

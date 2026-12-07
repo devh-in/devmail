@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -43,11 +42,9 @@ fun showNewEmailNotification(
     }
     NotificationChannelManager.ensureNewEmailChannel(context, account, profile)
 
-    val openIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-    } ?: Intent()
+    // A tap opens this thread; the request code keeps each thread's PendingIntent distinct.
     val openPendingIntent = PendingIntent.getActivity(
-        context, 0, openIntent,
+        context, notificationId, `in`.devh.mail.core.data.push.MailDeepLinks.openIntent(context, account.id, thread.id),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -152,7 +149,11 @@ fun showNewEmailNotification(
     @SuppressLint("MissingPermission")
     if (canPostNotifications(context)) {
         NotificationManagerCompat.from(context).notify(account.id, notificationId, builder.build())
-        postGroupSummary(context, account, profile, channelId, openPendingIntent)
+        val summaryPendingIntent = PendingIntent.getActivity(
+            context, summaryIdFor(account.id), `in`.devh.mail.core.data.push.MailDeepLinks.openIntent(context, account.id, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        postGroupSummary(context, account, profile, channelId, summaryPendingIntent)
         Log.i(TAG, "Notification successfully sent to NotificationManagerCompat (id: $notificationId)")
     }
 }
