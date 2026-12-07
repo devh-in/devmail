@@ -44,7 +44,7 @@ fun showNewEmailNotification(
 
     // A tap opens this thread; the request code keeps each thread's PendingIntent distinct.
     val openPendingIntent = PendingIntent.getActivity(
-        context, notificationId, `in`.devh.mail.core.data.push.MailDeepLinks.openIntent(context, account.id, thread.id),
+        context, notificationId, `in`.devh.mail.core.data.push.MailDeepLinks.openIntent(context, account.id, thread.threadId),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
