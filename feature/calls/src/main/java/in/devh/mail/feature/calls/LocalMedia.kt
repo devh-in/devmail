@@ -44,6 +44,10 @@ class LocalMedia(context: Context) {
     var onCameraError: (String) -> Unit = {}
     @Volatile var capturerStarted: Boolean? = null; private set
     @Volatile var framesCaptured = 0L; private set
+    /** "camera2" or "camera1", for the on-screen diagnostics. */
+    var cameraApi = ""; private set
+    private var useCamera1 = false
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
@@ -77,32 +81,65 @@ class LocalMedia(context: Context) {
             onCameraError("Camera permission is off"); return false
         }
         if (cameraTrack == null) {
-            val en = Camera2Enumerator(app)
-            val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) == frontCamera } ?: en.deviceNames.firstOrNull() ?: return false
-            cameraHelper = SurfaceTextureHelper.create("cam", egl.eglBaseContext)
             cameraSource = factory.createVideoSource(false)
-            camera = en.createCapturer(name, object : CameraVideoCapturer.CameraEventsHandler {
-                override fun onCameraError(errorDescription: String?) { onCameraError("Camera error: $errorDescription") }
-                override fun onCameraDisconnected() { onCameraError("Camera disconnected") }
-                override fun onCameraFreezed(errorDescription: String?) { onCameraError("Camera froze") }
-                override fun onCameraOpening(cameraName: String?) {}
-                override fun onFirstFrameAvailable() {}
-                override fun onCameraClosed() {}
-            }) as? CameraVideoCapturer ?: return false
-            val inner = cameraSource!!.capturerObserver
-            camera!!.initialize(cameraHelper, app, object : org.webrtc.CapturerObserver {
-                override fun onCapturerStarted(success: Boolean) { capturerStarted = success; inner.onCapturerStarted(success) }
-                override fun onCapturerStopped() { inner.onCapturerStopped() }
-                override fun onFrameCaptured(frame: org.webrtc.VideoFrame) { framesCaptured++; inner.onFrameCaptured(frame) }
-            })
             cameraTrack = factory.createVideoTrack("cam", cameraSource)
         }
+        if (camera == null && !openCapturer()) return false
         runCatching { camera?.startCapture(1280, 720, 30) }.onFailure { onCameraError("Couldn't start the camera"); return false }
         cameraTrack?.setEnabled(true)
+        watchFirstFrame()
         return true
     }
 
+    /** Camera2 on devices with a LEGACY camera HAL, and on some others, opens but delivers no frames; Camera1 works there. */
+    private fun openCapturer(): Boolean {
+        if (!useCamera1 && !Camera2Enumerator.isSupported(app)) useCamera1 = true
+        val en: CameraEnumerator = if (useCamera1) Camera1Enumerator(true) else Camera2Enumerator(app)
+        cameraApi = if (useCamera1) "camera1" else "camera2"
+        val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) == frontCamera } ?: en.deviceNames.firstOrNull() ?: return false
+        frontCamera = en.isFrontFacing(name)
+        val helper = SurfaceTextureHelper.create("cam", egl.eglBaseContext)
+        val cap = en.createCapturer(name, object : CameraVideoCapturer.CameraEventsHandler {
+            // this@LocalMedia: a bare onCameraError(...) here resolves to this handler's own method and recurses
+            override fun onCameraError(errorDescription: String?) { this@LocalMedia.onCameraError("Camera error: $errorDescription") }
+            override fun onCameraDisconnected() { this@LocalMedia.onCameraError("Camera disconnected") }
+            override fun onCameraFreezed(errorDescription: String?) { this@LocalMedia.onCameraError("Camera froze") }
+            override fun onCameraOpening(cameraName: String?) {}
+            override fun onFirstFrameAvailable() {}
+            override fun onCameraClosed() {}
+        })
+        if (cap == null) { helper.dispose(); return false }
+        val inner = cameraSource!!.capturerObserver
+        capturerStarted = null; framesCaptured = 0
+        cap.initialize(helper, app, object : CapturerObserver {
+            override fun onCapturerStarted(success: Boolean) { capturerStarted = success; inner.onCapturerStarted(success) }
+            override fun onCapturerStopped() { inner.onCapturerStopped() }
+            override fun onFrameCaptured(frame: VideoFrame) { framesCaptured++; inner.onFrameCaptured(frame) }
+        })
+        cameraHelper = helper; camera = cap
+        return true
+    }
+
+    private fun closeCapturer() {
+        runCatching { camera?.stopCapture() }
+        camera?.dispose(); camera = null
+        cameraHelper?.dispose(); cameraHelper = null
+    }
+
+    private val firstFrameCheck = Runnable {
+        if (released || useCamera1 || cameraTrack?.enabled() != true || framesCaptured > 0) return@Runnable
+        android.util.Log.w("DevhCam", "camera2 gave no frames in ${FIRST_FRAME_MS}ms, retrying with camera1")
+        closeCapturer(); useCamera1 = true
+        if (openCapturer()) runCatching { camera?.startCapture(1280, 720, 30) }.onFailure { onCameraError("Couldn't start the camera") }
+    }
+
+    private fun watchFirstFrame() {
+        main.removeCallbacks(firstFrameCheck)
+        if (!useCamera1) main.postDelayed(firstFrameCheck, FIRST_FRAME_MS)
+    }
+
     fun stopCamera() {
+        main.removeCallbacks(firstFrameCheck)
         runCatching { camera?.stopCapture() }
         cameraTrack?.setEnabled(false)
     }
@@ -197,9 +234,9 @@ class LocalMedia(context: Context) {
         released = true
         proximity?.let { if (it.isHeld) it.release() }
         stopScreen()
-        runCatching { camera?.stopCapture() }
-        camera?.dispose()
-        cameraTrack?.dispose(); cameraSource?.dispose(); cameraHelper?.dispose()
+        main.removeCallbacks(firstFrameCheck)
+        closeCapturer()
+        cameraTrack?.dispose(); cameraSource?.dispose()
         audioTrack.dispose(); audioSource.dispose()
         factory.dispose()
         adm.release()
@@ -208,4 +245,6 @@ class LocalMedia(context: Context) {
         else @Suppress("DEPRECATION") run { audioManager.isSpeakerphoneOn = false; audioManager.stopBluetoothSco() }
         audioManager.mode = AudioManager.MODE_NORMAL
     }
+
+    private companion object { const val FIRST_FRAME_MS = 3000L }
 }

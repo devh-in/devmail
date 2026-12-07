@@ -275,9 +275,8 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B2222)), contentAlignment = Alignment.Center) {
-            if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize())
+            if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize(), diag = media)
             else `in`.devh.mail.ui.components.AvatarCircle(photoUrl = null, displayName = info?.you ?: "You", size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)
-            if (cam && camTrack != null) CameraDiag(media, Modifier.align(Alignment.TopStart).padding(12.dp))
             camMsg?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.align(Alignment.TopCenter).padding(12.dp), style = MaterialTheme.typography.bodySmall) }
             if (camDenied) Text("Camera access is off. You can still join with audio.", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }

@@ -49,7 +49,7 @@ private val TileBg = Color(0xFF1B2222)
 private val REACTIONS = listOf("👍", "👏", "😂", "❤️", "🎉", "🔥", "😮", "🤔", "🙏", "💯")
 
 @Composable
-internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, modifier: Modifier = Modifier, fit: Boolean = false) {
+internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, modifier: Modifier = Modifier, fit: Boolean = false, diag: LocalMedia? = null) {
     var view by remember { mutableStateOf<TextureVideoView?>(null) }
     var frame by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -63,33 +63,38 @@ internal fun VideoSurface(track: VideoTrack?, egl: EglBase, mirror: Boolean, mod
                     view = this
                 }
             },
-            update = { it.setMirror(mirror); it.setFill(!fit) }
+            // the sink is attached here, on the view itself, not from an effect keyed on remembered state
+            update = { it.setMirror(mirror); it.setFill(!fit); it.bind(track) },
+            onRelease = { it.release() }
         )
+        if (diag != null) CameraDiag(diag, view, Modifier.align(Alignment.TopStart).padding(8.dp))
     }
-    DisposableEffect(track, view) {
-        val v = view
-        if (track != null && v != null) runCatching { track.addSink(v) }
-        onDispose { if (track != null && v != null) runCatching { track.removeSink(v) } }
-    }
-    DisposableEffect(view) { val v = view; onDispose { runCatching { v?.release() } } }
 }
 
-/** Tells "no frames from the camera" apart from "frames captured but not drawn". */
+/** Names the stage where video stops: capture, delivery to the view, or drawing. Empty when all are moving. */
 @Composable
-internal fun CameraDiag(media: LocalMedia, modifier: Modifier = Modifier) {
+internal fun CameraDiag(media: LocalMedia, view: TextureVideoView?, modifier: Modifier = Modifier) {
     var text by remember { mutableStateOf("") }
-    LaunchedEffect(media) {
-        var last = -1L
+    LaunchedEffect(media, view) {
+        var lastCap = -1L; var lastIn = -1L; var lastShown = -1L
         while (true) {
             kotlinx.coroutines.delay(1000)
-            val n = media.framesCaptured
-            text = when {
-                media.capturerStarted == false -> "Camera failed to start"
-                n == 0L -> "Waiting for camera frames…"
-                n == last -> "Camera frozen ($n frames)"
+            val cap = media.framesCaptured
+            val vin = view?.framesIn ?: 0L
+            val shown = view?.framesShown ?: 0L
+            val next = when {
+                media.capturerStarted == false -> "Camera failed to start (${media.cameraApi})"
+                cap == 0L -> "Waiting for camera frames (${media.cameraApi})"
+                cap == lastCap -> "Camera frozen ($cap frames)"
+                view == null -> ""
+                vin == lastIn -> "Camera OK, no frames reach the view ($vin)"
+                view?.surfaceReady != true -> "Frames reach the view, no surface"
+                shown == lastShown -> "Frames reach the view, none drawn ($shown)"
                 else -> ""
             }
-            last = n
+            if (next != text && next.isNotEmpty()) android.util.Log.w("DevhCam", "$next api=${media.cameraApi} cap=$cap in=$vin shown=$shown surface=${view?.surfaceReady}")
+            text = next
+            lastCap = cap; lastIn = vin; lastShown = shown
         }
     }
     if (text.isNotEmpty()) Text(text, color = Color(0xFFFFD180), style = MaterialTheme.typography.labelSmall, modifier = modifier)
@@ -313,8 +318,8 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
             .then(if (t.away) Modifier.alpha(0.5f) else Modifier)
     ) {
         if (t.camOn && t.track != null) {
-            VideoSurface(t.track, client.egl, mirror = t.self && !t.screen && client.state.value.frontCamera, modifier = Modifier.fillMaxSize(), fit = t.screen)
-            if (t.self && !t.screen) CameraDiag(client.media, Modifier.align(Alignment.TopStart).padding(8.dp))
+            VideoSurface(t.track, client.egl, mirror = t.self && !t.screen && client.state.value.frontCamera, modifier = Modifier.fillMaxSize(), fit = t.screen,
+                diag = if (t.self && !t.screen) client.media else null)
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 AvatarCircle(photoUrl = null, displayName = t.name, size = if (compact) 44.dp else 76.dp, textStyle = MaterialTheme.typography.titleLarge)
