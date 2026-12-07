@@ -61,6 +61,11 @@ class PushNotificationManagerImpl @Inject constructor(
         accountManager.getAccounts().forEach { registerWithToken(it, newToken) }
     }
 
+    override suspend fun currentToken(): String? =
+        runCatching { FirebaseMessaging.getInstance().token.await() }
+            .onFailure { Log.w(TAG, "No FCM token (non-fatal)", it) }
+            .getOrNull()
+
     /** Re-register every account on app start, so the backend always has the current token. */
     suspend fun registerAll() {
         accountManager.getAccounts().forEach { registerForPushNotifications(it) }

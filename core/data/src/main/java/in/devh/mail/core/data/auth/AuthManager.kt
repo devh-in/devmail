@@ -61,6 +61,10 @@ class AuthManager(
         }
     }
     /** Send this device's FCM token for [profile]; call after the password sign-in. Best effort. */
+    /** This device's FCM token, for copying from notification settings. */
+    suspend fun pushToken(): String? =
+        try { pushNotificationManager.currentToken() } catch (e: Exception) { null }
+
     suspend fun registerPush(profile: UserProfile) {
         try { pushNotificationManager.registerForPushNotifications(profile) } catch (e: Exception) { android.util.Log.w(TAG, PUSH_REGISTRATION_FAILED, e) }
     }

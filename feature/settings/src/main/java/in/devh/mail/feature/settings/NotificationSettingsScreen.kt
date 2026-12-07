@@ -1,8 +1,11 @@
 package `in`.devh.mail.feature.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -16,6 +19,7 @@ import `in`.devh.mail.feature.settings.BuildConfig
 import `in`.devh.mail.core.data.settings.*
 import `in`.devh.mail.core.data.worker.NotificationActionReceiver
 import `in`.devh.mail.core.data.worker.NotificationChannelManager
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,6 +31,7 @@ internal fun NotificationSettingsScreen(
     val settings by viewModel.settings.collectAsState()
     val accounts by authManager.accountsFlow.collectAsState(initial = emptyList())
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isPlayStoreBuild = !BuildConfig.IS_GITHUB_BUILD
 
     ScrollableSettingsScaffold(title = "Notifications", onBack = onBack) {
@@ -212,6 +217,24 @@ internal fun NotificationSettingsScreen(
                             action = NotificationActionReceiver.ACTION_TEST_NOTIFICATION
                         }
                     )
+                }
+            )
+            CardDivider()
+            SettingsActionRow(
+                icon = Icons.Rounded.ContentCopy,
+                title = "Copy FCM token",
+                subtitle = "This device's push token",
+                onClick = {
+                    scope.launch {
+                        val token = authManager.pushToken()
+                        if (token.isNullOrBlank()) {
+                            Toast.makeText(context, "No FCM token on this device", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("FCM token", token))
+                            Toast.makeText(context, "FCM token copied", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             )
         }
