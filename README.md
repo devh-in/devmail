@@ -34,7 +34,7 @@ Requires Android Studio, JDK 21, Android SDK Platform 37, and Build Tools 36. Mi
 ./gradlew testGithubDebugUnitTest
 ```
 
-Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push also needs `PUSH_BACKEND_URL` (the push backend's register endpoint) and optionally `PUSH_UNREGISTER_URL` in `secrets.properties`. Release builds additionally need signing details in `keystore.properties`.
+Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push registers with the devh push backend at `https://push.devh.in` after the devh password sign-in; set `PUSH_BACKEND_URL` in `secrets.properties` only to point at another backend. Release builds additionally need signing details in `keystore.properties`.
 
 ## Project structure
 

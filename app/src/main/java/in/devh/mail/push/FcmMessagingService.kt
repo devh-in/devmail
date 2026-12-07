@@ -20,9 +20,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Receives the backend's "new mail" push and runs an expedited sync, which posts our own
- * notification. (A push with a notification payload is shown by the system while the app is
- * in the background; MailDeepLinks handles its tap.)
+ * Receives the devh push backend's data-only messages (see [PushNotifications] for the keys).
+ * New mail runs an expedited sync, which posts our own notification; sign-in codes and the
+ * other categories are shown straight from the message.
  */
 @AndroidEntryPoint
 class FcmMessagingService : FirebaseMessagingService() {
@@ -37,8 +37,28 @@ class FcmMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val email = message.data["email"] ?: message.data["account"]
-        Log.i(TAG, "Push received for ${email ?: "unknown account"}")
+        val data = message.data
+        val type = data["type"].orEmpty()
+        Log.i(TAG, "Push received: ${type.ifEmpty { "untyped" }}")
+
+        // dismiss="1": cancel the notification with this id, show nothing.
+        if (data["dismiss"] == "1") {
+            data["id"]?.takeIf { it.isNotBlank() }?.let { PushNotifications.dismiss(applicationContext, it) }
+            return
+        }
+
+        when {
+            // A sign-in code: show it now with a Copy button; it expires after 10 minutes.
+            type == "mail.otp" -> PushNotifications.show(applicationContext, data)
+            // New mail or a reply: sync, and the sync posts our own mail notification
+            // (with reply, archive and the rest), so it isn't shown twice.
+            type.startsWith("mail.") || (type.isEmpty() && data["category"].let { it == null || it == "mail" }) -> syncAccounts(data["account"] ?: data["email"])
+            // Calls, calendar, forms, drive, security: show what the backend sent.
+            else -> PushNotifications.show(applicationContext, data)
+        }
+    }
+
+    private fun syncAccounts(email: String?) {
         CoroutineScope(Dispatchers.IO).launch {
             val accounts = accountManager.getAccounts()
             // Match the mailbox the push named; if it is missing, sync every account.

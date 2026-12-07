@@ -227,6 +227,9 @@ class EmailRepository(
     suspend fun getEmailEntityById(id: String, accountId: String): `in`.devh.mail.core.database.local.EmailEntity? {
         return emailDao.getEmailById(id, accountId)
     }
+    /** Local thread id for a Message-ID (with or without <>, any case), or null if not synced yet. */
+    suspend fun findThreadIdByMessageId(messageId: String, accountId: String): String? =
+        emailDao.findThreadIdByMessageId(messageId.trim().removePrefix("<").removeSuffix(">"), accountId)
     fun getThreadEmailsFlow(threadId: String, accountId: String): Flow<List<Email>> =
         emailDao.getEmailsForThread(threadId, accountId).map { list -> list.map { it.toDomainModel() } }
 

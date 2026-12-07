@@ -15,8 +15,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Registers this device's FCM token with the devh push backend so new mail on
- * mail.devh.in reaches the app immediately instead of waiting for the next poll.
+ * Registers this device's FCM token with the devh push backend (push.devh.in), which sends
+ * mail, calls, calendar, forms, drive and security notifications as data-only FCM messages.
  * Everything here is best effort: when push is unavailable the periodic sync still runs.
  */
 @Singleton
@@ -49,7 +49,10 @@ class PushNotificationManagerImpl @Inject constructor(
 
     override suspend fun unregisterForPushNotifications(account: UserProfile) {
         if (!pushBackendClient.isConfigured) return
-        pushBackendClient.unregisterDevice(account.email, installationId, devhAccessToken(account))
+        val token = runCatching { FirebaseMessaging.getInstance().token.await() }
+            .onFailure { Log.w(TAG, "No FCM token to unregister (non-fatal)", it) }
+            .getOrNull() ?: return
+        pushBackendClient.unregisterDevice(token, account.email)
             .onFailure { Log.w(TAG, "Push unregistration failed (non-fatal)", it) }
     }
 
@@ -64,7 +67,13 @@ class PushNotificationManagerImpl @Inject constructor(
     }
 
     private suspend fun registerWithToken(account: UserProfile, token: String) {
-        pushBackendClient.registerDevice(account.email, token, installationId, devhAccessToken(account))
+        // The backend needs the account's devh token; an account that never signed in to devh
+        // with its password is skipped and keeps the periodic sync.
+        val accessToken = devhAccessToken(account) ?: run {
+            Log.i(TAG, "No devh sign-in for ${account.email}; push not registered")
+            return
+        }
+        pushBackendClient.registerDevice(account.email, token, installationId, accessToken)
             .onSuccess { Log.i(TAG, "Registered for push (${account.email})") }
             .onFailure { Log.w(TAG, "Push registration rejected (non-fatal)", it) }
     }
@@ -73,7 +82,7 @@ class PushNotificationManagerImpl @Inject constructor(
      * The account's devh access token from the password sign-in. Null if the account never
      * signed in to devh, so registering never starts a password sign-in by itself.
      */
-    private suspend fun devhAccessToken(account: UserProfile): String? {
+    internal suspend fun devhAccessToken(account: UserProfile): String? {
         val session = DevhSession.of(context, account.id) {
             runCatching { SecurityUtil.decryptString(account.refreshToken) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { account.email to it }
         }

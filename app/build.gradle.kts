@@ -30,15 +30,6 @@ abstract class ValidatePlaystoreReleaseConfigTask : DefaultTask() {
             }
         }
 
-        val releaseSecrets = loadProperties(File(rootDirectory, "secrets.properties"))
-        val requiredSecrets = mapOf(
-            "PUSH_BACKEND_URL" to releaseSecrets.getProperty("PUSH_BACKEND_URL")
-        )
-        val invalidSecrets = requiredSecrets.filterValues { it.isMissingOrPlaceholder() }.keys
-        check(invalidSecrets.isEmpty()) {
-            "Missing or placeholder Play Store release properties: ${invalidSecrets.joinToString()}."
-        }
-
         val releaseSigning = loadProperties(File(rootDirectory, "keystore.properties"))
         val requiredSigningProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
         val invalidSigningProperties = requiredSigningProperties.filter {
@@ -71,8 +62,9 @@ val secrets = Properties()
 if (secretsFile.exists()) {
     secrets.load(FileInputStream(secretsFile))
 }
-val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL") ?: ""
-val pushUnregisterUrl = secrets.getProperty("PUSH_UNREGISTER_URL") ?: ""
+// devh push backend (push.devh.in); override with PUSH_BACKEND_URL in secrets.properties.
+val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL")?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+    ?: "https://push.devh.in"
 
 val keystoreFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties()
@@ -104,13 +96,11 @@ android {
         create("github") {
             dimension = "distribution"
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
-            buildConfigField("String", "PUSH_UNREGISTER_URL", "\"$pushUnregisterUrl\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "true")
         }
         create("playstore") {
             dimension = "distribution"
             buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
-            buildConfigField("String", "PUSH_UNREGISTER_URL", "\"$pushUnregisterUrl\"")
             buildConfigField("Boolean", "IS_GITHUB_BUILD", "false")
         }
     }

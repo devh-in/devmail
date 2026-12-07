@@ -40,7 +40,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          PUSH_BACKEND_URL: ${{ secrets.PUSH_BACKEND_URL }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
         run: |
@@ -48,7 +47,7 @@ jobs:
           failed=0
           for name in \
             KEYSTORE_FILE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD \
-            GOOGLE_CLIENT_ID PUSH_BACKEND_URL \
+            GOOGLE_CLIENT_ID \
             GOOGLE_SERVICES_JSON SERVICE_ACCOUNT_JSON; do
             value="${!name:-}"
             normalized="${value,,}"
@@ -67,7 +66,6 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           PUSH_BACKEND_URL: ${{ secrets.PUSH_BACKEND_URL }}
-          PUSH_UNREGISTER_URL: ${{ secrets.PUSH_UNREGISTER_URL }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -euo pipefail
@@ -81,7 +79,6 @@ jobs:
           {
             printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID"
             printf 'PUSH_BACKEND_URL=%s\n' "$PUSH_BACKEND_URL"
-            printf 'PUSH_UNREGISTER_URL=%s\n' "$PUSH_UNREGISTER_URL"
           } > secrets.properties
           printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
           test -s app/monomail-release.keystore

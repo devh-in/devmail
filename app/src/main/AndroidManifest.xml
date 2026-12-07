@@ -105,6 +105,9 @@
             android:name="in.devh.mail.core.data.worker.DeepSyncService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <receiver
+            android:name="in.devh.mail.push.PushActionReceiver"
+            android:exported="false" />
         <service
             android:name="in.devh.mail.push.FcmMessagingService"
             android:exported="false">

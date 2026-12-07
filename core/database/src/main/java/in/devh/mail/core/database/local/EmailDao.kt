@@ -17,6 +17,9 @@ interface EmailDao {
     suspend fun searchContacts(query: String, accountId: String): List<ContactResult>
     @Query("SELECT * FROM emails WHERE id = :id AND accountId = :accountId LIMIT 1")
     suspend fun getEmailById(id: String, accountId: String): EmailEntity?
+    /** Thread of the message with this Message-ID (bare, without <>), case-insensitive. */
+    @Query("SELECT threadId FROM emails WHERE accountId = :accountId AND (id = :messageId COLLATE NOCASE OR id = '<' || :messageId || '>' COLLATE NOCASE) LIMIT 1")
+    suspend fun findThreadIdByMessageId(messageId: String, accountId: String): String?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEmails(emails: List<EmailEntity>)
     @Query("UPDATE emails SET isStarred = :isStarred WHERE threadId = :threadId AND accountId = :accountId")

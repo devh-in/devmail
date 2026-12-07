@@ -679,9 +679,7 @@ private suspend fun resolveMailLink(
         ?: accounts.firstOrNull { link.email != null && it.email.equals(link.email, ignoreCase = true) }
         ?: return null
     link.threadId?.let { return account.id to it }
-    // A push names the message by its Message-ID, which is the local email id (with or without <>).
-    val bare = link.messageId?.trim()?.removePrefix("<")?.removeSuffix(">") ?: return null
-    return listOf("<$bare>", bare).firstNotNullOfOrNull { id ->
-        emailRepository.getEmailEntityById(id, account.id)?.threadId
-    }?.let { account.id to it }
+    // A push names the message by its Message-ID; null if it has not synced yet (stay on the inbox).
+    val messageId = link.messageId ?: return null
+    return emailRepository.findThreadIdByMessageId(messageId, account.id)?.let { account.id to it }
 }

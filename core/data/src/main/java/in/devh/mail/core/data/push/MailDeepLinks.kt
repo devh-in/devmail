@@ -5,17 +5,14 @@ import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Where a notification tap should land. Our own notifications carry [EXTRA_ACCOUNT_ID] and
- * [EXTRA_THREAD_ID]; a notification shown by the system from an FCM push carries the push's
- * data keys as extras instead (an address and a thread id or Message-ID).
+ * Where a notification tap should land: an account, and a thread ([EXTRA_THREAD_ID], the app's
+ * own id) or a message ([EXTRA_MESSAGE_ID], its Message-ID, as devh push sends it).
  */
 object MailDeepLinks {
     const val EXTRA_ACCOUNT_ID = "devmail.accountId"
     const val EXTRA_THREAD_ID = "devmail.threadId"
-
-    private val EMAIL_KEYS = listOf("email", "account")
-    private val THREAD_KEYS = listOf("threadId", "thread_id")
-    private val MESSAGE_ID_KEYS = listOf("messageId", "message_id")
+    const val EXTRA_EMAIL = "devmail.email"
+    const val EXTRA_MESSAGE_ID = "devmail.messageId"
 
     data class Target(
         val accountId: String? = null,
@@ -33,9 +30,9 @@ object MailDeepLinks {
         }
         val target = Target(
             accountId = first(listOf(EXTRA_ACCOUNT_ID)),
-            email = first(EMAIL_KEYS),
-            threadId = first(listOf(EXTRA_THREAD_ID) + THREAD_KEYS),
-            messageId = first(MESSAGE_ID_KEYS)
+            email = first(listOf(EXTRA_EMAIL)),
+            threadId = first(listOf(EXTRA_THREAD_ID)),
+            messageId = first(listOf(EXTRA_MESSAGE_ID))
         )
         return target.takeIf { it.accountId != null || it.email != null }
     }
@@ -45,5 +42,13 @@ object MailDeepLinks {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra(EXTRA_ACCOUNT_ID, accountId)
             if (threadId != null) putExtra(EXTRA_THREAD_ID, threadId)
+        }
+
+    /** Open a message named by a push: account address and Message-ID. */
+    fun openMessageIntent(context: Context, email: String, messageId: String?): Intent =
+        (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_EMAIL, email)
+            if (messageId != null) putExtra(EXTRA_MESSAGE_ID, messageId)
         }
 }
