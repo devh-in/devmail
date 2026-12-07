@@ -48,7 +48,17 @@ Without these the app still works and falls back to periodic background sync.
 
 ## Mail server webhook
 
-Configure mail.devh.in to POST to the Worker whenever a message is delivered, for example:
+mail.devh.in runs Mox. Per account, set an incoming webhook (account web page → Webhooks, or `IncomingWebhook` in `domains.conf`):
+
+```
+IncomingWebhook:
+	URL: https://devmail-push.<your-subdomain>.workers.dev/webhook/mail
+	Authorization: Bearer <WEBHOOK_SECRET>
+```
+
+Mox posts one webhook per delivered message; the Worker pushes only to `Meta.RcptTo` and accepts bodies up to 8MB (Mox includes the first text and HTML parts). Failed calls are retried by Mox with backoff.
+
+Any other server works too: POST whenever a message is delivered, for example:
 
 ```
 POST https://devmail-push.<your-subdomain>.workers.dev/webhook/mail

@@ -1,5 +1,6 @@
 // src/index.ts
 var MAX_BODY_BYTES = 64 * 1024;
+var MAX_WEBHOOK_BODY_BYTES = 8 * 1024 * 1024;
 var DEFAULT_TTL_SECONDS = 60 * 24 * 3600;
 var EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
@@ -54,7 +55,7 @@ async function handleUnregister(request, env) {
 async function handleMailWebhook(request, env, url) {
   const supplied = request.headers.get("X-Webhook-Secret") ?? /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? url.searchParams.get("secret");
   requireSecret(supplied, env.WEBHOOK_SECRET);
-  const text = await readText(request);
+  const text = await readText(request, MAX_WEBHOOK_BODY_BYTES);
   const domains = mailDomains(env);
   const recipients = extractRecipients(text, request.headers.get("Content-Type") ?? "", domains);
   if (recipients.length === 0)
@@ -83,7 +84,9 @@ function extractRecipients(raw, contentType, domainOrDomains) {
   let haystack = raw;
   if (/json/i.test(contentType) || raw.trim().startsWith("{") || raw.trim().startsWith("[")) {
     try {
-      haystack = collectStrings(JSON.parse(raw), []).join(`
+      const parsed = JSON.parse(raw);
+      const moxRcpt = parsed?.Meta?.RcptTo;
+      haystack = typeof moxRcpt === "string" ? moxRcpt : collectStrings(parsed, []).join(`
 `);
     } catch {}
   }
@@ -197,9 +200,9 @@ function timingSafeEqual(a, b) {
     diff |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
   return diff === 0;
 }
-async function readText(request) {
+async function readText(request, maxBytes = MAX_BODY_BYTES) {
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES)
+  if (new TextEncoder().encode(text).length > maxBytes)
     throw new HttpError(413, "Request body too large");
   return text;
 }

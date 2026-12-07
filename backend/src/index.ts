@@ -38,6 +38,8 @@ interface ServiceAccount {
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
+/** Mox incoming webhooks carry the first text and HTML parts (each up to 1MB, JSON-escaped). */
+const MAX_WEBHOOK_BODY_BYTES = 8 * 1024 * 1024;
 const DEFAULT_TTL_SECONDS = 60 * 24 * 3600;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
@@ -98,7 +100,7 @@ async function handleMailWebhook(request: Request, env: Env, url: URL): Promise<
     ?? url.searchParams.get('secret');
   requireSecret(supplied, env.WEBHOOK_SECRET);
 
-  const text = await readText(request);
+  const text = await readText(request, MAX_WEBHOOK_BODY_BYTES);
   const domains = mailDomains(env);
   const recipients = extractRecipients(text, request.headers.get('Content-Type') ?? '', domains);
   if (recipients.length === 0) return json({ ok: true, delivered: 0, note: 'no recipient on a supported domain found' });
@@ -132,7 +134,11 @@ export function extractRecipients(raw: string, contentType: string, domainOrDoma
   let haystack = raw;
   if (/json/i.test(contentType) || raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
     try {
-      haystack = collectStrings(JSON.parse(raw), []).join('\n');
+      const parsed = JSON.parse(raw);
+      // Mox incoming webhook: one call per delivered message, the account's address is Meta.RcptTo.
+      // Ignore From/CC/body text, which can name other local addresses.
+      const moxRcpt = parsed?.Meta?.RcptTo;
+      haystack = typeof moxRcpt === 'string' ? moxRcpt : collectStrings(parsed, []).join('\n');
     } catch {
       // fall back to scanning the raw text
     }
@@ -253,9 +259,9 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function readText(request: Request): Promise<string> {
+async function readText(request: Request, maxBytes = MAX_BODY_BYTES): Promise<string> {
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new HttpError(413, 'Request body too large');
+  if (new TextEncoder().encode(text).length > maxBytes) throw new HttpError(413, 'Request body too large');
   return text;
 }
 

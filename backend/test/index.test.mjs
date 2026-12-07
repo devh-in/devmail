@@ -63,3 +63,23 @@ test('webhook rejects a bad secret and ignores unknown recipients', async () => 
   assert.equal(res.status, 200);
   assert.equal((await res.json()).delivered, 0);
 });
+
+test('Mox incoming webhook: only Meta.RcptTo is a recipient', () => {
+  const payload = {
+    Version: 0,
+    From: [{ Name: '', Address: 'friend@devh.in' }],
+    To: [{ Name: '', Address: 'me@devh.in' }],
+    CC: [{ Name: '', Address: 'other@satyendra.in' }],
+    Subject: 'hi',
+    Text: 'ping third@devh.in',
+    Meta: { MsgID: 1, MailFrom: 'friend@devh.in', RcptTo: 'Me@devh.in', MailboxName: 'Inbox' }
+  };
+  assert.deepEqual(extractRecipients(JSON.stringify(payload), 'application/json', ['devh.in', 'satyendra.in']), ['me@devh.in']);
+});
+
+test('webhook accepts a large Mox body and Bearer auth', async () => {
+  const e = env();
+  const body = { Text: 'x'.repeat(1024 * 1024), Meta: { RcptTo: 'me@devh.in' } };
+  const res = await worker.fetch(post('/webhook/mail', body, { Authorization: `Bearer ${e.WEBHOOK_SECRET}` }), e);
+  assert.equal(res.status, 200);
+});
