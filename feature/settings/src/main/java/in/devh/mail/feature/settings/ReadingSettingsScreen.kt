@@ -18,28 +18,16 @@ internal fun ReadingSettingsScreen(
 
     ScrollableSettingsScaffold(title = "Reading & privacy", onBack = onBack) {
         SettingsCard {
-            SettingsToggleRow(
-                icon = Icons.Rounded.Code,
-                title = "Render Markdown",
-                subtitle = "Convert markdown formatting in plain text emails",
-                checked = settings.renderMarkdown,
-                onCheckedChange = { viewModel.setRenderMarkdown(it) }
-            )
-            CardDivider()
-            SettingsToggleRow(
+            val inline = listOf("Images and attachments" to (true to true), "Images only" to (true to false), "Attachments only" to (false to true), "Neither" to (false to false))
+            BottomSheetPickerRow(
                 icon = Icons.Rounded.Image,
-                title = "Inline Images",
-                subtitle = "Render inline images embedded in the email body",
-                checked = settings.showInlineImages,
-                onCheckedChange = { viewModel.setShowInlineImages(it) }
-            )
-            CardDivider()
-            SettingsToggleRow(
-                icon = Icons.Rounded.AttachFile,
-                title = "Inline Attachments",
-                subtitle = "Show attachment cards within the email body, or as a collapsible summary above it",
-                checked = settings.showInlineAttachments,
-                onCheckedChange = { viewModel.setShowInlineAttachments(it) }
+                title = "Inline content",
+                currentValue = inline.first { it.second == (settings.showInlineImages to settings.showInlineAttachments) }.first,
+                options = inline.map { it.first },
+                onSelected = { idx ->
+                    viewModel.setShowInlineImages(inline[idx].second.first)
+                    viewModel.setShowInlineAttachments(inline[idx].second.second)
+                }
             )
             CardDivider()
             SettingsToggleRow(

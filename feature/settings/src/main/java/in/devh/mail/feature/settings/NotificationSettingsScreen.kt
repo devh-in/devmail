@@ -33,19 +33,6 @@ internal fun NotificationSettingsScreen(
     val scope = rememberCoroutineScope()
 
     ScrollableSettingsScaffold(title = "Notifications", onBack = onBack) {
-        run {
-            SettingsCard {
-                BottomSheetPickerRow(
-                    icon = Icons.Rounded.Sync,
-                    title = "Sync Frequency",
-                    currentValue = settings.syncFrequency.displayName(),
-                    options = SyncFrequency.entries.map { it.displayName() },
-                    onSelected = { idx -> viewModel.setSyncFrequency(SyncFrequency.entries[idx]) }
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-
         val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
         var batteryExempt by remember { mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true) }
         val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -203,38 +190,6 @@ internal fun NotificationSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            )
-            CardDivider()
-            SettingsActionRow(
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Send test notification",
-                subtitle = "Preview the actions above",
-                onClick = {
-                    context.sendBroadcast(
-                        Intent(context, NotificationActionReceiver::class.java).apply {
-                            action = NotificationActionReceiver.ACTION_TEST_NOTIFICATION
-                        }
-                    )
-                }
-            )
-            CardDivider()
-            SettingsActionRow(
-                icon = Icons.Rounded.ContentCopy,
-                title = "Copy FCM token",
-                subtitle = "This device's push token",
-                onClick = {
-                    scope.launch {
-                        authManager.pushTokenOrError()
-                            .onSuccess { token ->
-                                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("FCM token", token))
-                                Toast.makeText(context, "FCM token copied", Toast.LENGTH_SHORT).show()
-                            }
-                            .onFailure { e ->
-                                Toast.makeText(context, "No FCM token: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                            }
-                    }
-                }
             )
         }
         Spacer(Modifier.height(16.dp))

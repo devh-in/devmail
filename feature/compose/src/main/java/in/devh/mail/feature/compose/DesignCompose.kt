@@ -47,9 +47,10 @@ internal fun DesignComposeTop(style: DesignStyle, t: DesignTokens, c: ComposeChr
         DesignStyle.SHELL -> {
             val f = JetBrainsMono
             Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().padding(horizontal = 20.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                DText("~/compose", 16f, t.ink, weight = 800, family = f)
+                DText("$ ", 16f, t.acc, weight = 800, family = f)
+                DText("mail --compose", 16f, t.ink, weight = 800, family = f)
                 Spacer(Modifier.weight(1f))
-                DText(if (c.scheduledAt != null) "later ${clock(c.scheduledAt, c.use24)}" else "draft autosaves", 12.5f, t.dim, family = f)
+                DText(if (c.scheduledAt != null) "[later ${clock(c.scheduledAt, c.use24)}]" else "[autosave on]", 12.5f, t.dim, family = f)
             }
         }
         DesignStyle.DECK -> {
@@ -82,11 +83,11 @@ internal fun DesignComposeFields(style: DesignStyle, t: DesignTokens, c: Compose
         DesignStyle.SHELL -> {
             val f = JetBrainsMono
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                ShellLine("To:", c.to, c.onTo, t, f, c.toEnabled, emailKb)
-                ShellLine("Cc:", c.cc, c.onCc, t, f, true, emailKb)
-                if (showCc) ShellLine("Bcc:", c.bcc, c.onBcc, t, f, true, emailKb)
-                ShellLine("Subject:", c.subject, c.onSubject, t, f, true, KeyboardOptions.Default)
-                Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(t.line))
+                ShellLine("to", c.to, c.onTo, t, f, c.toEnabled, emailKb)
+                ShellLine("cc", c.cc, c.onCc, t, f, true, emailKb)
+                if (showCc) ShellLine("bcc", c.bcc, c.onBcc, t, f, true, emailKb)
+                ShellLine("subj", c.subject, c.onSubject, t, f, true, KeyboardOptions.Default)
+                DText("-- body " + "-".repeat(40), 12f, t.dim, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), family = f, maxLines = 1)
             }
         }
         DesignStyle.DECK -> {
@@ -123,7 +124,7 @@ internal fun DesignComposeFields(style: DesignStyle, t: DesignTokens, c: Compose
 @Composable
 private fun ShellLine(k: String, v: String, on: (String) -> Unit, t: DesignTokens, f: androidx.compose.ui.text.font.FontFamily, enabled: Boolean, kb: KeyboardOptions) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        DText(k, 14f, t.acc, Modifier.width(82.dp), family = f)
+        DText("$k >", 14f, t.acc, Modifier.width(64.dp), family = f)
         DField(v, on, "", t.ink, t.dim, f, 14f, modifier = Modifier.weight(1f), enabled = enabled, keyboard = kb, cursor = t.acc)
     }
 }

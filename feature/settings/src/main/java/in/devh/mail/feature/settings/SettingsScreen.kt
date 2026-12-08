@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.material3.toShape
 import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import `in`.devh.mail.ui.theme.cornerShape
@@ -80,6 +81,7 @@ fun SettingsScreen(
                 onBack = { currentSection = null }
             )
             SettingsSection.DEVELOPER -> DeveloperSettingsScreen(
+                authManager = authManager,
                 viewModel = viewModel,
                 onBack = { currentSection = null }
             )
@@ -229,11 +231,13 @@ private fun SettingsHubScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeveloperSettingsScreen(
+    authManager: `in`.devh.mail.core.data.auth.AuthManager,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     ScrollableSettingsScaffold(
         title = "Developer",
         onBack = onBack
@@ -245,6 +249,40 @@ internal fun DeveloperSettingsScreen(
                 subtitle = "Enable share options for raw HTML/MD/plain text email body",
                 checked = settings.isDeveloperMode,
                 onCheckedChange = { viewModel.setDeveloperMode(it) }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            SettingsActionRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = "Send test notification",
+                subtitle = "Preview the actions above",
+                onClick = {
+                    context.sendBroadcast(
+                        android.content.Intent(context, `in`.devh.mail.core.data.worker.NotificationActionReceiver::class.java).apply {
+                            action = `in`.devh.mail.core.data.worker.NotificationActionReceiver.ACTION_TEST_NOTIFICATION
+                        }
+                    )
+                }
+            )
+            CardDivider()
+            SettingsActionRow(
+                icon = Icons.Rounded.ContentCopy,
+                title = "Copy FCM token",
+                subtitle = "This device's push token",
+                onClick = {
+                    scope.launch {
+                        authManager.pushTokenOrError()
+                            .onSuccess { token ->
+                                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("FCM token", token))
+                                android.widget.Toast.makeText(context, "FCM token copied", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { e ->
+                                android.widget.Toast.makeText(context, "No FCM token: ${e.message ?: e.javaClass.simpleName}", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                    }
+                }
             )
         }
         Spacer(Modifier.height(8.dp))

@@ -23,14 +23,6 @@ internal fun ComposeSettingsScreen(
 
     ScrollableSettingsScaffold(title = "Compose", onBack = onBack) {
         SettingsCard {
-            BottomSheetPickerRow(
-                icon = Icons.AutoMirrored.Rounded.Reply,
-                title = "Default Reply",
-                currentValue = settings.defaultReply.displayName(),
-                options = DefaultReply.entries.map { it.displayName() },
-                onSelected = { idx -> viewModel.setDefaultReply(DefaultReply.entries[idx]) }
-            )
-            CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.CheckCircle,
                 title = "Confirm Before Sending",
@@ -47,30 +39,17 @@ internal fun ComposeSettingsScreen(
                 onCheckedChange = { viewModel.setAddSignature(it) }
             )
             CardDivider()
-            SettingsToggleRow(
+            val windows = UndoSendWindow.entries
+            BottomSheetPickerRow(
                 icon = Icons.Rounded.HistoryToggleOff,
-                title = "Undo Send",
-                subtitle = "Hold email for ${settings.undoSendWindow.seconds}s before sending",
-                checked = settings.undoSendEnabled,
-                onCheckedChange = { viewModel.setUndoSendEnabled(it) }
-            )
-            AnimatedVisibility(
-                visible = settings.undoSendEnabled,
-                enter = expandVertically() + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-            ) {
-                Column {
-                    CardDivider()
-                    BottomSheetPickerRow(
-                        icon = Icons.Rounded.Timer,
-                        title = "Undo Window",
-                        currentValue = settings.undoSendWindow.displayName(),
-                        options = UndoSendWindow.entries.map { it.displayName() },
-                        onSelected = { idx -> viewModel.setUndoSendWindow(UndoSendWindow.entries[idx]) },
-                        indented = true
-                    )
+                title = "Undo send",
+                currentValue = if (!settings.undoSendEnabled) "Off" else settings.undoSendWindow.displayName(),
+                options = listOf("Off") + windows.map { it.displayName() },
+                onSelected = { idx ->
+                    viewModel.setUndoSendEnabled(idx != 0)
+                    if (idx != 0) viewModel.setUndoSendWindow(windows[idx - 1])
                 }
-            }
+            )
         }
         TemplatesCard(viewModel = viewModel)
     }

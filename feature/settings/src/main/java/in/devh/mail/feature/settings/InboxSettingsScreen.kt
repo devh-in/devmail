@@ -20,9 +20,18 @@ internal fun InboxSettingsScreen(
     onBack: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
+    val material = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle) == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
 
     ScrollableSettingsScaffold(title = "Inbox & navigation", onBack = onBack) {
         SettingsCard {
+            BottomSheetPickerRow(
+                icon = Icons.Rounded.Sync,
+                title = "Sync frequency",
+                currentValue = settings.syncFrequency.displayName(),
+                options = `in`.devh.mail.core.data.settings.SyncFrequency.entries.map { it.displayName() },
+                onSelected = { idx -> viewModel.setSyncFrequency(`in`.devh.mail.core.data.settings.SyncFrequency.entries[idx]) }
+            )
+            CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.Forum,
                 title = if (settings.organizeByThread) "Conversation View" else "Message Chain",
@@ -31,30 +40,17 @@ internal fun InboxSettingsScreen(
                 onCheckedChange = { viewModel.setOrganizeByThread(it) }
             )
             CardDivider()
-            SettingsToggleRow(
+            BottomSheetPickerRow(
                 icon = Icons.Rounded.FolderSpecial,
-                title = "Smart Grouping",
-                subtitle = "Group frequent senders into folders",
-                checked = settings.smartGroupingEnabled,
-                onCheckedChange = { viewModel.setSmartGroupingEnabled(it) }
-            )
-            AnimatedVisibility(
-                visible = settings.smartGroupingEnabled,
-                enter = expandVertically(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-            ) {
-                Column {
-                    CardDivider()
-                    SettingsToggleRow(
-                        icon = Icons.Rounded.Schedule,
-                        title = "Group Recent Only",
-                        subtitle = "Only group emails from the last 24 hours",
-                        checked = settings.smartGroupingRecentOnly,
-                        onCheckedChange = { viewModel.setSmartGroupingRecentOnly(it) },
-                        indented = true
-                    )
+                title = "Smart grouping",
+                currentValue = if (!settings.smartGroupingEnabled) "Off" else if (settings.smartGroupingRecentOnly) "Last 24 hours" else "Always",
+                options = listOf("Off: no sender folders", "Last 24 hours: group frequent senders from today", "Always: group frequent senders"),
+                onSelected = { idx ->
+                    viewModel.setSmartGroupingEnabled(idx != 0)
+                    if (idx != 0) viewModel.setSmartGroupingRecentOnly(idx == 1)
                 }
-            }
+            )
+            if (material) {
             CardDivider()
             BottomSheetPickerRow(
                 icon = Icons.Rounded.SwipeLeft,
@@ -71,13 +67,16 @@ internal fun InboxSettingsScreen(
                 options = SwipeAction.entries.map { it.displayName() },
                 onSelected = { idx -> viewModel.setSwipeRightAction(SwipeAction.entries[idx]) }
             )
+            }
         }
+        if (material) {
         Spacer(Modifier.height(16.dp))
         SettingsCard {
             SwipeThresholdRow(
                 threshold = settings.swipeThreshold,
                 onThresholdChanged = { viewModel.setSwipeThreshold(it) }
             )
+        }
         }
     }
 }

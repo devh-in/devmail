@@ -28,6 +28,7 @@ internal fun AppearanceSettingsScreen(
         title = "Appearance",
         onBack = onBack
     ) {
+        val material = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle) == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
         SettingsCard {
             val designs = `in`.devh.mail.ui.design.DesignStyle.entries
             val currentDesign = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle)
@@ -46,6 +47,7 @@ internal fun AppearanceSettingsScreen(
                 options = ThemeMode.entries.map { it.displayName() },
                 onSelected = { idx -> viewModel.setThemeMode(ThemeMode.entries[idx]) }
             )
+            if (material) {
             CardDivider()
             MonochromeToggleRow(
                 monochrome = settings.monochromeTheme,
@@ -61,11 +63,13 @@ internal fun AppearanceSettingsScreen(
                     onCheckedChange = { viewModel.setDynamicColor(it) }
                 )
             }
+            }
             CardDivider()
             FontSizeRow(
                 currentScale = settings.fontScale,
                 onScaleChanged = { viewModel.setFontScale(it) }
             )
+            if (material) {
             CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.TextFields,
@@ -82,19 +86,13 @@ internal fun AppearanceSettingsScreen(
                 options = `in`.devh.mail.core.data.settings.CornerStyle.entries.map { it.name.lowercase().replace("_", " ").replaceFirstChar { it.titlecase() } },
                 onSelected = { idx -> viewModel.setCornerStyle(`in`.devh.mail.core.data.settings.CornerStyle.entries[idx]) }
             )
+            }
             CardDivider()
             EmailColorsRow(
                 currentTheme = settings.emailTheme,
                 onThemeSelected = { viewModel.setEmailTheme(it) }
             )
-            CardDivider()
-            SettingsToggleRow(
-                icon = Icons.Rounded.DataArray,
-                title = "Show Dividers",
-                subtitle = "Show horizontal lines between emails",
-                checked = settings.showDividers,
-                onCheckedChange = { viewModel.setShowDividers(it) }
-            )
+            if (material) {
             CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.ViewHeadline,
@@ -119,6 +117,7 @@ internal fun AppearanceSettingsScreen(
                 checked = settings.showMarkAllRead,
                 onCheckedChange = { viewModel.setShowMarkAllRead(it) }
             )
+            }
             CardDivider()
             SettingsToggleRow(
                 icon = Icons.Rounded.Schedule,
