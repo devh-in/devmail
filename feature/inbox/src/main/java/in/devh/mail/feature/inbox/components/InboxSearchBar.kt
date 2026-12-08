@@ -117,7 +117,13 @@ private fun TitleRow(title: String, subtitle: String, actions: SearchBarActions,
                 transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 4 }) togetherWith (fadeOut(tween(120))) },
                 label = "titleSwap"
             ) { t ->
-                `in`.devh.mail.ui.components.OverprintText(t, style = MaterialTheme.typography.displaySmall)
+                Text(
+                    t,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (subtitle.isNotBlank()) {
                 Text(

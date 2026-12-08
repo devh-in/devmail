@@ -524,10 +524,18 @@ fun ComposeScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = handleBack) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
+                Surface(
+                    onClick = handleBack,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(16.dp))
                 Text(
                     text = when (state.mode) {
                         ComposeMode.NEW -> "New message"
@@ -1190,7 +1198,6 @@ private fun ComposeBottomBar(
     onSend: () -> Unit
 ) {
     val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
-    val onBar = MaterialTheme.colorScheme.onSurface
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1200,10 +1207,9 @@ private fun ComposeBottomBar(
             .padding(top = 8.dp, bottom = 12.dp)
     ) {
         Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            shadowElevation = 3.dp,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            shadowElevation = 14.dp,
+            color = ext.ink
         ) {
             Row(
                 modifier = Modifier
@@ -1215,29 +1221,31 @@ private fun ComposeBottomBar(
                     Icon(
                         imageVector = Icons.Rounded.Drafts,
                         contentDescription = "Drafts",
-                        tint = onBar.copy(alpha = 0.75f)
+                        tint = ext.onInk.copy(alpha = 0.8f)
                     )
                 }
                 IconButton(onClick = onAttach, enabled = !isSending && !isSent) {
                     Icon(
                         imageVector = Icons.Rounded.AttachFile,
                         contentDescription = "Attach",
-                        tint = onBar.copy(alpha = 0.75f)
+                        tint = ext.onInk.copy(alpha = 0.8f)
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 when {
                     isSending -> LoadingIndicator(
                         modifier = Modifier.size(44.dp),
-                        color = MaterialTheme.colorScheme.primary
+                        color = ext.highlight
                     )
                     !isSent -> Button(
                         onClick = onSend,
                         enabled = canSend,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ext.highlight,
-                            contentColor = ext.onHighlight
+                            contentColor = ext.onHighlight,
+                            disabledContainerColor = ext.onInk.copy(alpha = 0.12f),
+                            disabledContentColor = ext.onInk.copy(alpha = 0.4f)
                         ),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                     ) {

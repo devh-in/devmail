@@ -60,7 +60,7 @@ internal fun VideoPlayerScreen(
                 title = {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 },
                 navigationIcon = {
@@ -84,7 +84,7 @@ internal fun VideoPlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(`in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink)
+                .background(Color.Black)
         ) {
             AndroidView(
                 factory = { ctx ->

@@ -82,9 +82,9 @@ internal fun ProfileCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(0.9f),
-        shape = cornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 12.dp,
+        shape = cornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 24.dp,
     ) {
         Column(
             modifier = Modifier

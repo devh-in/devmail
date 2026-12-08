@@ -7,8 +7,8 @@ import androidx.compose.ui.unit.sp
 
 private fun systemTextStyle() = TextStyle(fontFamily = FontFamily.Default)
 
-/** Heavy square grotesque for titles: the poster voice. Same variable font, wght 700-900, ROND 0. */
-val EditorialFamily: FontFamily get() = GoogleSansFamily
+/** Serif used for large titles and display text; gives the app its editorial voice. */
+val EditorialFamily: FontFamily = FontFamily.Serif
 
 val AppTypography = Typography(
     displayLarge = TextStyle(
@@ -20,45 +20,45 @@ val AppTypography = Typography(
     ),
     displayMedium = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.W500,
         fontSize = 45.sp,
         lineHeight = 52.sp,
-        letterSpacing = -0.2.sp
+        letterSpacing = 0.sp
     ),
     displaySmall = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.W500,
         fontSize = 36.sp,
         lineHeight = 44.sp,
-        letterSpacing = -0.2.sp
+        letterSpacing = 0.sp
     ),
     headlineLarge = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.W500,
         fontSize = 32.sp,
         lineHeight = 40.sp,
-        letterSpacing = -0.2.sp
+        letterSpacing = 0.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.W500,
         fontSize = 28.sp,
         lineHeight = 36.sp,
-        letterSpacing = -0.2.sp
+        letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W700,
+        fontWeight = FontWeight.W500,
         fontSize = 24.sp,
         lineHeight = 32.sp,
-        letterSpacing = -0.3.sp
+        letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
         fontFamily = EditorialFamily,
-        fontWeight = FontWeight.W700,
+        fontWeight = FontWeight.W500,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = -0.2.sp
+        letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
         fontFamily = GoogleSansFamily,

@@ -79,7 +79,7 @@ fun PdfViewerScreen(
                 title = {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 },
                 navigationIcon = {
@@ -100,13 +100,13 @@ fun PdfViewerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(Color(0xFF424242))
         ) {
             // Page indicator
             Text(
                 text = "$pageCount page${if (pageCount != 1) "s" else ""}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
@@ -162,7 +162,7 @@ private fun PdfImageFallback(
                 title = {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 },
                 navigationIcon = {
@@ -183,7 +183,7 @@ private fun PdfImageFallback(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(Color(0xFF424242))
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(context)

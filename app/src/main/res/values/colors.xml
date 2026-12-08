@@ -2,6 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="splash_mark_fill">#FF2B3FD0</color>
-    <color name="splash_background">#FFF3EEE4</color>
+    <color name="splash_mark_fill">#FF0B5D4E</color>
+    <color name="splash_background">#FFF5F3EE</color>
 </resources>

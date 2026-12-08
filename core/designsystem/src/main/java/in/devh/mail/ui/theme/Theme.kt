@@ -55,43 +55,43 @@ private val LightColors = lightColorScheme(
 
 
 /**
- * Two-spot print palette. Paper stock, a deep blue ink and a fluorescent orange ink; where the two
- * inks overlap they make a third colour. Blue carries structure and actions, orange marks state.
+ * "Atelier" palette: warm paper and ink neutrals (60/30), a deep emerald accent, and a citron
+ * highlight reserved for the one thing that matters on a screen (unread, compose, active state).
  */
 private val BrandLightColors = lightColorScheme(
-    primary = Color(0xFF2B3FD0), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFD9C6), onPrimaryContainer = Color(0xFF3A1200),
-    secondary = Color(0xFF444A8C), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE0FA), onSecondaryContainer = Color(0xFF0E1250),
-    tertiary = Color(0xFFC2410C), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDBC9), onTertiaryContainer = Color(0xFF3A1200),
-    background = Color(0xFFF3EEE4), onBackground = Color(0xFF14163A),
-    surface = Color(0xFFF3EEE4), onSurface = Color(0xFF14163A),
-    surfaceVariant = Color(0xFFE6DFCF), onSurfaceVariant = Color(0xFF4A4D6E),
-    surfaceContainerLowest = Color(0xFFFBF8F1), surfaceContainerLow = Color(0xFFF7F2E8),
-    surfaceContainer = Color(0xFFECE6D8), surfaceContainerHigh = Color(0xFFE4DDCC),
-    surfaceContainerHighest = Color(0xFFDBD3BF),
-    outline = Color(0xFF7C7F9C), outlineVariant = Color(0xFFD5CDB8),
-    inverseSurface = Color(0xFF14163A), inverseOnSurface = Color(0xFFF3EEE4),
+    primary = Color(0xFF0B5D4E), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD9F36B), onPrimaryContainer = Color(0xFF1A2300),
+    secondary = Color(0xFF3E4A45), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE4EAE3), onSecondaryContainer = Color(0xFF141C18),
+    tertiary = Color(0xFFB4690E), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF6E2BE), onTertiaryContainer = Color(0xFF2B1800),
+    background = Color(0xFFF5F3EE), onBackground = Color(0xFF141819),
+    surface = Color(0xFFF5F3EE), onSurface = Color(0xFF141819),
+    surfaceVariant = Color(0xFFE6E2D8), onSurfaceVariant = Color(0xFF545C58),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBFAF7),
+    surfaceContainer = Color(0xFFEFECE5), surfaceContainerHigh = Color(0xFFE8E4DB),
+    surfaceContainerHighest = Color(0xFFE0DBD0),
+    outline = Color(0xFF858C87), outlineVariant = Color(0xFFD9D5CA),
+    inverseSurface = Color(0xFF141819), inverseOnSurface = Color(0xFFF5F3EE),
     error = Color(0xFFB3261E), onError = Color.White,
     errorContainer = Color(0xFFFADAD5), onErrorContainer = Color(0xFF410002),
 )
 
 private val BrandDarkColors = darkColorScheme(
-    primary = Color(0xFF9DB0FF), onPrimary = Color(0xFF0A1060),
-    primaryContainer = Color(0xFF5A2410), onPrimaryContainer = Color(0xFFFFD9C6),
-    secondary = Color(0xFFB8BEF0), onSecondary = Color(0xFF1B2060),
-    secondaryContainer = Color(0xFF2A3070), onSecondaryContainer = Color(0xFFDCE0FA),
-    tertiary = Color(0xFFFF9B6B), onTertiary = Color(0xFF4A1700),
-    tertiaryContainer = Color(0xFF6B2A0C), onTertiaryContainer = Color(0xFFFFDBC9),
-    background = Color(0xFF0E1020), onBackground = Color(0xFFF1ECE0),
-    surface = Color(0xFF0E1020), onSurface = Color(0xFFF1ECE0),
-    surfaceVariant = Color(0xFF2A2F5C), onSurfaceVariant = Color(0xFFA9ACCB),
-    surfaceContainerLowest = Color(0xFF090A16), surfaceContainerLow = Color(0xFF12142A),
-    surfaceContainer = Color(0xFF181B36), surfaceContainerHigh = Color(0xFF20244A),
-    surfaceContainerHighest = Color(0xFF2A2F5C),
-    outline = Color(0xFF7E82A6), outlineVariant = Color(0xFF2C3060),
-    inverseSurface = Color(0xFFF1ECE0), inverseOnSurface = Color(0xFF0E1020),
+    primary = Color(0xFF8FDCC4), onPrimary = Color(0xFF00382D),
+    primaryContainer = Color(0xFFCDE95E), onPrimaryContainer = Color(0xFF1A2300),
+    secondary = Color(0xFFB7C4BD), onSecondary = Color(0xFF1F2A25),
+    secondaryContainer = Color(0xFF26302C), onSecondaryContainer = Color(0xFFDCE6E0),
+    tertiary = Color(0xFFE8B96A), onTertiary = Color(0xFF402700),
+    tertiaryContainer = Color(0xFF4A3000), onTertiaryContainer = Color(0xFFF6E2BE),
+    background = Color(0xFF0C0F0E), onBackground = Color(0xFFE9ECE8),
+    surface = Color(0xFF0C0F0E), onSurface = Color(0xFFE9ECE8),
+    surfaceVariant = Color(0xFF2A312F), onSurfaceVariant = Color(0xFFA5AFAA),
+    surfaceContainerLowest = Color(0xFF070908), surfaceContainerLow = Color(0xFF111514),
+    surfaceContainer = Color(0xFF161B1A), surfaceContainerHigh = Color(0xFF1D2322),
+    surfaceContainerHighest = Color(0xFF262D2B),
+    outline = Color(0xFF7B8581), outlineVariant = Color(0xFF2B3230),
+    inverseSurface = Color(0xFFE9ECE8), inverseOnSurface = Color(0xFF0C0F0E),
     error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
     errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFFADAD5),
 )
@@ -138,23 +138,16 @@ private val DarkColors = darkColorScheme(
 /** Extra tokens Material3's ColorScheme doesn't have a slot for. */
 data class DevmailExtendedColors(
     val onSurfaceMuted: Color,
-    /** Spot ink one (blue), filled: selection bars, hero panels. */
-    val ink: Color = Color(0xFF2B3FD0),
-    val onInk: Color = Color(0xFFFBF8F1),
-    /** Spot ink two (fluorescent orange): unread, the primary action, the active destination. */
-    val highlight: Color = Color(0xFFFF6B35),
-    val onHighlight: Color = Color(0xFF14163A),
-    /** Where the two inks overprint. */
-    val overprint: Color = Color(0xFF5A2D8F),
+    /** Always-dark "ink" used by the floating dock and hero panels, in both themes. */
+    val ink: Color = Color(0xFF101514),
+    val onInk: Color = Color(0xFFEFF2EE),
+    /** Citron highlight (unread markers, compose button, active dock pill). */
+    val highlight: Color = Color(0xFFD9F36B),
+    val onHighlight: Color = Color(0xFF1A2300),
 )
 
-private val LightExtendedColors = DevmailExtendedColors(onSurfaceMuted = Color(0xFF55587A))
-private val DarkExtendedColors  = DevmailExtendedColors(
-    onSurfaceMuted = Color(0xFFA9ACCB),
-    ink = Color(0xFF3446E0), onInk = Color(0xFFF1ECE0),
-    highlight = Color(0xFFFF7A45), onHighlight = Color(0xFF14163A),
-    overprint = Color(0xFF8A5CD6),
-)
+private val LightExtendedColors = DevmailExtendedColors(onSurfaceMuted = LightOnSurfaceMuted)
+private val DarkExtendedColors  = DevmailExtendedColors(onSurfaceMuted = DarkOnSurfaceMuted)
 
 val LocalDevmailExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 

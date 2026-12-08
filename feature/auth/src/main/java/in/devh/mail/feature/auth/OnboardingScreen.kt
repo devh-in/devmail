@@ -34,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -51,19 +51,20 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Paper = Color(0xFFF3EEE4)
-private val Navy = Color(0xFF14163A)
-private val Blue = Color(0xFF2B3FD0)
-private val Orange = Color(0xFFFF6B35)
+private val Ink = Color(0xFF0A0E0D)
+private val OnInk = Color(0xFFEFF2EE)
+private val Citron = Color(0xFFD9F36B)
+private val Emerald = Color(0xFF0E7A66)
 
-private data class OnboardingPage(val title: String, val body: String)
+private data class OnboardingPage(val kicker: String, val title: String, val body: String)
 
 private val pages = listOf(
-    OnboardingPage("Mail, the moment it lands.", "Push notifications with reply, archive and mark-read built in. No polling, no waiting."),
-    OnboardingPage("Read it, then be done.", "Clear type, a flush list and swipes that get out of your way. Your inbox, edited."),
-    OnboardingPage("Yours alone.", "Devmail talks only to mail.devh.in. Your password is encrypted on this device and never leaves it."),
+    OnboardingPage("01  Arrives instantly", "Mail, the moment it lands.", "Push notifications with reply, archive and mark-read built in. No polling, no waiting."),
+    OnboardingPage("02  Calm by design", "A quieter way to read.", "Clear typography, flush lists and gestures that get out of your way. Your inbox, edited."),
+    OnboardingPage("03  Private to you", "Your mail stays yours.", "Talks only to mail.devh.in. Your password is encrypted on this device and never leaves it."),
 )
 
+/** Three-step introduction on an ink canvas: animated artwork, serif headline, one clear action. */
 @Composable
 fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { pages.size })
@@ -73,7 +74,8 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Paper)
+            .background(Ink)
+            .background(Brush.radialGradient(listOf(Emerald.copy(alpha = 0.38f), Color.Transparent), center = Offset(300f, 300f), radius = 1100f))
     ) {
         Column(
             Modifier
@@ -87,9 +89,9 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
             ) {
                 BrandTile(size = 36.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Devmail", color = Navy, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text("Devmail", color = OnInk, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                if (!last) TextButton(onClick = onFinishOnboarding, colors = ButtonDefaults.textButtonColors(contentColor = Navy.copy(alpha = 0.7f))) { Text("Skip") }
+                if (!last) TextButton(onClick = onFinishOnboarding, colors = ButtonDefaults.textButtonColors(contentColor = OnInk.copy(alpha = 0.7f))) { Text("Skip") }
             }
 
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->
@@ -105,9 +107,11 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         PageArt(index, Modifier.fillMaxWidth(0.82f).aspectRatio(1f))
                     }
-                    Text(pages[index].title, color = Blue, style = MaterialTheme.typography.displayMedium)
+                    Text(pages[index].kicker.uppercase(), color = Citron, style = MaterialTheme.typography.labelMedium, letterSpacing = androidx.compose.ui.unit.TextUnit(1.6f, androidx.compose.ui.unit.TextUnitType.Sp))
                     Spacer(Modifier.height(12.dp))
-                    Text(pages[index].body, color = Navy.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyLarge)
+                    Text(pages[index].title, color = OnInk, style = MaterialTheme.typography.displaySmall)
+                    Spacer(Modifier.height(12.dp))
+                    Text(pages[index].body, color = OnInk.copy(alpha = 0.68f), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -122,20 +126,23 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
                         val w by animateDpAsState(if (active) 28.dp else 8.dp, spring(), label = "dot")
                         Box(
                             Modifier.height(8.dp).width(w).clip(CircleShape)
-                                .background(if (active) Blue else Navy.copy(alpha = 0.2f))
+                                .background(if (active) Citron else OnInk.copy(alpha = 0.25f))
                         )
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                androidx.compose.material3.Button(
+                Surface(
                     onClick = { if (last) onFinishOnboarding() else scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Color.White),
-                    modifier = Modifier.height(56.dp).semantics { contentDescription = if (last) "Get started" else "Next" }
+                    shape = RoundedCornerShape(50),
+                    color = Citron,
+                    contentColor = Color(0xFF1A2300),
+                    modifier = Modifier.height(60.dp).semantics { contentDescription = if (last) "Get started" else "Next" }
                 ) {
-                    Text(if (last) "Get started" else "Continue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(20.dp))
+                    Row(Modifier.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (last) "Get started" else "Continue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(10.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -157,55 +164,57 @@ private fun PageArt(page: Int, modifier: Modifier) {
 }
 
 private fun DrawScope.pulseEnvelope(t: Float) {
-    // Two plates drifting in and out of register; the overlap prints dark.
     val c = center
-    val r = size.minDimension * 0.30f
-    val d = r * (0.55f + 0.25f * sin(t * 2 * PI).toFloat())
-    drawCircle(Blue, r, Offset(c.x - d, c.y))
-    drawCircle(Orange, r, Offset(c.x + d, c.y), blendMode = BlendMode.Multiply)
-    val w = r * 1.5f
-    val h = r * 1.0f
-    val tl = Offset(c.x - w / 2, c.y - h / 2)
-    drawRoundRect(Paper, tl, Size(w, h), CornerRadius(8.dp.toPx()))
-    drawRoundRect(Navy, tl, Size(w, h), CornerRadius(8.dp.toPx()), style = Stroke(3.dp.toPx()))
-    val flap = androidx.compose.ui.graphics.Path().apply {
-        moveTo(tl.x + 6.dp.toPx(), tl.y + 8.dp.toPx())
-        lineTo(c.x, c.y + h * 0.08f)
-        lineTo(tl.x + w - 6.dp.toPx(), tl.y + 8.dp.toPx())
+    val r = size.minDimension / 2f
+    for (i in 0 until 3) {
+        val p = (t + i / 3f) % 1f
+        drawCircle(Citron.copy(alpha = (1f - p) * 0.35f), radius = r * (0.35f + p * 0.65f), center = c, style = Stroke(2.dp.toPx()))
     }
-    drawPath(flap, Navy, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    val w = r * 0.9f
+    val h = r * 0.62f
+    val tl = Offset(c.x - w / 2, c.y - h / 2)
+    drawRoundRect(Color(0xFF16201D), tl, Size(w, h), CornerRadius(18.dp.toPx()))
+    drawRoundRect(OnInk.copy(alpha = 0.9f), tl, Size(w, h), CornerRadius(18.dp.toPx()), style = Stroke(2.5.dp.toPx()))
+    val flap = androidx.compose.ui.graphics.Path().apply {
+        moveTo(tl.x + 10.dp.toPx(), tl.y + 12.dp.toPx())
+        lineTo(c.x, c.y + h * 0.1f)
+        lineTo(tl.x + w - 10.dp.toPx(), tl.y + 12.dp.toPx())
+    }
+    drawPath(flap, Citron, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    drawCircle(Citron, radius = 9.dp.toPx(), center = Offset(tl.x + w, tl.y))
 }
 
 private fun DrawScope.fanCards(t: Float) {
     val c = center
-    val w = size.minDimension * 0.5f
-    val h = size.minDimension * 0.68f
-    val sway = sin(t * 2 * PI).toFloat() * 4f
-    val fills = listOf(Blue, Orange)
-    listOf(-10f, 10f).forEachIndexed { i, angle ->
-        rotate(angle + sway * (if (i == 0) 1 else -1), pivot = Offset(c.x, c.y + h * 0.4f)) {
-            drawRoundRect(fills[i], Offset(c.x - w / 2, c.y - h / 2), Size(w, h), CornerRadius(10.dp.toPx()), blendMode = if (i == 1) BlendMode.Multiply else BlendMode.SrcOver)
+    val w = size.minDimension * 0.52f
+    val h = size.minDimension * 0.7f
+    val sway = sin(t * 2 * PI).toFloat() * 3f
+    val fills = listOf(Color(0xFF1B2623), Color(0xFF23322E), Color(0xFF0E7A66))
+    listOf(-16f, 0f, 16f).forEachIndexed { i, angle ->
+        rotate(angle + sway * (i - 1), pivot = Offset(c.x, c.y + h * 0.45f)) {
+            val tl = Offset(c.x - w / 2, c.y - h / 2)
+            drawRoundRect(fills[i], tl, Size(w, h), CornerRadius(22.dp.toPx()))
+            drawRoundRect(OnInk.copy(alpha = 0.18f), tl, Size(w, h), CornerRadius(22.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+            if (i == 2) {
+                drawRoundRect(Citron, Offset(tl.x + 20.dp.toPx(), tl.y + 24.dp.toPx()), Size(w * 0.4f, 8.dp.toPx()), CornerRadius(4.dp.toPx()))
+                for (l in 0 until 4) drawRoundRect(OnInk.copy(alpha = 0.5f - l * 0.08f), Offset(tl.x + 20.dp.toPx(), tl.y + 56.dp.toPx() + l * 20.dp.toPx()), Size(w * (0.78f - l * 0.1f), 7.dp.toPx()), CornerRadius(4.dp.toPx()))
+            }
         }
     }
-    val tl = Offset(c.x - w / 2, c.y - h / 2)
-    drawRoundRect(Paper, tl, Size(w, h), CornerRadius(10.dp.toPx()))
-    drawRoundRect(Navy, tl, Size(w, h), CornerRadius(10.dp.toPx()), style = Stroke(3.dp.toPx()))
-    drawRoundRect(Navy, Offset(tl.x + 18.dp.toPx(), tl.y + 22.dp.toPx()), Size(w * 0.45f, 9.dp.toPx()), CornerRadius(4.dp.toPx()))
-    for (l in 0 until 5) drawRoundRect(Navy.copy(alpha = 0.55f - l * 0.07f), Offset(tl.x + 18.dp.toPx(), tl.y + 56.dp.toPx() + l * 22.dp.toPx()), Size(w * (0.8f - (l % 2) * 0.18f), 7.dp.toPx()), CornerRadius(3.dp.toPx()))
 }
 
 private fun DrawScope.shieldRings(t: Float) {
     val c = center
     val r = size.minDimension / 2f
     for (i in 0 until 3) {
-        val rr = r * (0.42f + i * 0.2f)
-        drawCircle(Navy.copy(alpha = 0.18f), rr, c, style = Stroke(1.5.dp.toPx()))
+        val rr = r * (0.45f + i * 0.2f)
+        drawCircle(OnInk.copy(alpha = 0.14f), rr, c, style = Stroke(1.5.dp.toPx()))
         val a = (t * 2 * PI + i * 2.1).toFloat() * (if (i % 2 == 0) 1 else -1)
-        drawCircle(if (i == 1) Orange else Blue, 7.dp.toPx(), Offset(c.x + rr * cos(a), c.y + rr * sin(a)), blendMode = if (i == 1) BlendMode.Multiply else BlendMode.SrcOver)
+        drawCircle(Citron, 6.dp.toPx(), Offset(c.x + rr * cos(a), c.y + rr * sin(a)))
     }
     val bw = r * 0.5f
     val bh = r * 0.38f
-    drawArc(Navy, 180f, 180f, false, Offset(c.x - bw * 0.32f, c.y - bh * 0.95f), Size(bw * 0.64f, bh * 1.1f), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-    drawRoundRect(Blue, Offset(c.x - bw / 2, c.y - bh / 4), Size(bw, bh), CornerRadius(8.dp.toPx()))
-    drawRoundRect(Orange, Offset(c.x - bw / 2 + 8.dp.toPx(), c.y - bh / 4 + 8.dp.toPx()), Size(bw, bh), CornerRadius(8.dp.toPx()), blendMode = BlendMode.Multiply)
+    drawRoundRect(Citron, Offset(c.x - bw / 2, c.y - bh / 4), Size(bw, bh), CornerRadius(12.dp.toPx()))
+    drawArc(Citron, 180f, 180f, false, Offset(c.x - bw * 0.32f, c.y - bh * 0.95f), Size(bw * 0.64f, bh * 1.1f), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+    drawCircle(Color(0xFF1A2300), 5.dp.toPx(), Offset(c.x, c.y + bh * 0.2f))
 }

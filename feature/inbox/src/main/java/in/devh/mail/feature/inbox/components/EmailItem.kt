@@ -126,6 +126,18 @@ fun EmailItem(
                     )
                 }
             )
+            .drawBehind {
+                // Unread rail: a slim rounded bar hugging the left edge.
+                if (isUnread) {
+                    val h = size.height * 0.5f
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(0f, (size.height - h) / 2f),
+                        size = Size(4.dp.toPx(), h),
+                        cornerRadius = CornerRadius(2.dp.toPx())
+                    )
+                }
+            }
             .padding(start = 20.dp, end = 20.dp, top = verticalPad, bottom = verticalPad),
         verticalAlignment = Alignment.Top
     ) {
@@ -158,13 +170,9 @@ fun EmailItem(
 private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24HourTime: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Start,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isUnread) {
-            `in`.devh.mail.ui.components.OverprintDot(size = 14.dp)
-            Spacer(modifier = Modifier.width(6.dp))
-        }
         Text(
             text = displayName(thread.from),
             style = MaterialTheme.typography.titleSmall,
@@ -240,16 +248,12 @@ private fun SenderAvatar(
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val hue = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Three prints from two inks: blue, orange, and their overprint.
-    val pick = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 3).toInt()
-    val (avatarBg, avatarFg) = when (pick) {
-        0 -> if (dark) Color(0xFF2A3070) to Color(0xFFDCE0FA) else Color(0xFFDCE0FA) to Color(0xFF1B2160)
-        1 -> if (dark) Color(0xFF6B2A0C) to Color(0xFFFFDBC9) else Color(0xFFFFD9C6) to Color(0xFF7A2A05)
-        else -> if (dark) Color(0xFF3F2A66) to Color(0xFFE4D6FF) else Color(0xFFE4DAF5) to Color(0xFF3A2470)
-    }
+    val avatarBg = Color.hsl(hue, 0.32f, if (dark) 0.24f else 0.88f)
+    val avatarFg = Color.hsl(hue, 0.5f, if (dark) 0.84f else 0.24f)
     val ink = DevmailTheme.extendedColors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val bg by animateColorAsState(if (isBulkMode && isSelected) ink.ink else avatarBg, label = "avatarBg")
     Box(
         modifier = modifier
@@ -262,8 +266,7 @@ private fun SenderAvatar(
         AnimatedVisibility(visible = !isBulkMode, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             Text(
                 text = senderInitial,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
                 color = avatarFg
             )
         }

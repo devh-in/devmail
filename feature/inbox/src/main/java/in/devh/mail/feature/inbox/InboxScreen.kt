@@ -510,7 +510,7 @@ fun InboxScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .nestedScroll(NavigationBarState.navScrollConnection),
-                                        contentPadding = PaddingValues(bottom = navBarHeight + 168.dp)
+                                        contentPadding = PaddingValues(bottom = navBarHeight + 112.dp)
                                     ) {
                                         if (outboxCount > 0 && !isSearchActive) item(key = "outbox_banner") {
                                             androidx.compose.material3.Surface(
@@ -1197,7 +1197,7 @@ private fun BottomFabArea(
         InboxTab.TRASH -> DockAction.EMPTY_TRASH
         else -> DockAction.COMPOSE
     }
-    MailNavigation(
+    AtelierDock(
         action = action,
         onAction = {
             when (action) {
@@ -1209,7 +1209,16 @@ private fun BottomFabArea(
         onMail = { viewModel.switchTab(InboxTab.INBOX) },
         onMeet = navActions.onCalls,
         onSettings = navActions.onSettings,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to androidx.compose.ui.graphics.Color.Transparent,
+                    0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                    1f to MaterialTheme.colorScheme.background
+                )
+            )
+            .padding(top = 20.dp)
     )
 }
 

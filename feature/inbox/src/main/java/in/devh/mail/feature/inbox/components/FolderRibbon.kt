@@ -62,20 +62,34 @@ internal fun FolderRibbon(
         items(ribbonFolders, key = { it.name }) { tab ->
             val selected = ribbonFolders.indexOf(tab) == activeIndex
             val ext = DevmailTheme.extendedColors
+            val bg by animateColorAsState(if (selected) ext.ink else androidx.compose.ui.graphics.Color.Transparent, label = "ribbonBg")
+            val fg by animateColorAsState(if (selected) ext.onInk else MaterialTheme.colorScheme.onSurfaceVariant, label = "ribbonFg")
             val label = tab.label(unifiedInboxEnabled)
-            androidx.compose.material3.FilterChip(
-                selected = selected,
+            Surface(
                 onClick = { onTab(tab.toInboxTab()) },
-                label = { Text(if (tab == DockTabId.INBOX && unreadCount > 0) "$label  $unreadCount" else label) },
-                leadingIcon = { Icon(tab.icon(unifiedInboxEnabled), null, modifier = Modifier.size(18.dp)) },
-                shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = ext.ink,
-                    selectedLabelColor = ext.onInk,
-                    selectedLeadingIconColor = ext.onInk,
-                ),
-                modifier = Modifier.semantics { contentDescription = "$label folder" }
-            )
+                shape = RoundedCornerShape(50),
+                color = bg,
+                border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.height(38.dp).semantics { contentDescription = "$label folder" }
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(tab.icon(unifiedInboxEnabled), null, tint = fg, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    if (tab == DockTabId.INBOX && unreadCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(shape = RoundedCornerShape(50), color = ext.highlight) {
+                            Text(
+                                if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                color = ext.onHighlight,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
