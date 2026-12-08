@@ -1,7 +1,6 @@
 package `in`.devh.mail.feature.inbox
 
 import `in`.devh.mail.model.InboxTab
-import `in`.devh.mail.feature.inbox.BuildConfig
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.devh.mail.ScheduledEmailEvent
@@ -312,16 +311,11 @@ class InboxViewModel @Inject constructor(
                 _appSettings.value = settings
                 _unifiedInboxEnabled.value = settings.unifiedInboxEnabled
                 _organizeByThread.value = settings.organizeByThread
-                val isPlayStoreBuild = !BuildConfig.IS_GITHUB_BUILD
-                pollingIntervalMs = if (isPlayStoreBuild) {
-                    Long.MAX_VALUE
-                } else {
-                    when (settings.syncFrequency) {
-                        SyncFrequency.MIN_15 -> 15 * 60 * 1000L
-                        SyncFrequency.MIN_30 -> 30 * 60 * 1000L
-                        SyncFrequency.HOUR_1 -> 60 * 60 * 1000L
-                        SyncFrequency.MANUAL -> Long.MAX_VALUE
-                    }
+                pollingIntervalMs = when (settings.syncFrequency) {
+                    SyncFrequency.MIN_15 -> 15 * 60 * 1000L
+                    SyncFrequency.MIN_30 -> 30 * 60 * 1000L
+                    SyncFrequency.HOUR_1 -> 60 * 60 * 1000L
+                    SyncFrequency.MANUAL -> Long.MAX_VALUE
                 }
                 if (!settings.hasSeenWelcomePrompt && authManager.currentUser != null) {
                     _showWelcomePrompt.value = false

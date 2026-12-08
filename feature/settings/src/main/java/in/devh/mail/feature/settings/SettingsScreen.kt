@@ -180,7 +180,6 @@ private fun SettingsHubScreen(
     onNavigateToLicensing: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val buildFlavorName = if (`in`.devh.mail.feature.settings.BuildConfig.IS_GITHUB_BUILD) "GitHub" else "Play Store"
     val buildTypeName = if (`in`.devh.mail.feature.settings.BuildConfig.DEBUG) "Debug" else "Release"
     val versionName = remember {
         try {
@@ -223,7 +222,7 @@ private fun SettingsHubScreen(
                 InfoRow(
                     icon = Icons.Rounded.Info,
                     title = "Version",
-                    value = "$versionName ($buildFlavorName $buildTypeName)",
+                    value = "$versionName ($buildTypeName)",
                     onClick = {
                         if (!settings.isDeveloperMode) {
                             devTapCount++

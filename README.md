@@ -30,11 +30,11 @@ Credentials are encrypted with Android KeyStore. TLS certificate and hostname ch
 Requires Android Studio, JDK 21, Android SDK Platform 37, and Build Tools 36. Minimum supported device: Android 8.0 (API 26).
 
 ```bash
-./gradlew assembleGithubDebug
-./gradlew testGithubDebugUnitTest
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
 ```
 
-Both `github` and `playstore` variants use the same IMAP/SMTP password login and the same push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push registers with the devh push backend at `https://push.devh.in` after the devh password sign-in; set `PUSH_BACKEND_URL` in `secrets.properties` only to point at another backend. Release builds additionally need signing details in `keystore.properties`.
+There is a single build. It uses the IMAP/SMTP password login and the push code. Debug builds need an `app/google-services.json` (CI creates a placeholder; push only works with a real Firebase config). Push registers with the devh push backend at `https://push.devh.in` after the devh password sign-in; set `PUSH_BACKEND_URL` in `secrets.properties` only to point at another backend. Release builds additionally need signing details in `keystore.properties`.
 
 ## Project structure
 

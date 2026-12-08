@@ -15,16 +15,7 @@ android {
         
     }
 
-    flavorDimensions += "distribution"
 
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-        }
-        create("playstore") {
-            dimension = "distribution"
-        }
-    }
 
     buildTypes {
         release {

@@ -1,53 +1,5 @@
 import java.util.Properties
 import java.io.FileInputStream
-import org.gradle.api.DefaultTask
-import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.TaskAction
-
-abstract class ValidatePlaystoreReleaseConfigTask : DefaultTask() {
-    @get:Internal
-    abstract val rootDirectory: DirectoryProperty
-
-    @TaskAction
-    fun validate() {
-        val rootDirectory = rootDirectory.get().asFile
-        fun String?.isMissingOrPlaceholder(): Boolean {
-            val value = this?.trim()?.lowercase().orEmpty()
-            return value.isEmpty() || listOf(
-                "placeholder",
-                "changeme",
-                "your_",
-                "your-",
-                "yourdomain",
-                "example.com"
-            ).any(value::contains)
-        }
-
-        fun loadProperties(file: File) = Properties().apply {
-            if (file.isFile) {
-                file.inputStream().use(::load)
-            }
-        }
-
-        val releaseSigning = loadProperties(File(rootDirectory, "keystore.properties"))
-        val requiredSigningProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-        val invalidSigningProperties = requiredSigningProperties.filter {
-            releaseSigning.getProperty(it).isMissingOrPlaceholder()
-        }
-        val configuredKeystore = releaseSigning.getProperty("storeFile")
-            ?.takeIf { it.isNotBlank() }
-            ?.let { File(rootDirectory, it) }
-        check(invalidSigningProperties.isEmpty() && configuredKeystore?.isFile == true) {
-            "Play Store release signing is incomplete or the configured keystore does not exist."
-        }
-
-        val googleServicesFile = File(rootDirectory, "app/google-services.json")
-        check(googleServicesFile.isFile && !googleServicesFile.readText().isMissingOrPlaceholder()) {
-            "A non-placeholder app/google-services.json is required for Play Store releases."
-        }
-    }
-}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -85,25 +37,13 @@ android {
         targetSdk = 37
         versionCode = 100
         versionName = "2.0.0"
+        buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    flavorDimensions += "distribution"
 
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-            buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
-            buildConfigField("Boolean", "IS_GITHUB_BUILD", "true")
-        }
-        create("playstore") {
-            dimension = "distribution"
-            buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
-            buildConfigField("Boolean", "IS_GITHUB_BUILD", "false")
-        }
-    }
 
     signingConfigs {
         create("release") {
@@ -154,16 +94,6 @@ android {
             )
         }
     }
-}
-
-val validatePlaystoreReleaseConfig by tasks.registering(ValidatePlaystoreReleaseConfigTask::class) {
-    group = "verification"
-    description = "Fails Play Store release builds when required release configuration is missing."
-    rootDirectory.set(rootProject.layout.projectDirectory)
-}
-
-tasks.matching { it.name == "prePlaystoreReleaseBuild" }.configureEach {
-    dependsOn(validatePlaystoreReleaseConfig)
 }
 
 androidComponents {
@@ -275,11 +205,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-}
-
-val hasPlaystoreGoogleServices = project.file("src/playstore/google-services.json").isFile
-tasks.matching { it.name == "processPlaystoreDebugGoogleServices" }.configureEach {
-    enabled = hasPlaystoreGoogleServices
 }
 
 // Retain ProGuard/R8 mapping files for crash deobfuscation across releases.

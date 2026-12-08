@@ -203,18 +203,19 @@ private fun SearchInputContent(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             )
         },
-        leadingIcon = if (display.isRefreshing) {
-            { LoadingIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.primary) }
-        } else {
-            { IconButton(onClick = actions.onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
-        },
+        // The menu button stays put while syncing so the drawer is always reachable.
+        leadingIcon = { IconButton(onClick = actions.onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
         trailingIcon = { SearchTrailingIcon(actions, display) }
     )
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplayState) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier) {
+        if (display.isRefreshing) {
+            LoadingIndicator(modifier = Modifier.size(32.dp).padding(end = 4.dp), color = MaterialTheme.colorScheme.primary)
+        }
         if (actions.scheduledCount > 0) {
             BadgedBox(badge = {
                 Badge(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) {

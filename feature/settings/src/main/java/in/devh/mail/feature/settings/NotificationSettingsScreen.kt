@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import `in`.devh.mail.core.data.auth.AuthManager
-import `in`.devh.mail.feature.settings.BuildConfig
 import `in`.devh.mail.core.data.settings.*
 import `in`.devh.mail.core.data.worker.NotificationActionReceiver
 import `in`.devh.mail.core.data.worker.NotificationChannelManager
@@ -32,10 +31,9 @@ internal fun NotificationSettingsScreen(
     val accounts by authManager.accountsFlow.collectAsState(initial = emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isPlayStoreBuild = !BuildConfig.IS_GITHUB_BUILD
 
     ScrollableSettingsScaffold(title = "Notifications", onBack = onBack) {
-        if (!isPlayStoreBuild) {
+        run {
             SettingsCard {
                 BottomSheetPickerRow(
                     icon = Icons.Rounded.Sync,

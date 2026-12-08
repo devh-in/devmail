@@ -41,14 +41,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           failed=0
           for name in \
             KEYSTORE_FILE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD \
             GOOGLE_CLIENT_ID \
-            GOOGLE_SERVICES_JSON SERVICE_ACCOUNT_JSON; do
+            GOOGLE_SERVICES_JSON; do
             value="${!name:-}"
             normalized="${value,,}"
             if [ -z "$value" ] || [[ "$normalized" =~ placeholder|changeme|yourdomain|example\.com ]]; then
@@ -124,9 +123,9 @@ jobs:
       - name: Validate Android and build signed release artifacts
         run: >-
           ./gradlew
-          lintGithubRelease lintPlaystoreRelease
-          testGithubDebugUnitTest testPlaystoreDebugUnitTest
-          assembleGithubRelease bundlePlaystoreRelease
+          lintRelease
+          testDebugUnitTest
+          assembleRelease
           --stacktrace
 
       - name: Prepare immutable artifacts and release notes
@@ -135,11 +134,9 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
-          mkdir -p release-artifacts distribution/whatsnew
-          cp app/build/outputs/apk/github/release/app-github-release.apk "release-artifacts/Devmail-$TAG.apk"
-          cp app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab "release-artifacts/Devmail-$TAG-playstore.aab"
-          cp app/build/outputs/mapping/githubRelease/mapping.txt "release-artifacts/Devmail-$TAG-github-mapping.txt"
-          cp app/build/outputs/mapping/playstoreRelease/mapping.txt "release-artifacts/Devmail-$TAG-playstore-mapping.txt"
+          mkdir -p release-artifacts
+          cp app/build/outputs/apk/release/app-release.apk "release-artifacts/Devmail-$TAG.apk"
+          cp app/build/outputs/mapping/release/mapping.txt "release-artifacts/Devmail-$TAG-mapping.txt"
           (cd release-artifacts && sha256sum * > SHA256SUMS)
 
           previous_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
@@ -158,9 +155,6 @@ jobs:
             cat release_notes.md
           } > release_notes.full.md
           mv release_notes.full.md release_notes.md
-
-          plain=$(tr '\n' ' ' < release_notes.md | sed 's/## What.s Changed//; s/- / /g; s/  */ /g; s/^ //; s/ $//')
-          printf '%.500s' "$plain" > distribution/whatsnew/whatsnew-en-GB
 
       - name: Commit and atomically publish version tag
         env:
@@ -193,16 +187,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload AAB to Play Store
-        uses: r0adkll/upload-google-play@935ef9c68bb393a8e6116b1575626a7f5be3a7fb # v1.1.3
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
-          packageName: in.devh.mail
-          releaseFiles: release-artifacts/Devmail-${{ steps.version.outputs.tag }}-playstore.aab
-          track: beta
-          status: completed
-          whatsNewDirectory: distribution/whatsnew
-
       - name: Create exact-tag GitHub draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -211,8 +195,7 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" \
             "release-artifacts/Devmail-$TAG.apk" \
-            "release-artifacts/Devmail-$TAG-github-mapping.txt" \
-            "release-artifacts/Devmail-$TAG-playstore-mapping.txt" \
+            "release-artifacts/Devmail-$TAG-mapping.txt" \
             "release-artifacts/SHA256SUMS" \
             --draft \
             --title "$TAG" \

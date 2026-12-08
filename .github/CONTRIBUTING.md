@@ -8,14 +8,14 @@ Thanks for considering contributing. Keep it simple — this is a solo project a
 # Fork the repo, then:
 git clone https://github.com/YOUR_USERNAME/monomail.git
 cd monomail
-./gradlew assembleGithubDebug   # builds without Google Client ID
+./gradlew assembleDebug   # builds without Google Client ID
 ```
 
 See the [README](../README.md) for full setup instructions (MSAL, Google Cloud project, etc.).
 
 ## Code Style
 
-- **Kotlin** — follow the [Kotlin Coding Conventions](https://kotlinlang.org/docs/coding-conventions.html). Run Android lint with `./gradlew lintGithubDebug lintPlaystoreDebug`.
+- **Kotlin** — follow the [Kotlin Coding Conventions](https://kotlinlang.org/docs/coding-conventions.html). Run Android lint with `./gradlew lintDebug`.
 - **Compose** — one file per screen: `{ScreenName}Screen.kt` + `{ScreenName}ViewModel.kt`. Keep composables at the top, ViewModel at the bottom. State hoisting, single source of truth.
 - **Package structure** — match the existing module layout under `app/`, `core/`, and `feature/`.
 - **Naming** — `camelCase` for functions/vals, `PascalCase` for classes/composables. No Hungarian notation.
@@ -29,8 +29,8 @@ See the [README](../README.md) for full setup instructions (MSAL, Google Cloud p
 
 ### Before submitting
 
-- Build: `./gradlew assembleGithubDebug assemblePlaystoreDebug` should pass.
-- Checks: `./gradlew lintGithubDebug lintPlaystoreDebug testGithubDebugUnitTest testPlaystoreDebugUnitTest` should pass. Add tests for new logic — no need to test every Compose composable, but data/repository/ViewModel logic should have coverage.
+- Build: `./gradlew assembleDebug` should pass.
+- Checks: `./gradlew lintDebug testDebugUnitTest` should pass. Add tests for new logic — no need to test every Compose composable, but data/repository/ViewModel logic should have coverage.
 - Existing tests must not break.
 
 ## Commit Messages

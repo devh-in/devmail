@@ -21,11 +21,10 @@ body:
   - type: dropdown
     id: flavor
     attributes:
-      label: Build Flavor
+      label: Build
       description: Which build are you using?
       options:
-        - GitHub
-        - Play Store
+        - Release APK
         - Self-built (debug)
         - Self-built (release)
     validations:

@@ -23,12 +23,18 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +66,20 @@ internal fun ProfileCard(
     callbacks: ProfileCardCallbacks,
     unifiedInboxEnabled: Boolean = false,
 ) {
+    var confirmSignOut by remember { mutableStateOf(false) }
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
+            text = { Text("${userProfile.email} will be removed from this device, along with its downloaded mail.") },
+            confirmButton = {
+                TextButton(onClick = { confirmSignOut = false; callbacks.onSignOut() }) {
+                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
+        )
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(0.9f),
         shape = cornerShape(28.dp),
@@ -96,7 +116,7 @@ internal fun ProfileCard(
             MenuRow(Icons.Rounded.Call, "Calls", callbacks.onCalls)
             MenuRow(Icons.Rounded.Settings, "Settings", callbacks.onSettings)
             Divider()
-            MenuRow(Icons.AutoMirrored.Rounded.Logout, "Sign out", callbacks.onSignOut, danger = true)
+            MenuRow(Icons.AutoMirrored.Rounded.Logout, "Sign out", { confirmSignOut = true }, danger = true)
         }
     }
 }
