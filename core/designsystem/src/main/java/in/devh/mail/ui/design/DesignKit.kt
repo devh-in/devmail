@@ -1,5 +1,13 @@
 package `in`.devh.mail.ui.design
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -70,14 +78,24 @@ fun DField(
     password: Boolean = false, keyboard: KeyboardOptions = KeyboardOptions.Default, actions: KeyboardActions = KeyboardActions.Default,
     cursor: Color = ink,
 ) {
-    Box(modifier) {
+    // Own the text + cursor locally and sync from outside only when the outside value really differs.
+    // The plain String overload fights a ViewModel that updates a frame later, which drops characters and the cursor.
+    var tfv by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value)) }
+    if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    Box(
+        modifier.heightIn(min = 40.dp).then(
+            if (enabled) Modifier.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { focus.requestFocus() } else Modifier
+        ),
+        contentAlignment = Alignment.CenterStart
+    ) {
         if (value.isEmpty()) DText(placeholder, size, dim, family = family, weight = weight)
         BasicTextField(
-            value = value, onValueChange = onChange, singleLine = true, enabled = enabled,
+            value = tfv, onValueChange = { tfv = it; if (it.text != value) onChange(it.text) }, singleLine = true, enabled = enabled,
             textStyle = TextStyle(color = ink, fontFamily = family, fontSize = size.sp, fontWeight = FontWeight(weight)),
             cursorBrush = SolidColor(cursor), keyboardOptions = keyboard, keyboardActions = actions,
             visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else VisualTransformation.None,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
     }
 }
