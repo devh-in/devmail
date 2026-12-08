@@ -1,5 +1,6 @@
 package `in`.devh.mail.feature.inbox.design
 
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,12 +35,17 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
     val meet = model.meeting?.takeIf { meetingIsNear(it) && !meetDismissed }
     val top = if (meet != null) null else queue.firstOrNull()
     val scope = rememberCoroutineScope()
+    var searching by remember { mutableStateOf(model.query.isNotEmpty()) }
+    if (searching) { DeckSearch(t, model, actions) { searching = false }; return }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 DText(if (queue.isEmpty()) "All clear" else "${queue.size} to go", 46f, t.onBg, weight = 700, family = fam, ls = -0.04f, lh = 1f)
                 DText("${model.unreadCount} unread · ${seen.size} cleared", 15f, t.onBgDim, Modifier.padding(top = 8.dp), family = fam)
+            }
+            Box(Modifier.padding(end = 10.dp).size(46.dp).clip(CircleShape).border(2.dp, t.onBg, CircleShape).press({ searching = true }, "Search"), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = t.onBg, modifier = Modifier.size(22.dp))
             }
             Box {
                 Box(Modifier.size(46.dp).clip(CircleShape).border(2.dp, t.onBg, CircleShape).press({ more = true }, "Folders and account"), contentAlignment = Alignment.Center) { DText((model.accountEmail ?: "x").take(1).uppercase(), 16f, t.onBg, weight = 600, family = fam) }
@@ -126,3 +132,33 @@ private fun DeckRound(label: String, size: Int, filled: Boolean, t: DesignTokens
     }
 }
 
+
+
+/** Deck's search: a white pill over the blue, results as the same white cards. */
+@Composable
+private fun DeckSearch(t: DesignTokens, model: DesignInboxModel, actions: DesignInboxActions, onClose: () -> Unit) {
+    val fam = SpaceGrotesk
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).background(t.card).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            DField(model.query, actions.onQuery, "Search mail", t.ink, t.dim, fam, 17f, modifier = Modifier.weight(1f), cursor = t.ink)
+            DText("×", 26f, t.dim, Modifier.press({ actions.onQuery(""); onClose() }, "Close search").padding(start = 12.dp), family = fam)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val on = model.attachmentsOnly
+            Box(Modifier.clip(CircleShape).border(1.5.dp, t.onBg, CircleShape).background(if (on) t.onBg else Color.Transparent).press(actions.onToggleAttachments).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                DText("Has attachment", 13f, if (on) t.bg else t.onBg, weight = 600, family = fam)
+            }
+        }
+        if (model.threads.isEmpty()) DText(if (model.isLoading) "searching…" else if (model.query.isBlank()) "Type to search your mail." else "Nothing matches.", 16f, t.onBgDim, Modifier.padding(top = 20.dp), family = fam)
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(model.threads.size) { i ->
+                val th = model.threads[i]
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.card).press({ actions.onOpen(th) }).padding(16.dp)) {
+                    DText(senderName(th.from), 15f, t.ink, weight = if (th.isRead) 500 else 700, family = fam, maxLines = 1)
+                    DText(th.subject, 14f, t.ink, Modifier.padding(top = 3.dp), weight = 500, family = fam, maxLines = 1)
+                    DText(th.snippet, 13f, t.dim, Modifier.padding(top = 3.dp), family = fam, maxLines = 2)
+                }
+            }
+        }
+    }
+}

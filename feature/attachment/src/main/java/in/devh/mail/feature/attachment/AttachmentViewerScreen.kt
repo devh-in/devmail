@@ -32,20 +32,7 @@ fun AttachmentViewerScreen(
         is AttachmentViewerState.Loading -> {
             Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = { },
-                        navigationIcon = {
-                            androidx.compose.material3.IconButton(onClick = onBack) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back"
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    )
+                    `in`.devh.mail.ui.design.DevmailTopBar("", onBack)
                 }
             ) { padding ->
                 Box(
@@ -59,7 +46,7 @@ fun AttachmentViewerScreen(
 
         is AttachmentViewerState.Ready -> {
             when (s.category) {
-                AttachmentCategory.IMAGE -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") {
+                AttachmentCategory.IMAGE -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) {
                     PhotoViewerScreen(
                         uri = s.uri,
                         name = s.name,
@@ -67,7 +54,7 @@ fun AttachmentViewerScreen(
                     )
                 }
 
-                AttachmentCategory.VIDEO -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") {
+                AttachmentCategory.VIDEO -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) {
                     VideoPlayerScreen(
                         uri = s.uri,
                         name = s.name,
@@ -102,20 +89,7 @@ fun AttachmentViewerScreen(
         is AttachmentViewerState.Error -> {
             Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = { Text("Attachment") },
-                        navigationIcon = {
-                            androidx.compose.material3.IconButton(onClick = onBack) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back"
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    )
+                    `in`.devh.mail.ui.design.DevmailTopBar("Attachment", onBack)
                 }
             ) { padding ->
                 Box(

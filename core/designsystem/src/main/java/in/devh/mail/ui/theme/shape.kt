@@ -10,6 +10,8 @@ val LocalCornerStyle = staticCompositionLocalOf { "ROUNDED" }
 
 @Composable
 fun cornerShape(baseDp: Dp): RoundedCornerShape {
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    if (ds == `in`.devh.mail.ui.design.DesignStyle.SHELL || ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) return RoundedCornerShape(0.dp)
     return when (LocalCornerStyle.current.uppercase()) {
         "SQUARE" -> when {
             baseDp <= 8.dp -> RoundedCornerShape(0.dp)

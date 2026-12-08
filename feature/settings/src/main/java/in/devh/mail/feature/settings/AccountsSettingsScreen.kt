@@ -113,7 +113,7 @@ private fun ImapAccountDetailDialog(
     onDismiss: () -> Unit
 ) {
     val reauthInfo by authManager.reauthNeeded.collectAsState()
-    AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         text = {
             AccountDetailContent(account, reauthInfo?.email == account.email, ImapAccountConfig.devh(account.email))

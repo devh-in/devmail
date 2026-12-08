@@ -1,5 +1,6 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.ui.design.dSurface
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -128,7 +129,13 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     when (val r = route) {
         is Route.Lobby -> LobbyScreen(api, r, onBack = { route = Route.Home })
         is Route.Room -> RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) })
-        Route.Home -> if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && user != null && authError == null) {
+        Route.Home -> if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && (user == null || authError != null)) {
+            val k = `in`.devh.mail.ui.design.rememberDK()!!
+            `in`.devh.mail.ui.design.DesignPage(k, "Meet", onBack) {
+                if (authError != null) `in`.devh.mail.ui.design.DesignMessage(k, "Couldn't sign in to devh", authError + "\nIf you changed your mail password, remove and re-add the account.", "Try again", { reload++ })
+                else `in`.devh.mail.ui.design.DesignLoading(k, "Connecting")
+            }
+        } else if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
             DesignMeetHomeHost(api, reload, user, session, onBack, onRoom = { route = Route.Room(it.id) }, onJoin = { code, title -> route = Route.Lobby(code, title) }, onSignOut = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } }, onOrg = { session.setActiveOrg(it); reload++ })
         } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -329,6 +336,44 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         `in`.devh.mail.ui.design.DesignStyle.DAY -> dtk.ev
         `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> MaterialTheme.colorScheme.surfaceContainerLowest
         else -> dtk.bg
+    }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    val doJoin = {
+        joining = true
+        val client = CallClient(context.applicationContext, api, media, route.code, asGuest = route.guestPin != null, title = info?.title ?: route.title)
+        handedOver = true
+        CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
+    }
+    if (dk != null) {
+        val kk = dk
+        Column(Modifier.fillMaxSize().background(kk.t.bg).navigationBarsPadding()) {
+            `in`.devh.mail.ui.design.DesignHeader(kk, info?.title ?: route.title.ifBlank { "Meeting" }, onBack)
+            Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).dSurface(kk).clip(kk.shape), contentAlignment = Alignment.Center) {
+                if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize(), diag = media)
+                else `in`.devh.mail.ui.design.DText((info?.you ?: "You").trim().take(1).uppercase().ifBlank { "Y" }, 96f, kk.onSurfaceDim.copy(alpha = .6f), weight = 700, family = kk.family)
+                camMsg?.let { `in`.devh.mail.ui.design.DText(it, 13f, Color(0xFFD92D20), Modifier.align(Alignment.TopCenter).padding(12.dp), family = kk.family) }
+                if (camDenied) `in`.devh.mail.ui.design.DText("Camera access is off. You can still join with audio.", 13f, kk.onSurfaceDim, Modifier.align(Alignment.BottomCenter).padding(16.dp), family = kk.family)
+            }
+            error?.let { `in`.devh.mail.ui.design.DText(it, 14f, Color(0xFFD92D20).let { c -> if (kk.style == `in`.devh.mail.ui.design.DesignStyle.DECK && !kk.t.dark) Color.White else c }, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), family = kk.family) }
+            info?.let {
+                `in`.devh.mail.ui.design.DText(
+                    if (it.live > 0) "${it.live} ${if (it.live == 1) "person is" else "people are"} in the call" else "Nobody else is here yet",
+                    14f, kk.dim, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), family = kk.family
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                `in`.devh.mail.ui.design.DesignIconButton(kk, { mic = !mic }, on = mic, label = "Microphone") { c -> Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = c) }
+                `in`.devh.mail.ui.design.DesignIconButton(kk, {
+                    if (cam) { media.stopCamera(); cam = false }
+                    else if (has(Manifest.permission.CAMERA)) startPreview()
+                    else perms.launch(arrayOf(Manifest.permission.CAMERA))
+                }, on = cam, label = "Camera") { c -> Icon(if (cam) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, null, tint = c) }
+                `in`.devh.mail.ui.design.DesignIconButton(kk, { routeNow = media.cycleRoute() }, label = "Audio output") { c -> Icon(when (routeNow) { AudioRoute.Speaker -> Icons.AutoMirrored.Rounded.VolumeUp; AudioRoute.Earpiece -> Icons.Rounded.Phone; AudioRoute.Bluetooth -> Icons.Rounded.Bluetooth }, null, tint = c) }
+            }
+            `in`.devh.mail.ui.design.DesignButton(kk, "Join now", doJoin, Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp), enabled = info != null && !joining && error == null)
+            Spacer(Modifier.height(16.dp))
+        }
+        return
     }
     Column(Modifier.fillMaxSize().background(lobbyBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -50,6 +50,7 @@ fun SlideSheet(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val k = `in`.devh.mail.ui.design.rememberDK()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -61,10 +62,11 @@ fun SlideSheet(
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
-                shape = cornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shadowElevation = 8.dp,
+                shape = if (k != null) (if (k.sharp) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) else cornerShape(24.dp),
+                color = if (k != null) k.surface else MaterialTheme.colorScheme.surface,
+                contentColor = if (k != null) k.onSurface else MaterialTheme.colorScheme.onSurface,
+                border = if (k != null && k.sharp) androidx.compose.foundation.BorderStroke(k.outlineW, k.outline) else null,
+                shadowElevation = if (k != null) 0.dp else 8.dp,
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(16.dp)
@@ -77,7 +79,7 @@ fun SlideSheet(
                         .padding(contentPadding),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
+                    if (k == null || !k.sharp) Box(
                         modifier = Modifier
                             .width(32.dp)
                             .height(4.dp)
@@ -88,7 +90,12 @@ fun SlideSheet(
                     )
                     if (title != null) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(
+                        if (k != null) `in`.devh.mail.ui.design.DText(
+                            if (k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) "# $title" else title,
+                            if (k.style == `in`.devh.mail.ui.design.DesignStyle.SLAB) 26f else 18f,
+                            if (k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) k.t.acc else k.onSurface,
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), weight = 700, family = k.family, ls = -0.02f
+                        ) else Text(
                             text = title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.border
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -78,10 +79,13 @@ fun BlurredModalOverlay(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        content()
+                        val k = `in`.devh.mail.ui.design.rememberDK()
+                        if (k != null && k.sharp) Box(Modifier.androidx_border(k)) { content() } else content()
                     }
                 }
             }
         }
     }
 }
+
+private fun Modifier.androidx_border(k: `in`.devh.mail.ui.design.DK): Modifier = this.then(Modifier.border(k.outlineW, k.outline))

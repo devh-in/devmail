@@ -31,16 +31,21 @@ fun ScheduledMessagesScreen(
 ) {
     val messages by viewModel.messages.collectAsState()
 
+    val dk = `in`.devh.mail.ui.design.rememberDK()
     Scaffold(
         topBar = {
-            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            if (dk != null) `in`.devh.mail.ui.design.DesignHeader(dk, "Scheduled", onBack) else Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
                 Text("Scheduled", style = MaterialTheme.typography.headlineLarge)
             }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        if (messages.isEmpty()) {
+        if (messages.isEmpty() && dk != null) {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                `in`.devh.mail.ui.design.DesignMessage(dk, "No scheduled messages", "Schedule emails to send later. They'll appear here until it's time to deliver them.", "Compose a message", onCompose)
+            }
+        } else if (messages.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -119,7 +124,8 @@ private fun ScheduledMessageItem(
         onClick = onEdit,
         shape = cornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 1.dp
+        tonalElevation = 1.dp,
+        border = `in`.devh.mail.ui.design.rememberDK()?.takeIf { it.sharp }?.let { androidx.compose.foundation.BorderStroke(it.outlineW, it.outline) }
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -174,7 +180,7 @@ private fun ScheduledMessageItem(
     }
 
     if (showCancelConfirm) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { showCancelConfirm = false },
             title = { Text("Cancel scheduled email?") },
             text = { Text("This will delete the scheduled message and it won't be sent.") },

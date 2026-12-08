@@ -321,7 +321,7 @@ private fun DraftsModal(
 @Composable
 private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, use24HourTime: Boolean) {
     if (state.showConfirmSendDialog) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { viewModel.dismissConfirmSend() },
             title = { Text("Confirm Send") },
             text = { Text("Are you sure you want to send this email?") },
@@ -576,15 +576,7 @@ fun ComposeScreen(
             )
         },
         snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) {
-                Snackbar(
-                    snackbarData = it,
-                    shape = `in`.devh.mail.ui.theme.cornerShape(12.dp),
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    actionContentColor = MaterialTheme.colorScheme.inverseOnSurface
-                )
-            }
+            SnackbarHost(hostState = snackbarHostState) { `in`.devh.mail.ui.design.DevmailSnackbar(it) }
         }
     ) { padding ->
         Column(
@@ -842,7 +834,7 @@ private fun ScheduleSendDialog(
             DatePicker(state = datePickerState)
         }
     } else {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Select time") },
             text = {

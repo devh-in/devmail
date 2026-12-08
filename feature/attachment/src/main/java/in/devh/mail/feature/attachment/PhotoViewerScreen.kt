@@ -77,27 +77,7 @@ fun PhotoViewerScreen(
         )
 
         // Top bar overlay
-        TopAppBar(
-            title = {
-                Text(
-                    text = name,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f)
-            ),
-            modifier = Modifier.zIndex(1f)
-        )
+        `in`.devh.mail.ui.design.DevmailTopBar(name, onBack,
+            modifier = Modifier.zIndex(1f), overlay = true)
     }
 }

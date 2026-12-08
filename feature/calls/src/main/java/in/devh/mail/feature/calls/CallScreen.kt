@@ -145,6 +145,18 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () ->
     }
 
     if (st.phase != Phase.In && st.phase != Phase.Connecting) {
+        val dk = `in`.devh.mail.ui.design.rememberDK()
+        if (dk != null) {
+            Box(Modifier.fillMaxSize().background(dk.t.bg)) {
+                `in`.devh.mail.ui.design.DesignMessage(dk, when (st.phase) {
+                    Phase.Left -> "You left the call"
+                    Phase.Kicked -> "You were removed from the call"
+                    Phase.Replaced -> "You joined from another device"
+                    else -> st.error.ifBlank { "Something went wrong" }
+                }, null, "Done", onClose)
+            }
+            return
+        }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                 Icon(Icons.Rounded.CallEnd, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp))
@@ -359,6 +371,13 @@ private fun FloatingReaction(emoji: String, name: String, modifier: Modifier) {
 
 @Composable
 private fun CtlButton(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, on: Boolean = true, danger: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 9) "9+" else "$badge") } }) {
+            `in`.devh.mail.ui.design.DesignIconButton(dk, onClick, on = on, danger = danger, size = 52, label = desc) { c -> Icon(icon, desc, tint = c) }
+        }
+        return
+    }
     val bg = when { danger -> MaterialTheme.colorScheme.error; on -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f); else -> MaterialTheme.colorScheme.onSurface }
     val fg = if (danger) MaterialTheme.colorScheme.onError else if (!on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
     BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 9) "9+" else "$badge") } }) {
@@ -388,7 +407,7 @@ private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onC
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(REACTIONS) { e -> TextButton(onClick = { client.react(e); onDismiss() }) { Text(e, fontSize = 26.sp) } }
@@ -420,7 +439,7 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
     var text by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     LaunchedEffect(st.chat.size) { if (st.chat.isNotEmpty()) list.animateScrollToItem(st.chat.lastIndex); client.readChat() }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 560.dp).padding(horizontal = 16.dp)) {
             Text("In-call chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
@@ -447,7 +466,7 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 560.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

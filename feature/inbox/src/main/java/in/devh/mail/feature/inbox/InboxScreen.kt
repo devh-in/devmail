@@ -193,13 +193,7 @@ fun InboxScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) { Snackbar(
-            snackbarData = it,
-            shape = `in`.devh.mail.ui.theme.cornerShape(12.dp),
-            containerColor = MaterialTheme.colorScheme.inverseSurface,
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            actionContentColor = MaterialTheme.colorScheme.inverseOnSurface
-        ) } },
+        snackbarHost = { SnackbarHost(snackbarHostState) { `in`.devh.mail.ui.design.DevmailSnackbar(it) } },
         contentWindowInsets = WindowInsets(0.dp)
     ) { padding ->
         Box(
@@ -1091,7 +1085,7 @@ fun InboxScreen(
 
     // Performance warning dialog for adding 4th+ account (background polling cost)
     if (showPerformanceWarningDialog) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { showPerformanceWarningDialog = false },
             title = {
                 Text("Heads up", fontWeight = FontWeight.Bold)
@@ -1121,7 +1115,7 @@ fun InboxScreen(
     }
 
     if (showEmptyTrashDialog) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { showEmptyTrashDialog = false },
             title = { Text("Empty trash?", fontWeight = FontWeight.Bold) },
             text = { Text("All messages in Trash will be permanently deleted. This can't be undone.") },
@@ -1138,7 +1132,7 @@ fun InboxScreen(
     }
 
     if (showMoveToTrashDialog) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { showMoveToTrashDialog = false },
             title = {
                 Text("Move all spam to trash?", fontWeight = FontWeight.Bold)
@@ -1769,7 +1763,7 @@ private fun BackfillProgressDialog(
     onDismiss: () -> Unit
 ) {
     val pct = if (progress.total > 0) (progress.completed.toFloat() / progress.total * 100).toInt() else 0
-    androidx.compose.material3.AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { androidx.compose.material3.Text("Downloading email content") },
         confirmButton = {

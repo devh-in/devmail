@@ -126,7 +126,7 @@ private fun ReauthDialog(
     val reauth = reauthInfo
     if (reauth == null) return
 
-    AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = { authManager.dismissReauth() },
         title = { Text("Sign in required") },
         text = {

@@ -47,6 +47,7 @@ internal fun RoundBackButton(onClick: () -> Unit) {
 /** Sub-page header: back button, then the page title in the heavy grotesque. */
 @Composable
 internal fun SettingsDetailTopBar(title: String, onNavigateBack: () -> Unit) {
+    designOrNull()?.let { (ds, dt) -> DesignSettingsHeader(ds, dt, title, onNavigateBack); return }
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
         RoundBackButton(onNavigateBack)
         Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 12.dp, top = 4.dp))

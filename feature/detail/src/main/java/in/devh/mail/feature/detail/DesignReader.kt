@@ -273,3 +273,53 @@ private fun DeckPill(label: String, primary: Boolean, t: DesignTokens, f: androi
         contentAlignment = Alignment.Center
     ) { DText(label, 15f, if (primary) Color.White else t.ink, weight = 600, family = f) }
 }
+
+/** Text / HTML / HTML+images switch in the active design's voice. Returns true when drawn. */
+@Composable
+internal fun DesignBodyModes(labels: List<String>, selected: Int, onSelect: (Int) -> Unit): Boolean {
+    val style = LocalDesignStyle.current
+    if (style == DesignStyle.MATERIAL) return false
+    val dark = LocalDesignDark.current
+    val t = remember(style, dark) { designTokens(style, dark) }
+    val f = when (style) { DesignStyle.SHELL -> JetBrainsMono; DesignStyle.DECK -> SpaceGrotesk; DesignStyle.DAY -> InstrumentSans; else -> FamiljenGrotesk }
+    val fg = if (style == DesignStyle.DECK) t.onBg else t.ink
+    val dim = if (style == DesignStyle.DECK) t.onBgDim else t.dim
+    when (style) {
+        DesignStyle.SHELL -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            labels.forEachIndexed { i, l -> DText(if (i == selected) "[$l]" else " $l ", 12f, if (i == selected) t.acc else dim, Modifier.press({ onSelect(i) }).padding(vertical = 6.dp), weight = if (i == selected) 800 else 400, family = f) }
+        }
+        DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(3.dp, t.ink)) {
+            labels.forEachIndexed { i, l ->
+                Box(Modifier.weight(1f).background(if (i == selected) t.ink else Color.Transparent).press({ onSelect(i) }).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    DText(l, 13f, if (i == selected) t.bg else t.ink, weight = 700, family = f, maxLines = 1)
+                }
+            }
+        }
+        else -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEachIndexed { i, l ->
+                val on = i == selected
+                Box(Modifier.clip(CircleShape).background(if (on) t.ink else (if (style == DesignStyle.DECK) t.card2 else t.soft)).press({ onSelect(i) }).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    DText(l, 12f, if (on) (if (style == DesignStyle.DECK) t.card else t.bg) else t.dim, weight = 600, family = f, maxLines = 1)
+                }
+            }
+        }
+    }
+    return true
+}
+
+/** A small text action (quoted text, copy raw) in the active design's voice. Returns true when drawn. */
+@Composable
+internal fun DesignTextAction(label: String, glyph: String, onClick: () -> Unit): Boolean {
+    val style = LocalDesignStyle.current
+    if (style == DesignStyle.MATERIAL) return false
+    val dark = LocalDesignDark.current
+    val t = remember(style, dark) { designTokens(style, dark) }
+    val f = when (style) { DesignStyle.SHELL -> JetBrainsMono; DesignStyle.DECK -> SpaceGrotesk; DesignStyle.DAY -> InstrumentSans; else -> FamiljenGrotesk }
+    val c = when (style) { DesignStyle.DECK -> t.onBg; DesignStyle.SLAB -> t.ink; else -> t.acc }
+    when (style) {
+        DesignStyle.SHELL -> DText("[$glyph] $label", 12f, c, Modifier.press(onClick).padding(horizontal = 20.dp, vertical = 10.dp), family = f)
+        DesignStyle.SLAB -> Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).border(2.dp, t.ink).press(onClick).padding(horizontal = 12.dp, vertical = 6.dp)) { DText(label, 13f, t.ink, weight = 700, family = f) }
+        else -> Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).clip(CircleShape).background(if (style == DesignStyle.DECK) t.card2 else t.soft).press(onClick).padding(horizontal = 14.dp, vertical = 8.dp)) { DText(label, 12f, if (style == DesignStyle.DECK) t.ink else c, weight = 600, family = f) }
+    }
+    return true
+}

@@ -1,5 +1,6 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.ui.design.press
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,7 +47,16 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            val dk = `in`.devh.mail.ui.design.rememberDK()
+            if (dk != null) `in`.devh.mail.ui.design.DesignHeader(dk, r?.summary?.title ?: "Room", onBack) {
+                if (r != null) `in`.devh.mail.ui.design.DText("Share", 14f, dk.fg, androidx.compose.ui.Modifier.press({
+                    context.startActivity(Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, r.summary.title)
+                            .putExtra(Intent.EXTRA_TEXT, "Join \"${r.summary.title}\" on devh Meet: ${r.url}"), "Share meeting link"))
+                }).padding(10.dp), weight = 700, family = dk.family)
+                if (r?.summary?.role == "owner") `in`.devh.mail.ui.design.DText("Delete", 14f, androidx.compose.ui.graphics.Color(0xFFFF6B5E), androidx.compose.ui.Modifier.press({ confirmDelete = true }).padding(10.dp), weight = 700, family = dk.family)
+            } else TopAppBar(
                 title = { Text(r?.summary?.title ?: "Room", maxLines = 1) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
                 actions = {
@@ -120,14 +130,14 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
             run({ api.createMeeting(roomId, title, start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), dur, notes, fmtWhen(start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)), notify) }) { room = it; dialog = null }
         }
     }
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete this room?") }, text = { Text("The meeting ID stops working and history is lost.") },
         confirmButton = { TextButton({ confirmDelete = false; run({ api.deleteRoom(roomId) }) { onBack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } }
     )
     chatLog?.let { (whenText, msgs) ->
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { chatLog = null }, title = { Text("Chat · $whenText") },
             text = { if (msgs.isEmpty()) Text("No messages") else Column { msgs.takeLast(40).forEach { Text("${it.first}: ${it.second}", style = MaterialTheme.typography.bodySmall) } } },
             confirmButton = { TextButton({ chatLog = null }) { Text("Close") } }
@@ -187,7 +197,7 @@ private fun AddMemberDialog(api: CallsApi, existing: Set<String>, onDismiss: () 
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { people = runCatching { api.orgMembers() }.getOrDefault(emptyList()) }
-    AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add people") },
         text = {
@@ -228,7 +238,7 @@ private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (St
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss, title = { Text("Schedule meeting") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,7 +269,7 @@ private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (St
     }
     if (pickTime) {
         val state = rememberTimePickerState(time.hour, time.minute, true)
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { pickTime = false },
             confirmButton = { TextButton({ time = LocalTime.of(state.hour, state.minute); pickTime = false }) { Text("OK") } },
             dismissButton = { TextButton({ pickTime = false }) { Text("Cancel") } },
@@ -267,3 +277,4 @@ private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (St
         )
     }
 }
+

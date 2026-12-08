@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.detail
 
+import `in`.devh.mail.ui.design.DesignStyle
+import `in`.devh.mail.ui.design.LocalDesignStyle
 import `in`.devh.mail.ui.components.AvatarCircle
 
 import android.content.ClipData
@@ -470,6 +472,7 @@ fun ThreadConversationContent(
         }
     }
     val subject = emails.firstOrNull()?.subject ?: "(no subject)"
+    val styled = LocalDesignStyle.current != DesignStyle.MATERIAL
     // LazyColumn instead of Column+verticalScroll: previously every message in the thread —
     // and therefore every message's WebView — was composed and loaded eagerly the moment the
     // screen opened, even messages that were collapsed or scrolled far off-screen. For long
@@ -477,7 +480,7 @@ fun ThreadConversationContent(
     // stacked on top of the state-transition pop. LazyColumn only composes what's near the
     // viewport, so a message's WebView isn't created until it's about to be visible.
     LazyColumn(modifier = modifier.fillMaxSize()) {
-        item {
+        if (!styled) item {
             Text(
                 text = subject,
                 style = MaterialTheme.typography.headlineMedium,
@@ -485,7 +488,7 @@ fun ThreadConversationContent(
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
             )
         }
-        if (emails.size > 1) {
+        if (emails.size > 1 && !styled) {
             item {
                 Column {
                     Text(
@@ -506,11 +509,11 @@ fun ThreadConversationContent(
             }
         }) { index, item ->
             Surface(
-                shape = cornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = if (styled) androidx.compose.ui.graphics.RectangleShape else cornerShape(24.dp),
+                color = if (styled) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = if (styled) 0.dp else 12.dp, vertical = if (styled) 0.dp else 6.dp)
             ) {
                 when (item) {
                     is ThreadListItem.Message -> {
@@ -550,7 +553,7 @@ fun ThreadConversationContent(
             }
         }
 
-        item {
+        if (styled) item { Spacer(Modifier.height(24.dp)) } else item {
             Column {
                 Spacer(modifier = Modifier.height(24.dp))
                 HorizontalDivider(
@@ -883,7 +886,8 @@ private fun MessageBodyContent(
         )
     }
     val hasQuotedText = remember(safeBodyText) { hasQuotedTextBlock(safeBodyText) }
-    if (showSender) {
+    val styledReader = LocalDesignStyle.current != DesignStyle.MATERIAL
+    if (showSender && !(styledReader && messageCount <= 1)) {
         SenderInfoSection(email, messageCount, config.use24HourTime)
     }
     if (showSender && !config.showInlineAttachments && email.attachments.isNotEmpty()) {
@@ -1140,6 +1144,7 @@ private enum class BodyViewMode(val label: String) { TEXT("Text"), HTML("HTML"),
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun BodyViewModeSwitch(selected: BodyViewMode, onSelect: (BodyViewMode) -> Unit) {
+    if (DesignBodyModes(BodyViewMode.entries.map { it.label }, BodyViewMode.entries.indexOf(selected)) { onSelect(BodyViewMode.entries[it]) }) return
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
@@ -1156,6 +1161,7 @@ private fun BodyViewModeSwitch(selected: BodyViewMode, onSelect: (BodyViewMode) 
 
 @Composable
 private fun QuotedTextToggle(showQuotedText: Boolean, onToggle: () -> Unit) {
+    if (DesignTextAction(if (showQuotedText) "Hide quoted text" else "Show quoted text", if (showQuotedText) "-" else "+", onToggle)) return
     TextButton(onClick = onToggle, modifier = Modifier.padding(start = 16.dp)) {
         Icon(
             imageVector = if (showQuotedText) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -1175,6 +1181,11 @@ private fun QuotedTextToggle(showQuotedText: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun DeveloperCopyButton(email: Email) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    if (DesignTextAction("Copy raw ${if (email.bodyIsHtml) "HTML" else "text"}", "#") {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("email_body", email.body))
+            android.widget.Toast.makeText(context, "Raw body copied", android.widget.Toast.LENGTH_SHORT).show()
+        }) return
     TextButton(
         onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1342,7 +1353,7 @@ private fun LinkPreviewDialog(
 ) {
     val supported = isSupportedExternalLink(uri)
     val context = androidx.compose.ui.platform.LocalContext.current
-    AlertDialog(
+    `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Open external link?") },
         text = {

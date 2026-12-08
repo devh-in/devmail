@@ -68,7 +68,7 @@ internal fun ProfileCard(
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     if (confirmSignOut) {
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
             text = { Text("${userProfile.email} will be removed from this device, along with its downloaded mail.") },

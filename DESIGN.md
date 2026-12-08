@@ -19,3 +19,14 @@ ShortNavigationBar (Mail, Meet, Settings); FloatingActionButtonMenu for compose 
 
 ## Rules
 No hardcoded colours in screens; use `MaterialTheme.colorScheme` roles. Login takes a full email address, no domain chips or example addresses; server addresses are fixed in `ImapAccountConfig`.
+
+## Design styles (Settings > Appearance > Design)
+
+Four full designs, each in dark and light, share one token set (`core/designsystem/.../design/DesignSystem.kt`):
+
+- **Shell**: terminal. JetBrains Mono, `~/page` headers, `# section` labels, `[x]/[ ]` toggles, bordered blocks, no radius.
+- **Deck**: card pile. Space Grotesk, big numerals, rounded cards on a blue (light) or navy (dark) page.
+- **Day**: calendar. Instrument Sans, soft rounded cards, orange accent, events on an hour timeline.
+- **Slab**: poster. Familjen Grotesk, thick black borders, yellow blocks, square controls.
+
+Generic screens use the kit in `DesignScreens.kt` (`DesignPage`, `DesignHeader`, `DesignButton`, `DesignChip`, `DesignIconButton`, `DesignMessage`, `DesignLoading`, `DesignDialog`, `DesignSheet`, `DesignSnackbar`) and the drop-in `DevmailAlertDialog`, `DevmailSheet`, `DevmailSnackbar`, `DevmailTopBar`. `cornerShape()` returns square corners under Shell and Slab. Screens branch on `rememberDK()` (null on the Material fallback).
