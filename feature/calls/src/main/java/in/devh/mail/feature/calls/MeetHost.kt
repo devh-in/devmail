@@ -231,7 +231,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                         if (r.live > 0) {
                             Surface(shape = CircleShape, color = ink.highlight, contentColor = ink.onHighlight) {
                                 Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).background(Color(0xFF2EBD59), CircleShape)); Spacer(Modifier.width(6.dp))
+                                    Box(Modifier.size(7.dp).background(Color(0xFFFF6B35), CircleShape)); Spacer(Modifier.width(6.dp))
                                     Text("${r.live} live", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -288,7 +288,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         if (need.isEmpty()) startPreview() else perms.launch(need.toTypedArray())
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B0F0F)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF0F1030)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

@@ -33,9 +33,10 @@ internal fun SwitchAccountCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(0.88f),
-        shape = cornerShape(28.dp),
-        color = MaterialTheme.colorScheme.background,
-        shadowElevation = 32.dp,
+        shape = cornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 12.dp,
     ) {
         Column(
             modifier = Modifier
@@ -52,14 +53,13 @@ internal fun SwitchAccountCard(
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
                     text = "Accounts",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -79,8 +79,8 @@ internal fun SwitchAccountCard(
             }
 
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f),
-                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                thickness = 1.dp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
@@ -98,15 +98,15 @@ internal fun SwitchAccountCard(
                     modifier = Modifier
                         .size(40.dp)
                         .background(
-                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f),
-                            CircleShape
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            cornerShape(12.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -114,7 +114,7 @@ internal fun SwitchAccountCard(
                     text = "Add account",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -134,7 +134,7 @@ private fun AccountRow(
             .fillMaxWidth()
             .clip(cornerShape(16.dp))
             .background(
-                if (isCurrent) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
+                if (isCurrent) MaterialTheme.colorScheme.secondaryContainer
                 else Color.Transparent
             )
             .clickable { if (!isCurrent) onClick() }
@@ -153,23 +153,19 @@ private fun AccountRow(
                 text = account.displayName,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             Text(
                 text = account.email,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (isCurrent) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-            )
+            `in`.devh.mail.ui.components.OverprintDot(size = 12.dp)
         }
     }
 }
