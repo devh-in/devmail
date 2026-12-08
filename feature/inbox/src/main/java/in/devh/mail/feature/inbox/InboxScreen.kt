@@ -135,6 +135,18 @@ fun InboxScreen(
     val selectedCount by viewModel.selectedCount.collectAsState()
     var isSearchFocused by remember { mutableStateOf(false) }
     val isSearchActive = searchFilters.query.isNotEmpty()
+    // When the connection comes back after a drop, refresh by ourselves instead of waiting for the next poll.
+    val onlineNow = rememberConnectivityState()
+    var wasOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(onlineNow) {
+        if (!onlineNow) wasOffline = true
+        else if (wasOffline) { wasOffline = false; kotlinx.coroutines.delay(1500); viewModel.refresh() }
+    }
+    // Remember the list order so the reader can swipe to the next / previous mail.
+    val readerList = if (isSearchActive) searchResults else currentThreads
+    androidx.compose.runtime.SideEffect {
+        `in`.devh.mail.model.ReaderSequence.items = readerList.map { `in`.devh.mail.model.ReaderSequence.Item(it.accountId, it.threadId) }
+    }
     val unreadCount = currentThreads.count { !it.isRead }
     val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
     if (isSearchActive) {

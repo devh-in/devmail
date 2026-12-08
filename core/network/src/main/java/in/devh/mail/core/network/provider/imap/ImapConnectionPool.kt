@@ -76,7 +76,7 @@ class ImapConnectionPool(
                 }
                 if (connectionFailure && attempt < STORE_RECONNECT_ATTEMPTS) {
                     attempt++
-                    val delayMs = STORE_RECONNECT_BASE_DELAY_MS * attempt
+                    val delayMs = STORE_RECONNECT_BASE_DELAY_MS shl (attempt - 1) // 2s, 4s, 8s, 16s
                     Log.w(tag, "Store disconnected, retrying in ${delayMs}ms (attempt $attempt/$STORE_RECONNECT_ATTEMPTS)")
                     delay(delayMs)
                     continue
@@ -177,7 +177,8 @@ class ImapConnectionPool(
         var cause: Throwable? = error
         while (cause != null) {
             val message = cause.message.orEmpty()
-            if (cause is SocketTimeoutException || cause is SocketException ||
+            if (cause is java.io.IOException || cause is jakarta.mail.StoreClosedException || cause is jakarta.mail.FolderClosedException ||
+                cause is SocketTimeoutException || cause is SocketException ||
                 cause is EOFException || cause is ConnectException ||
                 message.contains("BYE", ignoreCase = true) ||
                 message.contains("connection closed", ignoreCase = true)
@@ -307,7 +308,7 @@ class ImapConnectionPool(
         /** Bounded reconnect attempts and linear backoff (2s, 4s, 6s) after a
          *  connection is dropped, so a server that is kicking us (Gmail `* BYE`)
          *  is not hammered with an instant-reconnect storm. */
-        private const val STORE_RECONNECT_ATTEMPTS = 3
+        private const val STORE_RECONNECT_ATTEMPTS = 4
         private const val STORE_RECONNECT_BASE_DELAY_MS = 2000L
         private const val LEASE_POLL_MS = 1000L
         private const val LEASE_WAIT_TIMEOUT_MS = 30_000L

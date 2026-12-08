@@ -70,6 +70,10 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Call
@@ -158,7 +162,8 @@ fun EmailDetailScreen(
     onReply: (to: String, subject: String, body: String, threadId: String, messageId: String) -> Unit = { _, _, _, _, _ -> },
     onForward: (subject: String, body: String, threadId: String, messageId: String) -> Unit = { _, _, _, _ -> },
     onFetchAttachment: suspend (String, String) -> ByteArray? = { _, _ -> null },
-    onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit = { _, _, _, _ -> }
+    onNavigateToAttachmentViewer: (messageId: String, attachmentId: String, mimeType: String, name: String) -> Unit = { _, _, _, _ -> },
+    onSwitchThread: ((accountId: String, threadId: String) -> Unit)? = null
 ) {
     // Read settings from ViewModel (consolidated — no direct DataStore collection)
     val isConversationView by viewModel.isConversationView.collectAsState()
@@ -208,7 +213,32 @@ fun EmailDetailScreen(
     } else null
     val designDark = `in`.devh.mail.ui.design.LocalDesignDark.current
     val dt = if (designed) androidx.compose.runtime.remember(designStyle, designDark) { `in`.devh.mail.ui.design.designTokens(designStyle, designDark) } else null
+    val switchDensity = androidx.compose.ui.platform.LocalDensity.current
+    val currentSwitch = androidx.compose.runtime.rememberUpdatedState(onSwitchThread)
     Scaffold(
+        modifier = Modifier.pointerInput(viewModel) {
+            // Swipe sideways to go to the next (left) / previous (right) mail of the list. Watches without consuming,
+            // so scrolling and the mail body behave as before.
+            val threshold = 110.dp.toPx()
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var dx = 0f; var dy = 0f
+                var last: androidx.compose.ui.geometry.Offset? = null
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val ch = ev.changes.firstOrNull() ?: break
+                    val prev = last
+                    if (prev != null) { dx += ch.position.x - prev.x; dy += ch.position.y - prev.y }
+                    last = ch.position
+                    if (!ch.pressed) break
+                }
+                val sw = currentSwitch.value
+                if (sw != null && kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > 2.5f * kotlin.math.abs(dy)) {
+                    val n = `in`.devh.mail.model.ReaderSequence.neighbour(viewModel.accountId, viewModel.currentThreadId, if (dx < 0) 1 else -1)
+                    if (n != null) sw(n.accountId, n.threadId)
+                }
+            }
+        },
         containerColor = if (dt != null) (if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DECK) dt.card else dt.bg) else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
             top = if (designed) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
@@ -1206,14 +1236,19 @@ private fun EmailWebViewCard(
     DisposableEffect(emailId, htmlContent, allowRemoteImages, renderGeneration) {
         onDispose { emailContentWebView?.apply { removeAllViews(); destroy() }; emailContentWebView = null }
     }
-    val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL) Color.White else Color.Transparent
+    // A mail that paints its own backgrounds (light grey panels, coloured banners) is only readable on its own
+    // terms: inverting it or forcing the app's light text onto it gave white-on-light-grey. Show it as designed, on white.
+    val ownBackground = remember(htmlContent) {
+        invertDark && Regex("""(?i)(bgcolor\s*=\s*["']?#?(?!fff\b|ffffff\b|white\b)\w+|background(-color)?\s*:\s*(?!\s*(transparent|none|inherit|initial|#fff\b|#ffffff\b|white\b))[^;"'}]*\S)""").containsMatchIn(htmlContent)
+    }
+    val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL || (ownBackground && emailTheme == EmailTheme.AUTO)) Color.White else Color.Transparent
     // Follow the APP's theme (Shell/Deck/Day dark included), not the phone's: WebView's own darkening only
     // reacts to the system theme, which left a white block under a dark app on a light phone.
     val designStyleNow = LocalDesignStyle.current
     val appBg = if (designStyleNow != DesignStyle.MATERIAL) {
         `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).let { if (designStyleNow == DesignStyle.DECK) it.card else it.bg }
     } else MaterialTheme.colorScheme.background
-    val darkMail = invertDark && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
+    val darkMail = invertDark && !ownBackground && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
     val useDarkening = false
     Column {
         if (htmlContent.isBlank()) {

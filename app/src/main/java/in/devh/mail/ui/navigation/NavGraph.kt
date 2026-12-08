@@ -403,7 +403,8 @@ fun NavGraph(
                                     onFetchAttachment = { msg, att -> detailViewModel.fetchAttachmentBytes(msg, att) },
                                     onNavigateToAttachmentViewer = { mId, aId, mime, name ->
                                         navController.navigate(Screen.AttachmentViewer.createRoute(detailViewModel.accountId, mId, aId, mime, name))
-                                    }
+                                    },
+                                    onSwitchThread = { acc, tid -> selectedAccountId = acc; selectedThreadId = tid }
                                 )
                             } else {
                                 androidx.compose.foundation.layout.Box(
@@ -537,6 +538,12 @@ fun NavGraph(
                         navController.navigate(
                             Screen.AttachmentViewer.createRoute(vm.accountId, messageId, attachmentId, mimeType, name)
                         )
+                    },
+                    onSwitchThread = { acc, tid ->
+                        navController.navigate(Screen.ThreadDetail.createRoute(acc, tid, null)) {
+                            popUpTo(Screen.ThreadDetail.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 )
                 }

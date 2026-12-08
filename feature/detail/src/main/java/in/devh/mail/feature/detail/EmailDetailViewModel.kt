@@ -57,6 +57,7 @@ class EmailDetailViewModel @Inject constructor(
     private val _threadId = MutableStateFlow(savedStateHandle.get<String>("threadId") ?: "")
     private val _accountId = MutableStateFlow(savedStateHandle.get<String>("accountId") ?: authManager.currentUser?.id.orEmpty())
     val accountId: String get() = _accountId.value
+    val currentThreadId: String get() = _threadId.value
     private val _currentUserEmail = MutableStateFlow("")
     val currentUserEmail: StateFlow<String> = _currentUserEmail.asStateFlow()
     private val threadKey = combine(_threadId, _accountId) { threadId, accountId -> threadId to accountId }
