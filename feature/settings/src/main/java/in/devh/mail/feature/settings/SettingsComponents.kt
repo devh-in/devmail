@@ -80,7 +80,7 @@ internal fun CardDivider() {
     val design = designOrNull()
     if (design != null) {
         val (ds, dt) = design
-        HorizontalDivider(modifier = Modifier.padding(horizontal = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) 0.dp else 16.dp), color = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) dt.ink else dt.line, thickness = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) 2.dp else 1.dp)
+        HorizontalDivider(modifier = Modifier.padding(horizontal = if (false) 0.dp else 16.dp), color = if (false) dt.ink else dt.line, thickness = if (false) 2.dp else 1.dp)
         return
     }
     HorizontalDivider(
@@ -150,7 +150,7 @@ internal fun SettingsToggleRow(
         }
         Spacer(modifier = Modifier.width(8.dp))
         val dsw = designOrNull()
-        if (dsw != null && (dsw.first == `in`.devh.mail.ui.design.DesignStyle.SHELL || dsw.first == `in`.devh.mail.ui.design.DesignStyle.SLAB)) DesignSwitch(dsw.first, dsw.second, checked, enabled) else Switch(
+        if (dsw != null && (dsw.first == `in`.devh.mail.ui.design.DesignStyle.SHELL)) DesignSwitch(dsw.first, dsw.second, checked, enabled) else Switch(
             checked = checked,
             onCheckedChange = if (enabled) onCheckedChange else null,
             colors = SwitchDefaults.colors(
@@ -1244,7 +1244,6 @@ private fun designHeaderLabel(text: String, topPad: Int): Unit? {
     val f = ds.family()
     when (ds) {
         `in`.devh.mail.ui.design.DesignStyle.SHELL -> `in`.devh.mail.ui.design.DText("# $text", 13f, t.acc, Modifier.fillMaxWidth().padding(start = 4.dp, top = topPad.dp, bottom = 6.dp), weight = 800, family = f)
-        `in`.devh.mail.ui.design.DesignStyle.SLAB -> `in`.devh.mail.ui.design.DText(text, 15f, t.bg, Modifier.padding(top = topPad.dp).fillMaxWidth().background(t.ink).padding(horizontal = 12.dp, vertical = 6.dp), weight = 700, family = f)
         else -> `in`.devh.mail.ui.design.DText(text, 13f, if (ds == `in`.devh.mail.ui.design.DesignStyle.DECK) t.onBgDim else t.dim, Modifier.fillMaxWidth().padding(start = 6.dp, top = topPad.dp, bottom = 6.dp), weight = 600, family = f)
     }
     return Unit

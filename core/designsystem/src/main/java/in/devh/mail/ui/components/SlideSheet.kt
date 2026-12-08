@@ -92,7 +92,7 @@ fun SlideSheet(
                         Spacer(modifier = Modifier.height(16.dp))
                         if (k != null) `in`.devh.mail.ui.design.DText(
                             if (k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) "# $title" else title,
-                            if (k.style == `in`.devh.mail.ui.design.DesignStyle.SLAB) 26f else 18f,
+                            if (false) 26f else 18f,
                             if (k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) k.t.acc else k.onSurface,
                             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), weight = 700, family = k.family, ls = -0.02f
                         ) else Text(

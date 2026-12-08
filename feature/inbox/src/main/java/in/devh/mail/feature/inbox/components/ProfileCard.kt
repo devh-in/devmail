@@ -1,6 +1,7 @@
 package `in`.devh.mail.feature.inbox.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,11 @@ internal fun ProfileCard(
             },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
         )
+    }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        DesignProfileCard(dk, userProfile, accounts, callbacks, unifiedInboxEnabled) { confirmSignOut = true }
+        return
     }
     Surface(
         modifier = Modifier.fillMaxWidth(0.9f),
@@ -215,5 +221,73 @@ private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit, dange
             fontWeight = FontWeight.Medium,
             color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+
+/** The account popup in the active design's voice. */
+@Composable
+private fun DesignProfileCard(
+    k: `in`.devh.mail.ui.design.DK,
+    me: UserProfile,
+    accounts: List<UserProfile>,
+    cb: ProfileCardCallbacks,
+    unified: Boolean,
+    onSignOut: () -> Unit,
+) {
+    val t = k.t; val f = k.family
+    val ordered = listOf(me) + accounts.filter { it.id != me.id }
+    val shell = k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
+    val deck = k.style == `in`.devh.mail.ui.design.DesignStyle.DECK
+    val red = androidx.compose.ui.graphics.Color(0xFFD92D20)
+    val frame = Modifier.fillMaxWidth(0.92f).let { if (shell) it.background(t.bg).border(1.dp, t.line) else it.clip(k.shape).background(if (deck) t.card else t.soft) }
+    Column(frame.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
+        if (shell) `in`.devh.mail.ui.design.DText("# accounts", 13f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), weight = 800, family = f)
+        else `in`.devh.mail.ui.design.DText("Accounts", if (deck) 26f else 22f, k.onSurface, Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.03f)
+        ordered.forEach { a ->
+            val cur = a.id == me.id
+            val name = a.displayName.ifBlank { a.email.substringBefore('@') }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = if (shell) 0.dp else 10.dp)
+                    .let { if (!shell) it.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (cur) (if (deck) t.card2 else t.bg) else Color.Transparent) else it.background(if (cur) t.line.copy(alpha = .5f) else Color.Transparent) }
+                    .clickable { if (!cur) cb.onSwitchAccount(a.id) }
+                    .padding(horizontal = if (shell) 18.dp else 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (shell) `in`.devh.mail.ui.design.DText(if (cur) ">" else " ", 14f, t.acc, Modifier.width(18.dp), weight = 800, family = f)
+                else Box(Modifier.size(42.dp).clip(CircleShape).background(if (cur) (if (deck) t.bg else t.acc) else (if (deck) t.card2 else t.line)), contentAlignment = Alignment.Center) {
+                    `in`.devh.mail.ui.design.DText(name.take(1).uppercase(), 16f, if (cur) (if (deck) androidx.compose.ui.graphics.Color.White else t.accInk) else k.onSurface, weight = 700, family = f)
+                }
+                Column(Modifier.weight(1f).padding(start = if (shell) 0.dp else 12.dp)) {
+                    `in`.devh.mail.ui.design.DText(if (shell) a.email else name, 15f, k.onSurface, weight = if (cur) 700 else 500, family = f, maxLines = 1)
+                    if (!shell) `in`.devh.mail.ui.design.DText(a.email, 12f, k.onSurfaceDim, Modifier.padding(top = 1.dp), family = f, maxLines = 1)
+                    else if (a.displayName.isNotBlank()) `in`.devh.mail.ui.design.DText(a.displayName, 12f, k.onSurfaceDim, family = f, maxLines = 1)
+                }
+                if (cur && !shell) `in`.devh.mail.ui.design.DText("●", 12f, if (deck) t.bg else t.acc, family = f)
+            }
+        }
+        Box(Modifier.padding(horizontal = if (shell) 0.dp else 22.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(if (shell) t.line else k.onSurfaceDim.copy(alpha = .25f)))
+        fun label(s: String) = if (shell) ":$s" else s.replaceFirstChar { it.uppercase() }
+        @Composable fun action(text: String, danger: Boolean = false, onClick: () -> Unit) {
+            val c = if (danger) red else k.onSurface
+            Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = if (shell) 18.dp else 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                `in`.devh.mail.ui.design.DText(label(text), if (shell) 14f else 16f, c, Modifier.weight(1f), weight = if (shell) 700 else 600, family = f)
+                if (!shell) `in`.devh.mail.ui.design.DText("→", 16f, if (danger) red else k.onSurfaceDim, family = f)
+            }
+        }
+        action("add account", onClick = cb.onAddAccount)
+        if (accounts.size > 1) {
+            Row(Modifier.fillMaxWidth().clickable { cb.onToggleUnified(!unified) }.padding(horizontal = if (shell) 18.dp else 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                `in`.devh.mail.ui.design.DText(if (shell) ":unified inbox" else "Unified inbox", if (shell) 14f else 16f, k.onSurface, Modifier.weight(1f), weight = if (shell) 700 else 600, family = f)
+                if (shell) `in`.devh.mail.ui.design.DText(if (unified) "[x]" else "[ ]", 14f, if (unified) t.acc else k.onSurfaceDim, weight = 800, family = f)
+                else Box(Modifier.size(width = 46.dp, height = 28.dp).clip(CircleShape).background(if (unified) (if (deck) t.bg else t.acc) else k.onSurfaceDim.copy(alpha = .3f)).padding(3.dp)) {
+                    Box(Modifier.align(if (unified) Alignment.CenterEnd else Alignment.CenterStart).size(22.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White))
+                }
+            }
+        }
+        action("meet", onClick = cb.onCalls)
+        action("settings", onClick = cb.onSettings)
+        Box(Modifier.padding(horizontal = if (shell) 0.dp else 22.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(if (shell) t.line else k.onSurfaceDim.copy(alpha = .25f)))
+        action("sign out", danger = true, onClick = onSignOut)
     }
 }

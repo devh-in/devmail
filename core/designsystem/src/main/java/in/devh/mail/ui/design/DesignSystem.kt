@@ -25,8 +25,7 @@ enum class DesignStyle(val label: String, val blurb: String) {
     MATERIAL("Material", "Material 3 Expressive with wallpaper colour"),
     SHELL("Shell", "Mail as a terminal session: every list is a log, every action is a key"),
     DECK("Deck", "One mail at a time, as a card: swipe it away, snooze it up, answer it right"),
-    DAY("Day", "Mail on a clock: today as a timeline, and every action asks when"),
-    SLAB("Slab", "Raw and loud: solid blocks, hard edges, type does the work");
+    DAY("Day", "Mail on a clock: today as a timeline, and every action asks when");
 
     companion object {
         fun from(name: String?): DesignStyle = entries.firstOrNull { it.name == name } ?: SHELL
@@ -67,9 +66,6 @@ fun designTokens(style: DesignStyle, dark: Boolean): DesignTokens = when (style)
             soft = c(0x171c1a), ev = c(0x1f8a5b), evInk = c(0xf2fff8), dark = true)
     else DesignTokens(bg = c(0xffffff), ink = c(0x0f1412), dim = c(0x596260), line = c(0xe6eae9), acc = c(0xe8460f), accInk = c(0xffffff),
         soft = c(0xf2f4f3), ev = c(0x0d6b45), evInk = c(0xffffff))
-    DesignStyle.SLAB -> if (dark)
-        DesignTokens(bg = c(0x000000), ink = c(0xffffff), dim = c(0xa6a6a6), line = c(0xffffff), acc = c(0xffe600), accInk = c(0x000000), dark = true)
-    else DesignTokens(bg = c(0xffffff), ink = c(0x000000), dim = c(0x4d4d4d), line = c(0x000000), acc = c(0xffe600), accInk = c(0x000000))
     DesignStyle.MATERIAL -> DesignTokens(bg = Color.White, ink = Color.Black, dim = Color.Gray, line = Color.LightGray, acc = Color.Blue, accInk = Color.White)
 }
 
@@ -96,7 +92,6 @@ fun displayFont(style: DesignStyle): FontFamily? = when (style) {
     DesignStyle.SHELL -> JetBrainsMono
     DesignStyle.DECK -> SpaceGrotesk
     DesignStyle.DAY -> InstrumentSans
-    DesignStyle.SLAB -> FamiljenGrotesk
     DesignStyle.MATERIAL -> null
 }
 
@@ -104,7 +99,6 @@ fun bodyFont(style: DesignStyle): FontFamily? = when (style) {
     DesignStyle.SHELL -> JetBrainsMono
     DesignStyle.DECK -> InterFamily
     DesignStyle.DAY -> InstrumentSans
-    DesignStyle.SLAB -> FamiljenGrotesk
     DesignStyle.MATERIAL -> null
 }
 
@@ -116,12 +110,10 @@ fun designColorScheme(style: DesignStyle, dark: Boolean): ColorScheme {
     val page = if (style == DesignStyle.DECK) t.card else t.bg
     val primary = when (style) {
         DesignStyle.DECK -> if (dark) t.card3 else t.bg
-        DesignStyle.SLAB -> t.ink
         else -> t.acc
     }
     val onPrimary = when (style) {
         DesignStyle.DECK -> if (dark) t.ink else Color.White
-        DesignStyle.SLAB -> t.bg
         else -> t.accInk
     }
     val tint = if (dark) Color.White else Color.Black
@@ -132,21 +124,21 @@ fun designColorScheme(style: DesignStyle, dark: Boolean): ColorScheme {
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
     return scheme.copy(
         primary = primary, onPrimary = onPrimary,
-        primaryContainer = if (style == DesignStyle.SLAB) t.acc else if (style == DesignStyle.DECK) t.tag else c3,
-        onPrimaryContainer = if (style == DesignStyle.SLAB) t.accInk else if (style == DesignStyle.DECK) t.tagInk else t.ink,
+        primaryContainer = if (false) t.acc else if (style == DesignStyle.DECK) t.tag else c3,
+        onPrimaryContainer = if (false) t.accInk else if (style == DesignStyle.DECK) t.tagInk else t.ink,
         secondary = t.acc, onSecondary = t.accInk,
         secondaryContainer = if (style == DesignStyle.DAY) t.ev else c3,
         onSecondaryContainer = if (style == DesignStyle.DAY) t.evInk else t.ink,
         tertiary = t.acc, onTertiary = t.accInk,
-        tertiaryContainer = if (style == DesignStyle.SLAB) t.acc else c3,
-        onTertiaryContainer = if (style == DesignStyle.SLAB) t.accInk else t.ink,
+        tertiaryContainer = if (false) t.acc else c3,
+        onTertiaryContainer = if (false) t.accInk else t.ink,
         background = page, onBackground = t.ink,
         surface = page, onSurface = t.ink,
         surfaceVariant = c3, onSurfaceVariant = t.dim,
         surfaceDim = page, surfaceBright = page,
         surfaceContainerLowest = page, surfaceContainerLow = c1, surfaceContainer = c2,
         surfaceContainerHigh = c3, surfaceContainerHighest = c4,
-        outline = if (style == DesignStyle.SLAB) t.ink else t.dim,
+        outline = if (false) t.ink else t.dim,
         outlineVariant = t.line,
         inverseSurface = t.ink, inverseOnSurface = page,
         inversePrimary = t.acc,
@@ -158,7 +150,7 @@ fun designColorScheme(style: DesignStyle, dark: Boolean): ColorScheme {
 }
 
 fun designShapes(style: DesignStyle): Shapes = when (style) {
-    DesignStyle.SHELL, DesignStyle.SLAB -> Shapes(
+    DesignStyle.SHELL -> Shapes(
         extraSmall = RoundedCornerShape(0.dp), small = RoundedCornerShape(0.dp), medium = RoundedCornerShape(0.dp),
         large = RoundedCornerShape(0.dp), extraLarge = RoundedCornerShape(0.dp),
     )
@@ -179,7 +171,7 @@ fun designTypography(style: DesignStyle): Typography {
     val d = FontWeight.Bold
     fun h(size: Int, lh: Int, ls: Double) = TextStyle(fontFamily = head, fontWeight = d, fontSize = size.sp, lineHeight = lh.sp, letterSpacing = ls.sp)
     fun b(size: Int, lh: Int, w: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = body, fontWeight = w, fontSize = size.sp, lineHeight = lh.sp)
-    val tight = when (style) { DesignStyle.SLAB -> -0.04; DesignStyle.SHELL -> -0.03; else -> -0.03 }
+    val tight = when (style) {  DesignStyle.SHELL -> -0.03; else -> -0.03 }
     return Typography(
         displayLarge = h(57, 60, tight * 57), displayMedium = h(45, 48, tight * 45), displaySmall = h(36, 40, tight * 36),
         headlineLarge = h(32, 36, tight * 32), headlineMedium = h(28, 32, tight * 28), headlineSmall = h(24, 28, tight * 24),

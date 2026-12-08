@@ -32,7 +32,7 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
     val fg = if (style == DesignStyle.DECK) t.onBg else t.ink
     val dim = if (style == DesignStyle.DECK) t.onBgDim else t.dim
     val f = when (style) { DesignStyle.SHELL -> JetBrainsMono; DesignStyle.DECK -> SpaceGrotesk; DesignStyle.DAY -> InstrumentSans; else -> FamiljenGrotesk }
-    val mono = if (style == DesignStyle.SLAB) PlexMono else f
+    val mono = if (false) PlexMono else f
     val live = m.rooms?.firstOrNull { it.live > 0 } ?: m.rooms?.firstOrNull { it.next != null }
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
         // header
@@ -52,11 +52,6 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
             DesignStyle.DAY -> Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).press(m.onBack, "Back"), contentAlignment = Alignment.CenterStart) { DText("←", 22f, t.ink, family = f) }
                 Spacer(Modifier.weight(1f)); m.org(); DText("Sign out", 13f, t.dim, Modifier.press(m.onSignOut, "Sign out of devh Meet").padding(8.dp), family = f)
-            }
-            DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).bBottom(3.dp, t.ink)) {
-                Box(Modifier.width(64.dp).fillMaxHeight().bRight(2.dp, t.ink).press(m.onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, t.ink, weight = 700, family = f) }
-                DText("Meet", 52f, t.ink, Modifier.weight(1f).padding(start = 14.dp, top = 2.dp, bottom = 6.dp), weight = 700, family = f, ls = -0.06f, lh = 1f)
-                Box(Modifier.width(96.dp).fillMaxHeight().bLeft(3.dp, t.ink).press(m.onSignOut, "Sign out of devh Meet"), contentAlignment = Alignment.Center) { DText("Sign out", 13f, t.ink, weight = 700, family = f) }
             }
             else -> Unit
         }
@@ -92,7 +87,7 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
         val others = m.rooms.orEmpty().filter { !(style == DesignStyle.DECK && it == live) }
         LazyColumn(Modifier.weight(if (style == DesignStyle.DECK && live != null) 0.0001f else 1f, fill = style != DesignStyle.DECK || live == null).fillMaxWidth(), contentPadding = PaddingValues(top = 10.dp, bottom = 10.dp)) {
             if (m.rooms == null) item { DText("loading…", 14f, dim, Modifier.padding(20.dp), family = f) }
-            if (m.loadError != null) item { DText(m.loadError, 13f, if (style == DesignStyle.SLAB) t.ink else t.acc, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), family = f) }
+            if (m.loadError != null) item { DText(m.loadError, 13f, if (false) t.ink else t.acc, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), family = f) }
             if (m.rooms?.isEmpty() == true) item { DText("No rooms yet. Start a meeting or enter a code.", 14f, dim, Modifier.padding(20.dp), family = f) }
             items(others, key = { it.id }) { r ->
                 when (style) {
@@ -103,13 +98,6 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
                             DText("${r.code} · ${r.members} members" + (r.next?.let { " · next ${hm(it.startsAt)}" } ?: ""), 13f, t.dim, family = f, maxLines = 1)
                         }
                         DText("join", 13f, t.acc, Modifier.press({ m.onJoinRoom(r) }).padding(8.dp), family = f)
-                    }
-                    DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().background(if (r.live > 0) t.ink else t.bg).bBottom(2.dp, t.ink).press({ m.onOpenRoom(r) }).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                            DText(r.title, 21f, if (r.live > 0) t.bg else t.ink, weight = 700, family = f, ls = -0.02f, maxLines = 1)
-                            DText("${r.code} · ${r.members} members" + (r.next?.let { " · ${hm(it.startsAt)}" } ?: ""), 12f, if (r.live > 0) t.bg else t.ink, family = mono, maxLines = 1)
-                        }
-                        Box(Modifier.width(80.dp).fillMaxHeight().background(t.acc).bLeft(2.dp, t.ink).press({ m.onJoinRoom(r) }), contentAlignment = Alignment.Center) { DText("Join", 15f, Color.Black, weight = 700, family = f) }
                     }
                     else -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp).clip(RoundedCornerShape(if (style == DesignStyle.DECK) 22.dp else 18.dp)).background(if (style == DesignStyle.DECK) t.card else t.soft).press({ m.onOpenRoom(r) }).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -131,13 +119,6 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
                     if (code.isNotBlank()) DText("⏎ join", 13f, t.acc, Modifier.press({ m.onJoinCode(code) }).padding(8.dp), weight = 700, family = f)
                 }
                 Box(Modifier.fillMaxWidth().height(48.dp).background(t.acc).press({ if (!m.creating) m.onNew() }), contentAlignment = Alignment.Center) { DText(if (m.creating) ":creating…" else ":new meeting", 13.5f, t.accInk, weight = 700, family = f) }
-            }
-            DesignStyle.SLAB -> Column(Modifier.fillMaxWidth().bTop(3.dp, t.ink)) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    DField(code, { code = it }, "Meeting code or link", t.ink, t.dim, f, 18f, 600, Modifier.weight(1f).padding(16.dp, 18.dp))
-                    Box(Modifier.width(96.dp).fillMaxHeight().bLeft(3.dp, t.ink).press({ if (code.isNotBlank()) m.onJoinCode(code) }), contentAlignment = Alignment.Center) { DText("Join", 15f, t.ink, weight = 700, family = f) }
-                }
-                Box(Modifier.fillMaxWidth().height(84.dp).bTop(3.dp, t.ink).background(t.acc).press({ if (!m.creating) m.onNew() }).padding(start = 16.dp, bottom = 12.dp), contentAlignment = Alignment.BottomStart) { DText(if (m.creating) "Creating…" else "New meeting →", 32f, Color.Black, weight = 700, family = f, ls = -0.04f) }
             }
             else -> Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val pill = if (style == DesignStyle.DECK) t.card else t.soft

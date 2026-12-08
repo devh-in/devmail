@@ -71,13 +71,6 @@ internal fun DesignComposeTop(style: DesignStyle, t: DesignTokens, c: ComposeChr
                 DText("Draft saved", 13f, t.dim, family = f)
             }
         }
-        DesignStyle.SLAB -> {
-            val f = FamiljenGrotesk
-            Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().height(IntrinsicSize.Min).bBottom(3.dp, t.ink)) {
-                DText("Write", 52f, t.ink, Modifier.weight(1f).padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 6.dp), weight = 700, family = f, ls = -0.06f, lh = 1f, maxLines = 1)
-                Box(Modifier.width(96.dp).fillMaxHeight().bLeft(3.dp, t.ink).press(c.onClose, "Discard"), contentAlignment = Alignment.Center) { DText("Discard", 15f, t.ink, weight = 700, family = f) }
-            }
-        }
         DesignStyle.MATERIAL -> Unit
     }
 }
@@ -123,16 +116,6 @@ internal fun DesignComposeFields(style: DesignStyle, t: DesignTokens, c: Compose
                 if (!showCc) DText("Add Cc and Bcc", 13f, t.dim, Modifier.press(onToggleCc).padding(vertical = 10.dp), family = f)
             }
         }
-        DesignStyle.SLAB -> {
-            val f = FamiljenGrotesk
-            val mono = PlexMono
-            Column(Modifier.fillMaxWidth()) {
-                SlabRow("To", c.to, c.onTo, t, f, mono, c.toEnabled, emailKb, 2.dp)
-                SlabRow("Cc", c.cc, c.onCc, t, f, mono, true, emailKb, 2.dp)
-                if (showCc) SlabRow("Bcc", c.bcc, c.onBcc, t, f, mono, true, emailKb, 2.dp)
-                SlabRow("Subject", c.subject, c.onSubject, t, f, mono, true, KeyboardOptions.Default, 3.dp)
-            }
-        }
         DesignStyle.MATERIAL -> Unit
     }
 }
@@ -153,13 +136,7 @@ private fun DayRow(k: String, v: String, on: (String) -> Unit, t: DesignTokens, 
     }
 }
 
-@Composable
-private fun SlabRow(k: String, v: String, on: (String) -> Unit, t: DesignTokens, f: androidx.compose.ui.text.font.FontFamily, mono: androidx.compose.ui.text.font.FontFamily, enabled: Boolean, kb: KeyboardOptions, rule: androidx.compose.ui.unit.Dp) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).bBottom(rule, t.ink)) {
-        DText(k, 13f, t.ink, Modifier.width(92.dp).fillMaxHeight().bRight(2.dp, t.ink).padding(12.dp, 14.dp), family = mono)
-        DField(v, on, "", t.ink, t.dim, f, 16f, if (k == "To") 700 else 400, Modifier.weight(1f).padding(12.dp), enabled = enabled, keyboard = kb)
-    }
-}
+
 
 /** Day's "lands at" control: a slider from now to 23:00. Reads and writes the scheduled time. */
 @Composable
@@ -251,19 +228,6 @@ internal fun DesignComposeBottom(style: DesignStyle, t: DesignTokens, c: Compose
                 Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp)).border(1.dp, t.line, RoundedCornerShape(28.dp)).press({ if (c.canSend && !c.sending) c.onSend() }), contentAlignment = Alignment.Center) { DText(if (c.sending) "Sending…" else "Send now", 15f, if (c.canSend) t.ink else t.dim, family = f) }
                 Box(Modifier.weight(1.4f).height(56.dp).clip(RoundedCornerShape(28.dp)).background(if (c.canSend && pick != null) t.ink else t.soft).press({ if (c.canSend && pick != null) c.onSchedule(pick) }), contentAlignment = Alignment.Center) {
                     DText(if (pick != null) "Schedule for ${clock(pick, c.use24)}" else "Pick a time above", 15f, if (c.canSend && pick != null) t.bg else t.dim, weight = 600, family = f, maxLines = 1)
-                }
-            }
-        }
-        DesignStyle.SLAB -> {
-            val f = FamiljenGrotesk
-            Column(Modifier.fillMaxWidth().background(t.bg).navigationBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().height(54.dp).bTop(3.dp, t.ink)) {
-                    Box(Modifier.weight(1f).fillMaxHeight().press(c.onAttach), contentAlignment = Alignment.Center) { DText("Attach", 15f, t.ink, weight = 700, family = f) }
-                    Box(Modifier.weight(1f).fillMaxHeight().bLeft(2.dp, t.ink).press(c.onSchedulePicker), contentAlignment = Alignment.Center) { DText(if (c.scheduledAt != null) clock(c.scheduledAt, c.use24) else "Later", 15f, t.ink, weight = 700, family = f) }
-                    Box(Modifier.weight(1f).fillMaxHeight().bLeft(2.dp, t.ink).press(c.onTemplates), contentAlignment = Alignment.Center) { DText("Template", 15f, t.ink, weight = 700, family = f) }
-                }
-                Box(Modifier.fillMaxWidth().height(92.dp).bTop(3.dp, t.ink).background(if (c.canSend) t.acc else t.line).press({ if (c.canSend && !c.sending) c.onSend() }).padding(start = 16.dp, bottom = 14.dp), contentAlignment = Alignment.BottomStart) {
-                    DText(if (c.sending) "Sending…" else "Send →", 34f, Color.Black, weight = 700, family = f, ls = -0.04f)
                 }
             }
         }

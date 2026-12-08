@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.ui.design.DText
+import `in`.devh.mail.ui.design.press
 import android.app.Activity
 import android.content.Context
 import android.media.projection.MediaProjectionManager
@@ -198,7 +200,7 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () ->
     val tiles = remember(st.peers, st.local, st.hand, st.isHost, st.netQ, st.selfId) { tilesOf(st, client.media) }
     val screens = screensOf(st, client.media)
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+    Box(Modifier.fillMaxSize().background(`in`.devh.mail.ui.design.rememberDK()?.t?.bg ?: MaterialTheme.colorScheme.surfaceContainerLowest)) {
         if (inPip) {
             val main = screens.firstOrNull() ?: tiles.firstOrNull { !it.self && it.camOn } ?: tiles.getOrNull(1) ?: tiles.first()
             TileView(main, client, Modifier.fillMaxSize(), compact = true)
@@ -209,12 +211,12 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () ->
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
                 Stage(tiles, screens, st, client)
                 if (st.notice.isNotEmpty()) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
+                    Surface(shape = if (`in`.devh.mail.ui.design.rememberDK()?.sharp == true) androidx.compose.ui.graphics.RectangleShape else CircleShape, color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
                         Text(st.notice, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 }
                 if (!st.online) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+                    Surface(shape = if (`in`.devh.mail.ui.design.rememberDK()?.sharp == true) androidx.compose.ui.graphics.RectangleShape else CircleShape, color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
                         Text(if (st.connectError.isNotBlank()) "Reconnecting… (${st.connectError})" else "Reconnecting…", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                     }
                 }
@@ -248,6 +250,24 @@ private fun LocalContext(): Context = androidx.compose.ui.platform.LocalContext.
 
 @Composable
 private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFlip: () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
+        val f = dk.family
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                DText(if (shell) "~/call/${st.title.ifBlank { "call" }.lowercase().replace(' ', '-')}" else st.title.ifBlank { "Call" }, if (shell) 15f else 20f, dk.fg, weight = 800, family = f, ls = if (shell) 0f else -0.02f, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    DText(if (st.phase == Phase.Connecting) "connecting…" else "$elapsed · ${st.peers.size + 1} in call", 13f, dk.dim, family = f)
+                    Spacer(Modifier.width(8.dp)); NetBars(st.netQ)
+                }
+            }
+            if (st.recordingBy != null) { DText(if (shell) "[rec]" else "REC", 12f, androidx.compose.ui.graphics.Color(0xFFFF5A4D), Modifier.padding(end = 10.dp), weight = 800, family = f) }
+            if (st.local.cam) DText(if (shell) "[flip]" else "Flip", 14f, dk.fg, Modifier.press(onFlip, "Flip camera").padding(10.dp), weight = 700, family = f)
+            DText(if (shell) "[people]" else "People", 14f, dk.fg, Modifier.press(onPeople, "People").padding(10.dp), weight = 700, family = f)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(st.title.ifBlank { "Call" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -271,6 +291,11 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
 
 @Composable
 private fun NetBars(q: Int) {
+    val dk0 = `in`.devh.mail.ui.design.rememberDK()
+    if (dk0 != null && dk0.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) {
+        DText("[" + "|".repeat(q.coerceIn(0, 3)) + ".".repeat(3 - q.coerceIn(0, 3)) + "]", 12f, if (q >= 2) dk0.t.acc else androidx.compose.ui.graphics.Color(0xFFFF5A4D), family = dk0.family)
+        return
+    }
     val color = when (q) { 3 -> MaterialTheme.colorScheme.primary; 2 -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.error }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics { contentDescription = "Connection quality $q of 3" }) {
         for (i in 1..3) Box(Modifier.width(3.dp).height((4 + i * 3).dp).background(if (q >= i) color else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), RoundedCornerShape(1.dp)))
@@ -328,9 +353,24 @@ private fun Grid(tiles: List<Tile>, cols: Int, client: CallClient, rows: Int = (
 
 @Composable
 private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: Boolean = false) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    val shape: androidx.compose.ui.graphics.Shape = if (dk?.sharp == true) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(if (compact) 12.dp else 18.dp)
+    val tileBg = when (dk?.style) {
+        `in`.devh.mail.ui.design.DesignStyle.DECK -> dk.t.card
+        `in`.devh.mail.ui.design.DesignStyle.DAY -> dk.t.soft
+        `in`.devh.mail.ui.design.DesignStyle.SHELL -> dk.t.line.copy(alpha = 0.35f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val ring = when (dk?.style) {
+        `in`.devh.mail.ui.design.DesignStyle.DECK -> dk.t.tag
+        `in`.devh.mail.ui.design.DesignStyle.DAY -> dk.t.ev
+        `in`.devh.mail.ui.design.DesignStyle.SHELL -> dk.t.acc
+        else -> MaterialTheme.colorScheme.tertiary
+    }
     Box(
-        modifier.clip(RoundedCornerShape(if (compact) 12.dp else 18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (t.speaking) Modifier.border(3.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(if (compact) 12.dp else 18.dp)) else Modifier)
+        modifier.clip(shape).background(tileBg)
+            .then(if (dk?.style == `in`.devh.mail.ui.design.DesignStyle.SHELL && !t.speaking) Modifier.border(1.dp, dk.t.line) else Modifier)
+            .then(if (t.speaking) Modifier.border(if (dk?.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) 2.dp else 3.dp, ring, shape) else Modifier)
             .then(if (t.away) Modifier.alpha(0.5f) else Modifier)
     ) {
         if (t.camOn && t.track != null) {
@@ -338,11 +378,16 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
                 diag = if (t.self && !t.screen) client.media else null)
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                AvatarCircle(photoUrl = null, displayName = t.name, size = if (compact) 44.dp else 76.dp, textStyle = MaterialTheme.typography.titleLarge)
+                if (dk != null) {
+                    val sz = if (compact) 44.dp else 76.dp
+                    Box(Modifier.size(sz).clip(if (dk.sharp) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) dk.t.card3 else if (dk.sharp) dk.t.line else dk.t.acc.copy(alpha = 0.9f)).then(if (dk.sharp) Modifier.border(1.dp, dk.t.dim) else Modifier), contentAlignment = Alignment.Center) {
+                        DText(t.name.trim().take(1).uppercase().ifBlank { "?" }, if (compact) 18f else 30f, if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DAY) dk.t.accInk else dk.fg, weight = 700, family = dk.family)
+                    }
+                } else AvatarCircle(photoUrl = null, displayName = t.name, size = if (compact) 44.dp else 76.dp, textStyle = MaterialTheme.typography.titleLarge)
             }
         }
         Row(
-            Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)).padding(horizontal = 9.dp, vertical = 3.dp),
+            Modifier.align(Alignment.BottomStart).padding(6.dp).clip(if (dk?.sharp == true) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (dk != null) dk.t.bg.copy(alpha = 0.78f) else MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)).padding(horizontal = 9.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!t.micOn && !t.screen) { Icon(Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
@@ -407,6 +452,18 @@ private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onC
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, onDismiss: () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "More") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                items(REACTIONS) { e -> Box(Modifier.size(48.dp).clip(if (dk.sharp) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) androidx.compose.ui.graphics.Color.Transparent else dk.t.line.copy(alpha = 0.5f)).then(if (dk.sharp) Modifier.border(1.dp, dk.outline) else Modifier).press({ client.react(e); onDismiss() }), contentAlignment = Alignment.Center) { Text(e, fontSize = 24.sp) } }
+            }
+            `in`.devh.mail.ui.design.DesignRow(dk, if (st.hand) "Lower hand" else "Raise hand", { client.toggleHand(); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
+            `in`.devh.mail.ui.design.DesignRow(dk, if (st.local.screen) "Stop sharing screen" else "Share screen", { onShare() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
+            if (st.local.cam) `in`.devh.mail.ui.design.DesignRow(dk, "Flip camera", { client.flipCamera(); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
+        }
+        return
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -439,6 +496,34 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
     var text by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     LaunchedEffect(st.chat.size) { if (st.chat.isNotEmpty()) list.animateScrollToItem(st.chat.lastIndex); client.readChat() }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
+        `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "In-call chat") {
+            Column(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 520.dp)) {
+                LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (st.chat.isEmpty()) item { DText(if (shell) "# no messages yet" else "No messages yet", 14f, dk.onSurfaceDim, family = dk.family) }
+                    items(st.chat, key = { it.id }) { m ->
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine && !shell) Alignment.End else Alignment.Start) {
+                            if (shell) DText("${if (m.mine) "you" else m.name.ifBlank { "?" }.lowercase()}> ${m.text}", 14f, if (m.mine) dk.t.acc else dk.onSurface, family = dk.family, lh = 1.4f)
+                            else {
+                                if (!m.mine && m.name.isNotBlank()) DText(m.name, 11f, dk.onSurfaceDim, Modifier.padding(bottom = 2.dp), family = dk.family)
+                                Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (m.mine) (if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) dk.t.bg else dk.t.acc) else dk.t.line.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                    DText(m.text, 14f, if (m.mine) (if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) androidx.compose.ui.graphics.Color.White else dk.t.accInk) else dk.onSurface, family = dk.family, lh = 1.35f)
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(if (shell) androidx.compose.ui.graphics.RectangleShape else CircleShape).then(if (shell) Modifier.border(1.dp, dk.outline) else Modifier.background(dk.t.line.copy(alpha = 0.5f))).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (shell) DText(">", 14f, dk.t.acc, Modifier.padding(end = 8.dp), weight = 800, family = dk.family)
+                    `in`.devh.mail.ui.design.DField(text, { text = it }, "Message", dk.onSurface, dk.onSurfaceDim, dk.family, 15f, modifier = Modifier.weight(1f).padding(vertical = 10.dp), cursor = dk.t.acc)
+                    `in`.devh.mail.ui.design.DText(if (shell) "[send]" else "Send", 14f, if (text.isNotBlank()) (if (shell) dk.t.acc else dk.onSurface) else dk.onSurfaceDim, Modifier.press({ if (text.isNotBlank()) { client.sendChat(text); text = "" } }, "Send").padding(12.dp), weight = 800, family = dk.family)
+                }
+            }
+        }
+        return
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 560.dp).padding(horizontal = 16.dp)) {
             Text("In-call chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -466,6 +551,25 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "People (${st.peers.size + 1})") {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                if (st.isHost && st.peers.any { it.media.mic }) item { DText(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) "[mute all]" else "Mute all", 14f, dk.t.acc, Modifier.press({ client.muteAll() }).padding(vertical = 8.dp), weight = 800, family = dk.family) }
+                item { PersonRow("You", st.local.mic, st.hand, st.isHost, onMute = null, onKick = null, onRole = null, onLower = null) }
+                items(st.peers.sortedBy { it.seq }, key = { it.id }) { p ->
+                    PersonRow(
+                        p.name, p.media.mic, p.hand, p.host,
+                        onMute = if (st.isHost && p.media.mic) ({ client.muteOther(p.id) }) else null,
+                        onKick = if (st.isHost) ({ client.kick(p.id) }) else null,
+                        onRole = if (st.isHost) ({ client.setHost(p.id, !p.host) }) else null,
+                        onLower = if (st.isHost && p.hand) ({ client.lowerHand(p.id) }) else null
+                    )
+                }
+            }
+        }
+        return
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 560.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
@@ -492,6 +596,29 @@ private fun PeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -> Un
 @Composable
 private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean, onMute: (() -> Unit)?, onKick: (() -> Unit)?, onRole: (() -> Unit)?, onLower: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!shell) Box(Modifier.size(38.dp).clip(CircleShape).background(dk.t.line), contentAlignment = Alignment.Center) { DText(name.trim().take(1).uppercase().ifBlank { "?" }, 15f, dk.onSurface, weight = 700, family = dk.family) }
+            Column(Modifier.weight(1f).padding(start = if (shell) 0.dp else 12.dp)) {
+                DText(if (shell) "${if (mic) "(on) " else "(off)"} $name" else name, 15f, dk.onSurface, weight = 600, family = dk.family, maxLines = 1)
+                if (isHost) DText(if (shell) "host" else "Host", 11f, dk.t.acc.takeIf { dk.style != `in`.devh.mail.ui.design.DesignStyle.DECK || dk.t.dark } ?: dk.t.bg, family = dk.family)
+            }
+            if (hand) DText(if (shell) "[hand]" else "Hand up", 12f, dk.onSurfaceDim, Modifier.padding(end = 8.dp), family = dk.family)
+            if (!shell) DText(if (mic) "Mic on" else "Muted", 12f, dk.onSurfaceDim, family = dk.family)
+            if (onKick != null || onRole != null) Box {
+                DText("⋯", 20f, dk.onSurface, Modifier.press({ menu = true }, "Actions").padding(horizontal = 10.dp), weight = 700, family = dk.family)
+                `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
+                    onMute?.let { `in`.devh.mail.ui.design.DevmailMenuItem("Mute") { it(); menu = false } }
+                    onLower?.let { `in`.devh.mail.ui.design.DevmailMenuItem("Lower hand") { it(); menu = false } }
+                    onRole?.let { `in`.devh.mail.ui.design.DevmailMenuItem(if (isHost) "Remove as host" else "Make host") { it(); menu = false } }
+                    onKick?.let { `in`.devh.mail.ui.design.DevmailMenuItem("Remove from call", destructive = true) { it(); menu = false } }
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         AvatarCircle(photoUrl = null, displayName = name, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.width(12.dp))

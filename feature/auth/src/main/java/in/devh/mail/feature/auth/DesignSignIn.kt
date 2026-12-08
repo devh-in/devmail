@@ -40,7 +40,6 @@ internal fun DesignSignIn(style: DesignStyle, m: SignInModel) {
             DesignStyle.SHELL -> ShellSignIn(t, m)
             DesignStyle.DECK -> DeckSignIn(t, m)
             DesignStyle.DAY -> DaySignIn(t, m)
-            DesignStyle.SLAB -> SlabSignIn(t, m)
             DesignStyle.MATERIAL -> Unit
         }
     }
@@ -91,36 +90,7 @@ private fun Modifier.dashed(c: Color): Modifier = this.drawBehind {
     drawRect(c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx(), pathEffect = e))
 }
 
-@Composable
-private fun SlabSignIn(t: DesignTokens, m: SignInModel) {
-    val f = FamiljenGrotesk
-    val mono = PlexMono
-    val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().imePadding().statusBarsPadding().navigationBarsPadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (m.onBack != null) DText("← Back", 14f, t.ink, Modifier.press(m.onBack).padding(16.dp), weight = 700, family = f)
-            Column(Modifier.padding(horizontal = 12.dp).padding(top = if (m.onBack == null) 28.dp else 0.dp)) {
-                DText("Dev", 120f, t.ink, weight = 700, family = f, ls = -0.08f, lh = 0.8f, maxLines = 1)
-                DText("mail", 120f, t.ink, weight = 700, family = f, ls = -0.08f, lh = 0.8f, maxLines = 1)
-            }
-            Box(Modifier.padding(top = 20.dp).fillMaxWidth().bTop(3.dp, t.ink).bBottom(3.dp, t.ink).background(t.ink).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                DText("mail.devh.in · imap 993 · smtp 465 · tls", 12.5f, t.bg, family = mono)
-            }
-            if (m.error != null) Box(Modifier.fillMaxWidth().background(t.acc).padding(16.dp)) { DText(m.error, 14f, Color.Black, weight = 600, family = f) }
-        }
-        Column(Modifier.fillMaxWidth().bTop(3.dp, t.ink)) {
-            DText("Email address", 12.5f, t.ink, Modifier.padding(start = 16.dp, top = 8.dp), family = mono)
-            DField(m.username, m.onUsername, "", t.ink, t.dim, f, 22f, 600, Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp).padding(top = 14.dp), enabled = !m.busy, keyboard = emailKb(true), actions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }))
-            Column(Modifier.fillMaxWidth().bTop(2.dp, t.ink)) {
-                DText("Password", 12.5f, t.ink, Modifier.padding(start = 16.dp, top = 8.dp), family = mono)
-                DField(m.password, m.onPassword, "", t.ink, t.dim, f, 22f, 400, Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp).padding(top = 14.dp), enabled = !m.busy, password = true, keyboard = pwKb, actions = KeyboardActions(onDone = { if (m.canSubmit) m.onSubmit() }))
-            }
-            Box(Modifier.fillMaxWidth().height(104.dp).bTop(3.dp, t.ink).background(if (m.canSubmit || m.busy) t.acc else t.line).press({ if (m.canSubmit) m.onSubmit() }).padding(start = 16.dp, bottom = 18.dp), contentAlignment = Alignment.BottomStart) {
-                DText(if (m.busy) "Checking…" else "Sign in →", 38f, Color.Black, weight = 700, family = f, ls = -0.05f)
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun DeckSignIn(t: DesignTokens, m: SignInModel) {

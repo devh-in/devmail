@@ -77,14 +77,16 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
         }
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                val dkc = `in`.devh.mail.ui.design.rememberDK()
+                Surface(shape = if (dkc != null) dkc.shape else RoundedCornerShape(24.dp), color = if (dkc != null) (if (dkc.sharp) androidx.compose.ui.graphics.Color.Transparent else dkc.surface) else MaterialTheme.colorScheme.surfaceContainer, border = dkc?.takeIf { it.sharp }?.let { androidx.compose.foundation.BorderStroke(1.dp, it.outline) }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp)) {
                         if (r.summary.description.isNotBlank()) { Text(r.summary.description, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(8.dp)) }
                         Text("Meeting ID  ${r.summary.code}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(r.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (r.summary.access == "org") "Everyone in the organization can join" else "Only people you add can join", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { onJoin(r.summary.code, r.summary.title) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        if (dkc != null) `in`.devh.mail.ui.design.DesignButton(dkc, if (r.summary.live > 0) "Join (${r.summary.live} in call)" else "Start meeting", { onJoin(r.summary.code, r.summary.title) }, Modifier.fillMaxWidth())
+                        else Button(onClick = { onJoin(r.summary.code, r.summary.title) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp))
                             Text(if (r.summary.live > 0) "Join (${r.summary.live} in call)" else "Start meeting")
                         }
@@ -147,8 +149,10 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
 
 @Composable
 private fun SectionHeader(text: String, trailing: @Composable () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (dk != null) `in`.devh.mail.ui.design.DText(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) "# ${text.lowercase()}" else text, if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) 13f else 18f, if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) dk.t.acc else dk.fg, Modifier.weight(1f), weight = 800, family = dk.family)
+        else Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }
 }
@@ -170,7 +174,7 @@ private fun MemberRow(m: Member, isHost: Boolean, roomId: String, api: CallsApi,
                 if (m.role == "host") Text("Host", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 if (isHost) Box {
                     IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
-                    DropdownMenu(menu, { menu = false }) {
+                    `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(if (m.role == "host") "Make member" else "Make host") }, onClick = { menu = false; act { api.setMemberRole(roomId, m.id, if (m.role == "host") "member" else "host") } })
                         if (m.kind == "external") {
                             DropdownMenuItem({ Text("Resend invite") }, onClick = { menu = false; act { api.inviteMember(roomId, m.id) } })

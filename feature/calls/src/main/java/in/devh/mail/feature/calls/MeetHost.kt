@@ -410,7 +410,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
                 CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
             },
             enabled = info != null && !joining && error == null,
-            shape = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB || ds == `in`.devh.mail.ui.design.DesignStyle.SHELL) RoundedCornerShape(0.dp) else RoundedCornerShape(50),
+            shape = if (ds == `in`.devh.mail.ui.design.DesignStyle.SHELL) RoundedCornerShape(0.dp) else RoundedCornerShape(50),
             colors = when (ds) {
                 `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary)
                 `in`.devh.mail.ui.design.DesignStyle.DAY -> ButtonDefaults.buttonColors(containerColor = dtk.evInk, contentColor = dtk.ev)

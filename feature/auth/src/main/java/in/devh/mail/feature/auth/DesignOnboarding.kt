@@ -37,7 +37,7 @@ internal fun DesignOnboarding(style: DesignStyle, onFinish: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            DText(if (style == DesignStyle.SHELL) "devmail_" else "Devmail", if (style == DesignStyle.SLAB) 20f else 16f, fg, weight = 700, family = f)
+            DText(if (style == DesignStyle.SHELL) "devmail_" else "Devmail", if (false) 20f else 16f, fg, weight = 700, family = f)
             Spacer(Modifier.weight(1f))
             if (!last) DText(if (style == DesignStyle.SHELL) "skip ›" else "Skip", 14f, dim, Modifier.press(onFinish).padding(10.dp), family = f)
         }
@@ -69,24 +69,11 @@ internal fun DesignOnboarding(style: DesignStyle, onFinish: () -> Unit) {
                     DText(p.title, 34f, t.ink, weight = 700, family = f, ls = -0.03f, lh = 1.08f)
                     DText(p.body, 16f, t.dim, Modifier.padding(top = 12.dp), family = f, lh = 1.5f)
                 }
-                DesignStyle.SLAB -> Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth().weight(1f).background(if (i % 2 == 0) t.acc else t.ink).bTop(3.dp, t.ink).bBottom(3.dp, t.ink).padding(16.dp), contentAlignment = Alignment.BottomStart) {
-                        DText(p.tag, 140f, if (i % 2 == 0) Color.Black else t.bg, weight = 700, family = f, ls = -0.08f, lh = 0.8f)
-                    }
-                    DText(p.title, 34f, t.ink, Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp), weight = 700, family = f, ls = -0.05f, lh = 1f)
-                    DText(p.body, 14f, t.ink, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), family = PlexMono, lh = 1.5f)
-                }
                 else -> Unit
             }
         }
         // controls
         when (style) {
-            DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().height(72.dp).bTop(3.dp, t.ink)) {
-                Row(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    designPages.indices.forEach { i -> Box(Modifier.size(if (i == pager.currentPage) 16.dp else 10.dp).background(if (i == pager.currentPage) t.ink else t.dim)) }
-                }
-                Box(Modifier.width(180.dp).fillMaxHeight().background(t.acc).bLeft(3.dp, t.ink).press(next), contentAlignment = Alignment.Center) { DText(if (last) "Start →" else "Next →", 20f, Color.Black, weight = 700, family = f) }
-            }
             else -> Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     designPages.indices.forEach { i ->

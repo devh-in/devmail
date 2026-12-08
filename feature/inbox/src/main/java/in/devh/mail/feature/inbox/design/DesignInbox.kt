@@ -48,7 +48,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** What a design inbox needs, so each of the four designs renders the same state. */
+/** What a design inbox needs, so each design renders the same state. */
 internal data class DesignInboxModel(
     val threads: List<EmailThread>,
     val tab: InboxTab,
@@ -113,17 +113,40 @@ internal fun initials(email: String?): String = (email ?: "").substringBefore('@
 
 @Composable
 internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignInboxModel, actions: DesignInboxActions, extra: List<Pair<String, () -> Unit>> = emptyList()) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val tabs = buildList {
-            add(InboxTab.INBOX to "Inbox"); add(InboxTab.STARRED to "Starred"); add(InboxTab.SENT to "Sent")
-            add(InboxTab.DRAFTS to "Drafts"); add(InboxTab.SNOOZED to "Snoozed"); add(InboxTab.ARCHIVED to "Archive")
-            add(InboxTab.SPAM to "Spam"); add(InboxTab.TRASH to "Trash")
-            if (model.unifiedInboxEnabled) add(0, InboxTab.UNIFIED to "Unified")
+    val k = rememberDK()
+    val tabs = buildList {
+        add(InboxTab.INBOX to "Inbox"); add(InboxTab.STARRED to "Starred"); add(InboxTab.SENT to "Sent")
+        add(InboxTab.DRAFTS to "Drafts"); add(InboxTab.SNOOZED to "Snoozed"); add(InboxTab.ARCHIVED to "Archive")
+        add(InboxTab.SPAM to "Spam"); add(InboxTab.TRASH to "Trash")
+        if (model.unifiedInboxEnabled) add(0, InboxTab.UNIFIED to "Unified")
+    }
+    if (k == null) {
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            tabs.forEach { (t, label) -> DropdownMenuItem(text = { Text(if (t == model.tab) "$label  ✓" else label) }, onClick = { actions.onTab(t); onDismiss() }) }
+            extra.forEach { (label, act) -> DropdownMenuItem(text = { Text(label) }, onClick = { act(); onDismiss() }) }
         }
-        tabs.forEach { (t, label) ->
-            DropdownMenuItem(text = { Text(if (t == model.tab) "$label  ✓" else label) }, onClick = { actions.onTab(t); onDismiss() })
+        return
+    }
+    val t = k.t; val f = k.family
+    val shell = k.style == DesignStyle.SHELL
+    DropdownMenu(
+        expanded = expanded, onDismissRequest = onDismiss,
+        shape = if (shell) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(22.dp),
+        containerColor = if (shell) t.bg else k.surface,
+        tonalElevation = 0.dp, shadowElevation = if (shell) 0.dp else 8.dp,
+        border = if (shell) androidx.compose.foundation.BorderStroke(1.dp, t.line) else null,
+    ) {
+        @Composable fun item(label: String, on: Boolean, accent: Boolean, click: () -> Unit) {
+            Row(Modifier.widthIn(min = 190.dp).press(click).padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (shell) DText(if (on) ">" else " ", 14f, t.acc, Modifier.width(18.dp), weight = 800, family = f)
+                DText(if (shell && accent) ":${label.lowercase()}" else label, if (shell) 14f else 16f, if (accent && !shell) k.onSurfaceDim else k.onSurface, Modifier.weight(1f), weight = if (on) 700 else 500, family = f)
+                if (!shell && on) DText("●", 11f, if (k.style == DesignStyle.DECK) t.bg else t.acc, family = f)
+            }
         }
-        extra.forEach { (label, act) -> DropdownMenuItem(text = { Text(label) }, onClick = { act(); onDismiss() }) }
+        if (shell) DText("# folders", 12f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), weight = 800, family = f)
+        tabs.forEach { (tb, label) -> item(label, tb == model.tab, false) { actions.onTab(tb); onDismiss() } }
+        Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(if (shell) t.line else k.onSurfaceDim.copy(alpha = .25f)))
+        extra.forEach { (label, act) -> item(label, false, true) { act(); onDismiss() } }
     }
 }
 
@@ -139,7 +162,6 @@ internal fun DesignInbox(style: DesignStyle, model: DesignInboxModel, actions: D
             DesignStyle.SHELL -> ShellInbox(t, model, actions)
             DesignStyle.DECK -> DeckInbox(t, model, actions)
             DesignStyle.DAY -> DayInbox(t, model, actions)
-            DesignStyle.SLAB -> SlabInbox(t, model, actions)
             DesignStyle.MATERIAL -> Unit
         }
     }

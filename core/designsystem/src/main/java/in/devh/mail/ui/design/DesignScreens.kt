@@ -36,13 +36,13 @@ class DK(val style: DesignStyle, val t: DesignTokens) {
     val onSurfaceDim: Color get() = t.dim
     /** Primary action fill and its text. */
     val action: Color get() = when (style) { DesignStyle.DECK -> t.onBg; DesignStyle.DAY -> t.ink; else -> t.acc }
-    val onAction: Color get() = when (style) { DesignStyle.DECK -> t.bg; DesignStyle.DAY -> t.bg; DesignStyle.SLAB -> Color.Black; else -> t.accInk }
-    val sharp: Boolean get() = style == DesignStyle.SHELL || style == DesignStyle.SLAB
+    val onAction: Color get() = when (style) { DesignStyle.DECK -> t.bg; DesignStyle.DAY -> t.bg;  else -> t.accInk }
+    val sharp: Boolean get() = style == DesignStyle.SHELL
     val radius get() = when (style) { DesignStyle.DECK -> 24.dp; DesignStyle.DAY -> 22.dp; else -> 0.dp }
     val shape: Shape get() = if (sharp) RectangleShape else RoundedCornerShape(radius)
     val pill: Shape get() = if (sharp) RectangleShape else CircleShape
-    val outline: Color get() = if (style == DesignStyle.SLAB) t.ink else t.line
-    val outlineW get() = if (style == DesignStyle.SLAB) 3.dp else 1.dp
+    val outline: Color get() = if (false) t.ink else t.line
+    val outlineW get() = if (false) 3.dp else 1.dp
 }
 
 /** Null on the Material fallback, so callers keep their original layout there. */
@@ -57,7 +57,6 @@ fun rememberDK(): DK? {
 /** Surface look for a block of content. */
 fun Modifier.dSurface(k: DK): Modifier = when (k.style) {
     DesignStyle.SHELL -> this.border(1.dp, k.t.line)
-    DesignStyle.SLAB -> this.border(3.dp, k.t.ink)
     DesignStyle.DECK -> this.clip(k.shape).background(k.surface)
     else -> this.clip(k.shape).background(k.surface)
 }
@@ -70,11 +69,6 @@ fun DesignHeader(k: DK, title: String, onBack: (() -> Unit)?, trailing: @Composa
         DesignStyle.SHELL -> Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) DText("‹ q", 14f, k.fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
             DText("~/${title.lowercase().replace(" & ", "-").replace(" ", "-")}", 20f, k.fg, Modifier.weight(1f), weight = 800, family = f, maxLines = 1)
-            trailing()
-        }
-        DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().statusBarsPadding().height(IntrinsicSize.Min).bBottom(3.dp, t.ink)) {
-            if (onBack != null) Box(Modifier.width(64.dp).fillMaxHeight().bRight(2.dp, t.ink).press(onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, t.ink, weight = 700, family = f) }
-            DText(title, 36f, t.ink, Modifier.weight(1f).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.05f, lh = 1f, maxLines = 2)
             trailing()
         }
         else -> Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 20.dp, bottom = 8.dp)) {
@@ -108,7 +102,7 @@ fun DesignButton(k: DK, label: String, onClick: () -> Unit, modifier: Modifier =
         else -> k.onSurface
     }
     val borderC = if (primary) Color.Transparent else (if (onPage) k.fg.copy(alpha = .5f) else k.outline)
-    val bw = if (k.style == DesignStyle.SLAB) 3.dp else 1.dp
+    val bw = if (false) 3.dp else 1.dp
     Box(
         modifier.height(if (k.sharp) 48.dp else 52.dp).clip(k.pill).background(fillC.copy(alpha = fillC.alpha * alpha)).border(bw, borderC.copy(alpha = borderC.alpha * alpha), k.pill)
             .then(if (enabled) Modifier.press(onClick) else Modifier).padding(horizontal = 20.dp),
@@ -126,7 +120,6 @@ fun DesignChip(k: DK, label: String, selected: Boolean, onClick: () -> Unit, mod
     val on = k.action; val onT = k.onAction
     when (k.style) {
         DesignStyle.SHELL -> DText(if (selected) "[$label]" else " $label ", 13f, if (selected) k.t.acc else k.dim, modifier.press(onClick).padding(vertical = 6.dp), weight = if (selected) 800 else 400, family = f)
-        DesignStyle.SLAB -> Box(modifier.border(2.dp, k.t.ink).background(if (selected) k.t.ink else Color.Transparent).press(onClick).padding(horizontal = 12.dp, vertical = 7.dp)) { DText(label, 13f, if (selected) k.t.bg else k.t.ink, weight = 700, family = f, maxLines = 1) }
         else -> Box(modifier.clip(CircleShape).background(if (selected) on else (if (k.style == DesignStyle.DECK) k.t.card else k.t.soft)).press(onClick).padding(horizontal = 14.dp, vertical = 8.dp)) {
             DText(label, 13f, if (selected) onT else (if (onPage && k.style == DesignStyle.DECK) k.t.ink else base), weight = 600, family = f, maxLines = 1)
         }
@@ -143,7 +136,7 @@ fun DesignIconButton(k: DK, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
     val fg = when { danger -> Color.White; on -> k.onSurface; else -> k.onAction }
     val shape = if (k.sharp) RectangleShape else CircleShape
-    val bw = if (k.style == DesignStyle.SLAB) 3.dp else 1.dp
+    val bw = if (false) 3.dp else 1.dp
     val bc = if (!k.sharp || danger) Color.Transparent else if (on) k.outline else Color.Transparent
     Box(modifier.size(size.dp).clip(shape).background(fill).border(bw, bc, shape).press(onClick, label), contentAlignment = Alignment.Center) { icon(fg) }
 }
@@ -152,10 +145,9 @@ fun DesignIconButton(k: DK, onClick: () -> Unit, modifier: Modifier = Modifier, 
 @Composable
 fun DesignMessage(k: DK, title: String, body: String? = null, actionLabel: String? = null, onAction: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val f = k.family
-    Column(modifier.fillMaxSize().padding(28.dp), horizontalAlignment = if (k.style == DesignStyle.SHELL || k.style == DesignStyle.SLAB) Alignment.Start else Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier.fillMaxSize().padding(28.dp), horizontalAlignment = if (k.style == DesignStyle.SHELL) Alignment.Start else Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         when (k.style) {
             DesignStyle.SHELL -> { DText("$ $title", 16f, k.fg, weight = 800, family = f); if (body != null) DText("# $body", 13f, k.dim, Modifier.padding(top = 8.dp), family = f, lh = 1.5f) }
-            DesignStyle.SLAB -> { DText(title, 34f, k.fg, weight = 700, family = f, ls = -0.04f, lh = 1f); if (body != null) DText(body, 14f, k.fg, Modifier.padding(top = 10.dp), family = PlexMono, lh = 1.5f) }
             else -> { DText(title, 22f, k.fg, weight = 700, family = f, ls = -0.02f, align = androidx.compose.ui.text.style.TextAlign.Center); if (body != null) DText(body, 14f, k.dim, Modifier.padding(top = 8.dp), family = f, lh = 1.45f, align = androidx.compose.ui.text.style.TextAlign.Center) }
         }
         if (actionLabel != null && onAction != null) DesignButton(k, actionLabel, onAction, Modifier.padding(top = 20.dp), primary = true)
@@ -169,7 +161,6 @@ fun DesignLoading(k: DK, label: String = "Loading", modifier: Modifier = Modifie
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (k.style) {
             DesignStyle.SHELL -> DText("$label…_", 14f, k.fg, family = f)
-            DesignStyle.SLAB -> DText("$label…", 28f, k.fg, weight = 700, family = f, ls = -0.04f)
             else -> {
                 val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "dl")
                 val w by tr.animateFloat(.2f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "w")
@@ -192,8 +183,8 @@ fun DesignDialog(
                 .padding(20.dp)
         ) {
             if (k.style == DesignStyle.SHELL) DText("# $title", 15f, k.t.acc, weight = 800, family = f)
-            else DText(title, if (k.style == DesignStyle.SLAB) 26f else 20f, k.onSurface, weight = 700, family = f, ls = -0.03f, lh = 1.1f)
-            if (body != null) DText(body, 14f, k.onSurfaceDim, Modifier.padding(top = 10.dp), family = if (k.style == DesignStyle.SLAB) PlexMono else f, lh = 1.5f)
+            else DText(title, if (false) 26f else 20f, k.onSurface, weight = 700, family = f, ls = -0.03f, lh = 1.1f)
+            if (body != null) DText(body, 14f, k.onSurfaceDim, Modifier.padding(top = 10.dp), family = if (false) PlexMono else f, lh = 1.5f)
             if (content != null) Column(Modifier.padding(top = 12.dp), content = content)
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (dismissLabel != null) DesignButton(k, dismissLabel, onDismiss, primary = false)
@@ -217,14 +208,14 @@ fun DesignSheet(k: DK, onDismiss: () -> Unit, title: String? = null, content: @C
         contentColor = k.onSurface,
         tonalElevation = 0.dp,
         dragHandle = {
-            if (k.sharp) Box(Modifier.fillMaxWidth().height(if (k.style == DesignStyle.SLAB) 3.dp else 1.dp).background(k.outline))
+            if (k.sharp) Box(Modifier.fillMaxWidth().height(if (false) 3.dp else 1.dp).background(k.outline))
             else Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(k.onSurfaceDim.copy(alpha = .5f)))
         },
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             if (title != null) {
                 if (k.style == DesignStyle.SHELL) DText("# $title", 14f, k.t.acc, Modifier.padding(vertical = 12.dp), weight = 800, family = f)
-                else DText(title, if (k.style == DesignStyle.SLAB) 28f else 20f, k.onSurface, Modifier.padding(vertical = 12.dp), weight = 700, family = f, ls = -0.03f)
+                else DText(title, if (false) 28f else 20f, k.onSurface, Modifier.padding(vertical = 12.dp), weight = 700, family = f, ls = -0.03f)
             }
             content()
         }
@@ -250,8 +241,8 @@ fun DesignRow(k: DK, label: String, onClick: () -> Unit, modifier: Modifier = Mo
 @Composable
 fun DesignSnackbar(k: DK, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val f = k.family
-    val bg = if (k.style == DesignStyle.DECK || k.style == DesignStyle.DAY) k.t.ink else (if (k.style == DesignStyle.SLAB) k.t.ink else k.t.line)
-    val fg = when (k.style) { DesignStyle.SHELL -> k.t.ink; DesignStyle.SLAB -> k.t.bg; else -> if (k.t.dark) Color(0xFF0D0F1C) else Color.White }
+    val bg = if (k.style == DesignStyle.DECK || k.style == DesignStyle.DAY) k.t.ink else (if (false) k.t.ink else k.t.line)
+    val fg = when (k.style) { DesignStyle.SHELL -> k.t.ink;  else -> if (k.t.dark) Color(0xFF0D0F1C) else Color.White }
     Row(modifier.fillMaxWidth().padding(12.dp).clip(k.shape).background(bg).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         DText(if (k.style == DesignStyle.SHELL) "> $message" else message, 14f, fg, Modifier.weight(1f), family = f, weight = 500)
         if (actionLabel != null && onAction != null) DText(actionLabel, 14f, if (k.style == DesignStyle.SHELL) k.t.acc else fg, Modifier.press(onAction).padding(start = 16.dp, top = 4.dp, bottom = 4.dp), weight = 800, family = f)
@@ -285,15 +276,15 @@ fun DevmailAlertDialog(
 @Composable
 fun DesignDialogBody(k: DK, confirmButton: @Composable () -> Unit, dismissButton: (@Composable () -> Unit)?, title: (@Composable () -> Unit)?, text: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
     val f = k.family
-    val titleStyle = androidx.compose.ui.text.TextStyle(fontFamily = f, fontSize = if (k.style == DesignStyle.SLAB) 26.sp else 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (k.style == DesignStyle.SHELL) k.t.acc else k.onSurface, letterSpacing = (-0.02f * 20).sp)
-    val bodyStyle = androidx.compose.ui.text.TextStyle(fontFamily = if (k.style == DesignStyle.SLAB) PlexMono else f, fontSize = 14.sp, color = k.onSurfaceDim, lineHeight = 21.sp)
+    val titleStyle = androidx.compose.ui.text.TextStyle(fontFamily = f, fontSize = if (false) 26.sp else 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (k.style == DesignStyle.SHELL) k.t.acc else k.onSurface, letterSpacing = (-0.02f * 20).sp)
+    val bodyStyle = androidx.compose.ui.text.TextStyle(fontFamily = if (false) PlexMono else f, fontSize = 14.sp, color = k.onSurfaceDim, lineHeight = 21.sp)
     Column(
         modifier.fillMaxWidth().then(if (k.style == DesignStyle.DECK || k.style == DesignStyle.DAY) Modifier.clip(k.shape).background(k.surface) else Modifier.background(k.t.bg).border(k.outlineW, k.outline)).padding(20.dp)
     ) {
         if (title != null) androidx.compose.material3.ProvideTextStyle(titleStyle) { Box(Modifier.padding(bottom = 10.dp)) { title() } }
         if (text != null) androidx.compose.material3.ProvideTextStyle(bodyStyle) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides k.onSurfaceDim) { text() } }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            val btn = when (k.style) { DesignStyle.DECK -> if (k.t.dark) k.t.ink else k.t.bg; DesignStyle.SLAB -> k.t.ink; else -> k.t.acc }
+            val btn = when (k.style) { DesignStyle.DECK -> if (k.t.dark) k.t.ink else k.t.bg;  else -> k.t.acc }
             androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = btn), typography = androidx.compose.material3.MaterialTheme.typography, shapes = androidx.compose.material3.MaterialTheme.shapes) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides btn) {
                     dismissButton?.invoke()
@@ -349,13 +340,31 @@ fun DevmailTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifi
             DText("‹ q", 14f, fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
             DText(title, 14f, fg, Modifier.weight(1f), weight = 800, family = f, maxLines = 1)
         }
-        DesignStyle.SLAB -> Row(modifier.fillMaxWidth().background(bg).statusBarsPadding().height(56.dp).bBottom(3.dp, k.t.ink)) {
-            Box(Modifier.width(56.dp).fillMaxHeight().bRight(2.dp, k.t.ink).press(onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, k.t.ink, weight = 700, family = f) }
-            Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { DText(title, 18f, k.t.ink, weight = 700, family = f, maxLines = 1) }
-        }
         else -> Row(modifier.fillMaxWidth().background(bg).statusBarsPadding().padding(horizontal = 12.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).press(onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, fg, family = f) }
             DText(title, 18f, fg, Modifier.weight(1f).padding(start = 4.dp), weight = 700, family = f, maxLines = 1)
         }
     }
+}
+
+/** A popup menu in the active design's surface (square and bordered in Shell, a soft card in Deck and Day). */
+@Composable
+fun DevmailMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val k = rememberDK()
+    if (k == null) { androidx.compose.material3.DropdownMenu(expanded, onDismiss, content = content); return }
+    val shell = k.style == DesignStyle.SHELL
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded, onDismissRequest = onDismiss,
+        shape = if (shell) RectangleShape else RoundedCornerShape(20.dp),
+        containerColor = if (shell) k.t.bg else k.surface, tonalElevation = 0.dp, shadowElevation = if (shell) 0.dp else 8.dp,
+        border = if (shell) androidx.compose.foundation.BorderStroke(1.dp, k.t.line) else null,
+        content = content,
+    )
+}
+
+@Composable
+fun DevmailMenuItem(label: String, destructive: Boolean = false, onClick: () -> Unit) {
+    val k = rememberDK()
+    if (k == null) { androidx.compose.material3.DropdownMenuItem(text = { androidx.compose.material3.Text(label) }, onClick = onClick); return }
+    DText(if (k.style == DesignStyle.SHELL) ":${label.lowercase()}" else label, if (k.style == DesignStyle.SHELL) 14f else 16f, if (destructive) Color(0xFFD92D20) else k.onSurface, Modifier.widthIn(min = 180.dp).press(onClick).padding(horizontal = 18.dp, vertical = 12.dp), weight = 600, family = k.family)
 }

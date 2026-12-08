@@ -144,28 +144,6 @@ internal fun DesignReaderTop(style: DesignStyle, t: DesignTokens, m: ReaderModel
                 }
             }
         }
-        DesignStyle.SLAB -> {
-            val f = FamiljenGrotesk
-            val mono = PlexMono
-            Column(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().height(52.dp).bBottom(3.dp, t.ink)) {
-                    Box(Modifier.width(64.dp).fillMaxHeight().bRight(2.dp, t.ink).press(m.onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, t.ink, weight = 700, family = f) }
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { DText("${m.messageCount} mail${if (m.messageCount == 1) "" else "s"}", 13f, t.ink, family = mono) }
-                    Box(Modifier.width(64.dp).fillMaxHeight().bLeft(2.dp, t.ink).press(m.onStar, "Star"), contentAlignment = Alignment.Center) { DText(if (m.starred) "★" else "☆", 20f, t.ink, weight = 700, family = f) }
-                }
-                Box(Modifier.fillMaxWidth().background(t.acc).bBottom(3.dp, t.ink).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 18.dp)) {
-                    DText(m.subject, 38f, Color.Black, weight = 700, family = f, ls = -0.05f, lh = 0.98f, maxLines = 4)
-                }
-                Column(Modifier.fillMaxWidth().bBottom(3.dp, t.ink)) {
-                    listOf("from" to m.fromName, "when" to longDate(m.dateMillis, m.use24), "thread" to "${m.messageCount} mail${if (m.messageCount == 1) "" else "s"}").forEachIndexed { i, (k, v) ->
-                        Row(Modifier.fillMaxWidth().then(if (i < 2) Modifier.bBottom(1.dp, t.ink) else Modifier).height(IntrinsicSize.Min)) {
-                            DText(k, 12.5f, t.ink, Modifier.width(76.dp).fillMaxHeight().bRight(2.dp, t.ink).padding(12.dp, 8.dp), family = mono)
-                            DText(v, 12.5f, t.ink, Modifier.weight(1f).padding(12.dp, 8.dp), family = mono, weight = if (i == 0) 600 else 400, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
         DesignStyle.MATERIAL -> Unit
     }
 }
@@ -234,21 +212,6 @@ internal fun DesignReaderBottom(style: DesignStyle, t: DesignTokens, m: ReaderMo
                 }
             }
         }
-        DesignStyle.SLAB -> {
-            val f = FamiljenGrotesk
-            Column(Modifier.fillMaxWidth().background(t.bg).bTop(3.dp, t.ink).navigationBarsPadding().padding(bottom = 18.dp)) {
-                Row(Modifier.fillMaxWidth().height(58.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight().background(t.ink).press(m.onReply), contentAlignment = Alignment.Center) { DText("Reply", 15f, t.bg, weight = 700, family = f) }
-                    SlabCell("All", t, f, Modifier.weight(1f), left = true) { m.onReplyAll() }
-                    SlabCell("Fwd", t, f, Modifier.weight(1f), left = true) { m.onForward() }
-                }
-                Row(Modifier.fillMaxWidth().height(58.dp).bTop(2.dp, t.ink)) {
-                    SlabCell("Archive", t, f, Modifier.weight(1f)) { m.onArchive() }
-                    Box(Modifier.weight(1f)) { SlabCell("Later", t, f, Modifier.fillMaxWidth(), left = true) { snooze = true }; SnoozeMenu(snooze, { snooze = false }, m) }
-                    SlabCell("Delete", t, f, Modifier.weight(1f), left = true) { m.onTrash() }
-                }
-            }
-        }
         DesignStyle.MATERIAL -> Unit
     }
 }
@@ -260,10 +223,7 @@ private fun ShellCell(label: String, t: DesignTokens, f: androidx.compose.ui.tex
     Box(modifier.height(52.dp).then(if (left) Modifier.bLeft(1.dp, t.line) else Modifier).press(onClick), contentAlignment = Alignment.Center) { DText(label, 13.5f, t.ink, family = f) }
 }
 
-@Composable
-private fun SlabCell(label: String, t: DesignTokens, f: androidx.compose.ui.text.font.FontFamily, modifier: Modifier, left: Boolean = false, onClick: () -> Unit) {
-    Box(modifier.height(58.dp).then(if (left) Modifier.bLeft(2.dp, t.ink) else Modifier).press(onClick), contentAlignment = Alignment.Center) { DText(label, 15f, t.ink, weight = 700, family = f) }
-}
+
 
 @Composable
 private fun DeckPill(label: String, primary: Boolean, t: DesignTokens, f: androidx.compose.ui.text.font.FontFamily, modifier: Modifier, onClick: () -> Unit) {
@@ -288,13 +248,6 @@ internal fun DesignBodyModes(labels: List<String>, selected: Int, onSelect: (Int
         DesignStyle.SHELL -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             labels.forEachIndexed { i, l -> DText(if (i == selected) "[$l]" else " $l ", 12f, if (i == selected) t.acc else dim, Modifier.press({ onSelect(i) }).padding(vertical = 6.dp), weight = if (i == selected) 800 else 400, family = f) }
         }
-        DesignStyle.SLAB -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(3.dp, t.ink)) {
-            labels.forEachIndexed { i, l ->
-                Box(Modifier.weight(1f).background(if (i == selected) t.ink else Color.Transparent).press({ onSelect(i) }).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    DText(l, 13f, if (i == selected) t.bg else t.ink, weight = 700, family = f, maxLines = 1)
-                }
-            }
-        }
         else -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { i, l ->
                 val on = i == selected
@@ -315,10 +268,9 @@ internal fun DesignTextAction(label: String, glyph: String, onClick: () -> Unit)
     val dark = LocalDesignDark.current
     val t = remember(style, dark) { designTokens(style, dark) }
     val f = when (style) { DesignStyle.SHELL -> JetBrainsMono; DesignStyle.DECK -> SpaceGrotesk; DesignStyle.DAY -> InstrumentSans; else -> FamiljenGrotesk }
-    val c = when (style) { DesignStyle.DECK -> t.onBg; DesignStyle.SLAB -> t.ink; else -> t.acc }
+    val c = when (style) { DesignStyle.DECK -> t.onBg;  else -> t.acc }
     when (style) {
         DesignStyle.SHELL -> DText("[$glyph] $label", 12f, c, Modifier.press(onClick).padding(horizontal = 20.dp, vertical = 10.dp), family = f)
-        DesignStyle.SLAB -> Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).border(2.dp, t.ink).press(onClick).padding(horizontal = 12.dp, vertical = 6.dp)) { DText(label, 13f, t.ink, weight = 700, family = f) }
         else -> Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).clip(CircleShape).background(if (style == DesignStyle.DECK) t.card2 else t.soft).press(onClick).padding(horizontal = 14.dp, vertical = 8.dp)) { DText(label, 12f, if (style == DesignStyle.DECK) t.ink else c, weight = 600, family = f) }
     }
     return true
