@@ -277,10 +277,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
 }
 
-tasks.matching { it.name.contains("Github", ignoreCase = true) && it.name.contains("GoogleServices", ignoreCase = true) }.configureEach {
-    enabled = false
-}
-
 val hasPlaystoreGoogleServices = project.file("src/playstore/google-services.json").isFile
 tasks.matching { it.name == "processPlaystoreDebugGoogleServices" }.configureEach {
     enabled = hasPlaystoreGoogleServices
