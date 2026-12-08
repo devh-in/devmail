@@ -84,7 +84,7 @@ internal fun VideoPlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(Color.Black)
+                .background(`in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink)
         ) {
             AndroidView(
                 factory = { ctx ->

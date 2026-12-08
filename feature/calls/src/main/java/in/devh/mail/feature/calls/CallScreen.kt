@@ -44,8 +44,8 @@ import kotlinx.coroutines.launch
 import org.webrtc.EglBase
 import org.webrtc.VideoTrack
 
-private val Stage = Color(0xFF0B0F0F)
-private val TileBg = Color(0xFF1B2222)
+private val Stage = Color(0xFF101514)
+private val TileBg = Color(0xFF1B2422)
 private val REACTIONS = listOf("👍", "👏", "😂", "❤️", "🎉", "🔥", "😮", "🤔", "🙏", "💯")
 
 @Composable
@@ -314,7 +314,7 @@ private fun Grid(tiles: List<Tile>, cols: Int, client: CallClient, rows: Int = (
 private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: Boolean = false) {
     Box(
         modifier.clip(RoundedCornerShape(if (compact) 14.dp else 20.dp)).background(TileBg)
-            .then(if (t.speaking) Modifier.border(3.dp, Color(0xFF4DD0C4), RoundedCornerShape(if (compact) 14.dp else 20.dp)) else Modifier)
+            .then(if (t.speaking) Modifier.border(3.dp, Color(0xFF8FDCC4), RoundedCornerShape(if (compact) 14.dp else 20.dp)) else Modifier)
             .then(if (t.away) Modifier.alpha(0.5f) else Modifier)
     ) {
         if (t.camOn && t.track != null) {
@@ -334,7 +334,7 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
             if (t.away) { Spacer(Modifier.width(4.dp)); Text("· away", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall) }
         }
         if (!compact && !t.self && t.netQ < 3) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { NetBars(t.netQ) }
-        if (t.hand) Surface(shape = CircleShape, color = Color(0xFFFFC107), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+        if (t.hand) Surface(shape = CircleShape, color = Color(0xFFD9F36B), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
             Icon(Icons.Rounded.PanTool, "Hand raised", tint = Color.Black, modifier = Modifier.padding(5.dp).size(if (compact) 12.dp else 16.dp))
         }
     }
@@ -476,7 +476,7 @@ private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean
             Text(name, style = MaterialTheme.typography.bodyLarge)
             if (isHost) Text("Host", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
-        if (hand) Icon(Icons.Rounded.PanTool, "Hand raised", tint = Color(0xFFFFA000), modifier = Modifier.size(20.dp))
+        if (hand) Icon(Icons.Rounded.PanTool, "Hand raised", tint = Color(0xFFD9F36B), modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         if (onKick != null || onRole != null) Box {

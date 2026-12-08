@@ -1,7 +1,6 @@
 package `in`.devh.mail.feature.auth
 
 import androidx.compose.foundation.layout.*
-import `in`.devh.mail.core.network.provider.imap.ImapAccountConfig
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 
-/** Sign in to mail.devh.in. Typing just the part before "@" is enough; "@devh.in" is added for you. */
+/** Sign in with a full email address and password. Server addresses are fixed in ImapAccountConfig. */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ImapSetupScreen(
@@ -51,7 +50,6 @@ fun ImapSetupScreen(
 ) {
     val state by viewModel.testState.collectAsState()
     val username by viewModel.username.collectAsState()
-    val domain by viewModel.domain.collectAsState()
     val password by viewModel.password.collectAsState()
     var showPassword by remember { mutableStateOf(false) }
     val busy = state is ImapTestState.Testing || state is ImapTestState.Syncing
@@ -127,10 +125,8 @@ fun ImapSetupScreen(
                     TextField(
                         value = username,
                         onValueChange = viewModel::setUsername,
-                        placeholder = { Text("you") },
                         singleLine = true,
                         enabled = !busy,
-                        suffix = { if ('@' !in username) Text("@$domain") },
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,
                             autoCorrectEnabled = false,
@@ -143,26 +139,12 @@ fun ImapSetupScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
                             .semantics { contentType = ContentType.Username + ContentType.EmailAddress }
                     )
-                    if ('@' !in username) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ImapAccountConfig.SUPPORTED_DOMAINS.forEach { d ->
-                                FilterChip(
-                                    selected = d == domain,
-                                    onClick = { viewModel.setDomain(d) },
-                                    enabled = !busy,
-                                    shape = RoundedCornerShape(50),
-                                    label = { Text("@$d") }
-                                )
-                            }
-                        }
-                    }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("PASSWORD", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp))
                     TextField(
                         value = password,
                         onValueChange = viewModel::setPassword,
-                        placeholder = { Text("Your password") },
                         singleLine = true,
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(
@@ -221,7 +203,7 @@ fun ImapSetupScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(top = 2.dp))
                     Text(
-                        "Your password is stored encrypted on this device and sent only to the Devmail mail server (mail.devh.in) over TLS.",
+                        "Your password is stored encrypted on this device and sent only to the Devmail mail server over TLS.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -236,7 +236,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                         if (r.live > 0) {
                             Surface(shape = CircleShape, color = ink.highlight, contentColor = ink.onHighlight) {
                                 Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).background(Color(0xFF2EBD59), CircleShape)); Spacer(Modifier.width(6.dp))
+                                    Box(Modifier.size(7.dp).background(Color(0xFF8FDCC4), CircleShape)); Spacer(Modifier.width(6.dp))
                                     Text("${r.live} live", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -293,12 +293,12 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         if (need.isEmpty()) startPreview() else perms.launch(need.toTypedArray())
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B0F0F)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF101514)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B2222)), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B2422)), contentAlignment = Alignment.Center) {
             if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize(), diag = media)
             else `in`.devh.mail.ui.components.AvatarCircle(photoUrl = null, displayName = info?.you ?: "You", size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)
             camMsg?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.align(Alignment.TopCenter).padding(12.dp), style = MaterialTheme.typography.bodySmall) }
