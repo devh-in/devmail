@@ -16,6 +16,7 @@ import `in`.devh.mail.ui.theme.cornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -203,16 +204,14 @@ private fun SettingsHubScreen(
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundBackButton(onNavigateBack)
-        }
-        Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
+        IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+        `in`.devh.mail.ui.components.OverprintText("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
 
-        // Identity panel: the connected mailbox, on ink.
-        Surface(shape = cornerShape(28.dp), color = ext.ink, modifier = Modifier.fillMaxWidth()) {
+        // Identity: the connected mailbox, printed in the blue ink.
+        Surface(shape = cornerShape(20.dp), color = ext.ink, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).background(ext.highlight, cornerShape(18.dp)),
+                    Modifier.size(56.dp).background(ext.highlight, cornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -224,35 +223,17 @@ private fun SettingsHubScreen(
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(email ?: "Devmail", style = MaterialTheme.typography.titleMedium, color = ext.onInk, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(ext.highlight, androidx.compose.foundation.shape.CircleShape))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Connected to mail.devh.in", style = MaterialTheme.typography.labelMedium, color = ext.onInk.copy(alpha = 0.7f))
-                    }
+                    Text("Connected to mail.devh.in", style = MaterialTheme.typography.bodySmall, color = ext.onInk.copy(alpha = 0.8f))
                 }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        Text("PREFERENCES", style = MaterialTheme.typography.labelSmall, color = ext.onSurfaceMuted,
-            letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
-            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
-
-        // Bento grid: two columns of square-ish tiles; the first tile spans the full width.
-        sections.chunked(2).forEachIndexed { rowIndex, pair ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEachIndexed { i, section ->
-                    SectionTile(
-                        icon = section.icon,
-                        title = section.title,
-                        subtitle = section.subtitle,
-                        emphasized = rowIndex == 0 && i == 0,
-                        onClick = { onSectionClick(section) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(20.dp))
+        // One list, standard rows: icon, title, supporting text, chevron.
+        SettingsCard {
+            sections.forEachIndexed { i, section ->
+                if (i > 0) CardDivider()
+                SectionRow(section.icon, section.title, section.subtitle) { onSectionClick(section) }
             }
         }
 
@@ -395,44 +376,17 @@ internal fun DeveloperSettingsScreen(
 }
 
 @Composable
-private fun SectionTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    emphasized: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = MonoSpring.bouncy(),
-        label = "tileScale"
-    )
-    val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
-    val container = if (emphasized) ext.highlight else MaterialTheme.colorScheme.surfaceContainerLowest
-    val content = if (emphasized) ext.onHighlight else MaterialTheme.colorScheme.onSurface
-    val sub = if (emphasized) ext.onHighlight.copy(alpha = 0.72f) else ext.onSurfaceMuted
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = cornerShape(24.dp),
-        color = container,
-        border = if (emphasized) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.heightIn(min = 156.dp).graphicsLayer(scaleX = scale, scaleY = scale)
+private fun SectionRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Box(
-                Modifier.size(44.dp).background(if (emphasized) ext.onHighlight.copy(alpha = 0.10f) else MaterialTheme.colorScheme.secondaryContainer, cornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) { Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(24.dp)) }
-            Spacer(Modifier.height(20.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
-                Spacer(Modifier.height(4.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 3)
-            }
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onSurfaceMuted)
         }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
     }
 }

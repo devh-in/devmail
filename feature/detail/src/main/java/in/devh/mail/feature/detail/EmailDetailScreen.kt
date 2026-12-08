@@ -190,25 +190,13 @@ fun EmailDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                androidx.compose.material3.Surface(
-                    onClick = onBack,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-                    }
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Spacer(Modifier.weight(1f))
-                // Action capsule: the four things you do to a thread, in one place.
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The four things you do to a thread.
+                run {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { viewModel.archiveThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Rounded.Archive, contentDescription = "Archive", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                         }
@@ -550,10 +538,10 @@ fun ThreadConversationContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink,
-                            contentColor = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.highlight
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Icon(
@@ -569,7 +557,7 @@ fun ThreadConversationContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                         border = BorderStroke(
                             1.dp,
                             MaterialTheme.colorScheme.outline
@@ -985,19 +973,25 @@ private fun SenderInfoSection(email: Email, messageCount: Int, use24HourTime: Bo
 @Composable
 private fun SenderDetails(email: Email, isMsgUnread: Boolean, use24HourTime: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val seedHue = (displayName(email.from).lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
         val darkUi = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val pick = (displayName(email.from).lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 3).toInt()
+        val (avBg, avFg) = when (pick) {
+            0 -> if (darkUi) androidx.compose.ui.graphics.Color(0xFF2A3070) to androidx.compose.ui.graphics.Color(0xFFDCE0FA) else androidx.compose.ui.graphics.Color(0xFFDCE0FA) to androidx.compose.ui.graphics.Color(0xFF1B2160)
+            1 -> if (darkUi) androidx.compose.ui.graphics.Color(0xFF6B2A0C) to androidx.compose.ui.graphics.Color(0xFFFFDBC9) else androidx.compose.ui.graphics.Color(0xFFFFD9C6) to androidx.compose.ui.graphics.Color(0xFF7A2A05)
+            else -> if (darkUi) androidx.compose.ui.graphics.Color(0xFF3F2A66) to androidx.compose.ui.graphics.Color(0xFFE4D6FF) else androidx.compose.ui.graphics.Color(0xFFE4DAF5) to androidx.compose.ui.graphics.Color(0xFF3A2470)
+        }
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
-                .background(androidx.compose.ui.graphics.Color.hsl(seedHue, 0.32f, if (darkUi) 0.24f else 0.88f)),
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .background(avBg),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 displayName(email.from).firstOrNull()?.uppercase() ?: "?",
-                style = MaterialTheme.typography.titleLarge,
-                color = androidx.compose.ui.graphics.Color.hsl(seedHue, 0.5f, if (darkUi) 0.84f else 0.24f)
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = avFg
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

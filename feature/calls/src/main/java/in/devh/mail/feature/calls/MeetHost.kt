@@ -103,14 +103,9 @@ fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = onBack, shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(44.dp)
-                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.size(22.dp)) } }
-                    Spacer(Modifier.width(16.dp))
-                    Text("Meet", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    Spacer(Modifier.width(4.dp))
+                    `in`.devh.mail.ui.components.OverprintText("Meet", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
                     val u = user
                     if (u != null && u.orgs.size > 1) OrgPicker(u, session.activeOrg ?: u.orgs.first().id) { session.setActiveOrg(it); reload++ }
                     if (u != null) IconButton(onClick = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet."; } }) {
@@ -172,7 +167,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
     val ink = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Surface(shape = RoundedCornerShape(28.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Start or join a call", style = MaterialTheme.typography.headlineSmall, color = ink.onInk)
                     Spacer(Modifier.height(4.dp))
@@ -188,7 +183,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                                 creating = false
                             }
                         },
-                        enabled = !creating, shape = RoundedCornerShape(50),
+                        enabled = !creating, shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ink.highlight, contentColor = ink.onHighlight),
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                     ) { Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting", fontWeight = FontWeight.SemiBold) }
@@ -219,7 +214,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
             }
             loadError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(8.dp))
-            Text("YOUR ROOMS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+            Text("Your rooms", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         }
         val list = rooms
         when {
@@ -329,7 +324,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
             },
             enabled = info != null && !joining && error == null,
             shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9F36B), contentColor = Color(0xFF1A2300)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B35), contentColor = Color(0xFF14163A)),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp)
         ) { Text("Join now", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(16.dp))
