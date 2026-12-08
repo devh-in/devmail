@@ -24,6 +24,10 @@ class DevmailApp : Application(), Configuration.Provider {
             .build()
 
     override fun onCreate() {
+        // Some servers report a blank Content-Transfer-Encoding; read it as 7bit instead of failing.
+        // Must be set before jakarta.mail.internet.MimeUtility is first loaded, so it goes ahead of
+        // super.onCreate() (which runs Hilt injection).
+        System.setProperty("mail.mime.ignoreunknownencoding", "true")
         super.onCreate()
         CrashHandler.install(this)
 
