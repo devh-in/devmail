@@ -681,11 +681,7 @@ private fun ConversationEmailItem(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            shape = MaterialTheme.shapes.extraSmall
-                        ) {
+                        `in`.devh.mail.ui.design.DevmailMenu(showMenu, { showMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(if (email.isStarred) "Unstar" else "Star") },
                                 onClick = { showMenu = false; onStar() },

@@ -648,7 +648,7 @@ private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean
         Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         if (onKick != null || onRole != null) Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
-            DropdownMenu(menu, { menu = false }) {
+            `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
                 onMute?.let { DropdownMenuItem({ Text("Mute") }, onClick = { it(); menu = false }) }
                 onLower?.let { DropdownMenuItem({ Text("Lower hand") }, onClick = { it(); menu = false }) }
                 onRole?.let { DropdownMenuItem({ Text(if (isHost) "Remove as host" else "Make host") }, onClick = { it(); menu = false }) }

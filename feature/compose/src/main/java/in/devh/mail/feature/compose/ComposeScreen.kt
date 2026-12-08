@@ -293,10 +293,7 @@ private fun DraftsModal(
                                 )
                             }
                         }
-                        DropdownMenu(
-                            expanded = showMenuForDraft == draft.threadId,
-                            onDismissRequest = { showMenuForDraft = null }
-                        ) {
+                        `in`.devh.mail.ui.design.DevmailMenu(showMenuForDraft == draft.threadId, { showMenuForDraft = null }) {
                             DropdownMenuItem(
                                 text = { Text("Edit Draft") },
                                 onClick = { showMenuForDraft = null; onSelect(draft); onDismiss() }
@@ -984,10 +981,7 @@ private fun FromFieldSection(
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
                 }
-                DropdownMenu(
-                    expanded = state.showFromDropdown,
-                    onDismissRequest = { onDismissFromDropdown() }
-            ) {
+                `in`.devh.mail.ui.design.DevmailMenu(state.showFromDropdown, { onDismissFromDropdown() }) {
                 if (state.unifiedMode && state.allAccounts.size > 1) {
                     state.allAccounts.forEach { account ->
                         DropdownMenuItem(

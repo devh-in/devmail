@@ -30,6 +30,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
     val mono = JetBrainsMono
     var folders by remember { mutableStateOf(false) }
     var unreadOnly by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(model.tab) { if (model.tab != InboxTab.INBOX) unreadOnly = false }
     val shown = remember(model.threads, unreadOnly) { if (unreadOnly) model.threads.filter { !it.isRead } else model.threads }
     val today = LocalDate.now()
     val listState = rememberLazyListState()
@@ -54,9 +55,9 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
         Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val allOn = model.tab == InboxTab.INBOX && !unreadOnly && !model.attachmentsOnly
             ShellChip("all", allOn, t) { unreadOnly = false; if (model.attachmentsOnly) actions.onToggleAttachments(); actions.onTab(InboxTab.INBOX) }
-            ShellChip("unread ${model.unreadCount}", unreadOnly, t) { unreadOnly = !unreadOnly }
-            ShellChip("starred", model.tab == InboxTab.STARRED, t) { actions.onTab(InboxTab.STARRED) }
-            ShellChip("+att", model.attachmentsOnly, t) { actions.onToggleAttachments() }
+            ShellChip("unread ${model.unreadCount}", unreadOnly && model.tab == InboxTab.INBOX, t) { if (model.tab != InboxTab.INBOX) actions.onTab(InboxTab.INBOX); unreadOnly = !unreadOnly }
+            ShellChip("starred", model.tab == InboxTab.STARRED, t) { unreadOnly = false; actions.onTab(InboxTab.STARRED) }
+            ShellChip("attach", model.attachmentsOnly, t) { actions.onToggleAttachments() }
         }
         RefreshBox(model, actions, Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {

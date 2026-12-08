@@ -198,34 +198,11 @@ private fun SettingsHubScreen(
     val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     val sections = SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }
     ScrollableSettingsScaffold(title = "Settings", onBack = onNavigateBack) {
-        // Identity: the connected mailbox, on a primary container with an expressive shaped avatar.
-        Surface(shape = cornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(64.dp)
-                        .clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape())
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        email?.firstOrNull()?.uppercase() ?: "D",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(email ?: "Devmail", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text("Connected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
-                }
-            }
-        }
-
         // One list, standard rows: icon, title, supporting text, chevron.
         SettingsCard {
             sections.forEachIndexed { i, section ->
                 if (i > 0) CardDivider()
-                SectionRow(section.icon, section.title, section.subtitle) { onSectionClick(section) }
+                SectionRow(section.icon, section.title, "") { onSectionClick(section) }
             }
         }
 
@@ -369,7 +346,7 @@ private fun SectionRow(icon: ImageVector, title: String, subtitle: String, onCli
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onSurfaceMuted)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onSurfaceMuted)
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
     }

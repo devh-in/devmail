@@ -1292,6 +1292,8 @@ private fun LongPressMenu(
 ) {
     val tabForMenu = (state as? InboxState.Success)?.currentTab ?: InboxTab.INBOX
     BackHandler { onDismiss() }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) { DesignLongPress(dk, thread, tabForMenu, actions, onDismiss); return }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1310,6 +1312,30 @@ private fun LongPressMenu(
             Surface(shape = cornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp, shadowElevation = 8.dp) {
                 LongPressActionRow(thread, tabForMenu, actions) { onDismiss() }
             }
+        }
+    }
+}
+
+/** The long-press popup in the active design: a short preview, then the actions as list rows. */
+@Composable
+private fun DesignLongPress(dk: `in`.devh.mail.ui.design.DK, thread: EmailThread, tab: InboxTab, actions: LongPressMenuActions, onDismiss: () -> Unit) {
+    val shell = dk.sharp
+    val lead = if (shell) ":" else null
+    val shape = if (shell) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(24.dp)
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onDismiss() })
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth(0.88f).clip(shape).background(if (shell) dk.t.bg else dk.surface).then(if (shell) Modifier.border(1.dp, dk.t.line) else Modifier)
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}.padding(horizontal = 20.dp, vertical = 14.dp)
+        ) {
+            `in`.devh.mail.ui.design.DText(if (shell) "# ${thread.from.substringBefore('<').trim().lowercase().ifBlank { "message" }}" else thread.from.substringBefore('<').trim().ifBlank { "Message" }, if (shell) 13f else 15f, if (shell) dk.t.acc else dk.onSurfaceDim, weight = 700, family = dk.family, maxLines = 1)
+            `in`.devh.mail.ui.design.DText(thread.subject, if (shell) 15f else 18f, dk.onSurface, Modifier.padding(top = 4.dp, bottom = 8.dp), weight = 700, family = dk.family, maxLines = 2)
+            if (tab == InboxTab.SNOOZED) `in`.devh.mail.ui.design.DesignRow(dk, "Unsnooze", { actions.onUnsnooze(); onDismiss() }, lead = lead)
+            else `in`.devh.mail.ui.design.DesignRow(dk, if (thread.isStarred) "Unstar" else "Star", { actions.onStar(); onDismiss() }, lead = lead)
+            `in`.devh.mail.ui.design.DesignRow(dk, when (tab) { InboxTab.ARCHIVED -> "Unarchive"; InboxTab.SPAM -> "Trash"; else -> "Archive" }, { actions.onArchive(tab); onDismiss() }, lead = lead)
+            `in`.devh.mail.ui.design.DesignRow(dk, if (thread.isRead) "Mark unread" else "Mark read", { actions.onToggleRead(); onDismiss() }, lead = lead)
+            if (tab != InboxTab.TRASH && tab != InboxTab.SNOOZED && tab != InboxTab.SPAM) `in`.devh.mail.ui.design.DesignRow(dk, "Snooze", { onDismiss(); actions.onSnooze() }, lead = lead)
+            `in`.devh.mail.ui.design.DesignRow(dk, if (tab == InboxTab.TRASH) "Restore" else "Delete", { if (tab == InboxTab.TRASH) actions.onRestore() else actions.onDelete(); onDismiss() }, destructive = tab != InboxTab.TRASH, lead = lead)
         }
     }
 }
@@ -1883,7 +1909,19 @@ private fun TopAlertBanner(
             .padding(horizontal = 16.dp)
             .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp)
     ) {
-        if (toastState != null) {
+        val dk = `in`.devh.mail.ui.design.rememberDK()
+        if (toastState != null && dk != null) {
+            val shell = dk.sharp
+            Row(
+                Modifier.fillMaxWidth().clip(if (shell) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp))
+                    .background(if (shell) dk.t.bg else dk.action).then(if (shell) Modifier.border(1.dp, dk.t.acc) else Modifier)
+                    .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                `in`.devh.mail.ui.design.DText(if (shell) "> ${toastState.message.lowercase()}" else toastState.message, 14f, if (shell) dk.t.ink else dk.onAction, Modifier.weight(1f).padding(vertical = 10.dp), weight = 600, family = dk.family, maxLines = 2)
+                `in`.devh.mail.ui.design.DText(if (shell) ":undo" else "Undo", 14f, if (shell) dk.t.acc else dk.onAction, Modifier.clickable(onClick = onUndo).padding(horizontal = 14.dp, vertical = 14.dp), weight = 800, family = dk.family)
+            }
+        } else if (toastState != null) {
             Surface(
                 shape = cornerShape(16.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,

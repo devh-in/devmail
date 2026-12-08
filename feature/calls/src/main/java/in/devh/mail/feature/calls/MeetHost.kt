@@ -185,7 +185,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
 private fun OrgPicker(user: DevhUser, active: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text(active) }
-    DropdownMenu(open, { open = false }) {
+    `in`.devh.mail.ui.design.DevmailMenu(open, { open = false }) {
         user.orgs.forEach { o -> DropdownMenuItem({ Text(o.id + if (o.owner) " (owner)" else "") }, onClick = { open = false; onPick(o.id) }) }
     }
 }
