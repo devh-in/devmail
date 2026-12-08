@@ -239,7 +239,7 @@ fun InboxScreen(
                             onMeet = { navActions.onCalls() },
                             onSettings = { navActions.onSettings() },
                             onProfile = { activeModal = ModalType.PROFILE },
-                            onRefresh = { viewModel.refresh(false) },
+                            onRefresh = { viewModel.refresh() },
                             onLoadMore = { viewModel.loadMore() },
                             onArchive = { viewModel.archiveThread(it.threadId, it.accountId) },
                             onSnooze = { onSnoozeSelected(it) },

@@ -459,6 +459,7 @@ class InboxViewModel @Inject constructor(
     }
     fun refresh(showLoader: Boolean = true) {
         viewModelScope.launch {
+            val startedAt = System.currentTimeMillis()
             if (showLoader) _isRefreshing.value = true
             val query = currentServerQuery
             val accountId = _activeAccountId.value
@@ -475,7 +476,12 @@ class InboxViewModel @Inject constructor(
             }.onFailure { e ->
                 _uiError.emit(e.message ?: "Failed to refresh emails")
             }
-            if (showLoader) _isRefreshing.value = false
+            // Keep the "syncing" status up for a moment even when the server answers instantly, so a pull is visible.
+            if (showLoader) {
+                val shown = System.currentTimeMillis() - startedAt
+                if (shown < 900) kotlinx.coroutines.delay(900 - shown)
+                _isRefreshing.value = false
+            }
         }
     }
 
