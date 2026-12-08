@@ -83,6 +83,7 @@ internal class DesignInboxActions(
     val onSnooze: (EmailThread) -> Unit,
     val onMarkRead: (EmailThread) -> Unit,
     val onJoinMeeting: (String) -> Unit = {},
+    val onEmptyTrash: () -> Unit = {},
 )
 
 // ── shared helpers ────────────────────────────────────────────────────────────────────────────
@@ -113,8 +114,9 @@ internal fun dayLabel(millis: Long, use24: Boolean): String {
 internal fun initials(email: String?): String = (email ?: "").substringBefore('@').take(2).ifBlank { "x" }
 
 @Composable
-internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignInboxModel, actions: DesignInboxActions, extra: List<Pair<String, () -> Unit>> = emptyList()) {
+internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignInboxModel, actions: DesignInboxActions, extraIn: List<Pair<String, () -> Unit>> = emptyList()) {
     val k = rememberDK()
+    val extra = if (model.tab == InboxTab.TRASH) extraIn + ("Empty trash" to actions.onEmptyTrash) else extraIn
     val tabs = buildList {
         add(InboxTab.INBOX to "Inbox"); add(InboxTab.STARRED to "Starred"); add(InboxTab.SENT to "Sent")
         add(InboxTab.DRAFTS to "Drafts"); add(InboxTab.SNOOZED to "Snoozed"); add(InboxTab.ARCHIVED to "Archive")

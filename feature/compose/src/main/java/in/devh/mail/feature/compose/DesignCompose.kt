@@ -188,8 +188,8 @@ internal fun DesignComposeBottom(style: DesignStyle, t: DesignTokens, c: Compose
         DesignStyle.SHELL -> {
             val f = JetBrainsMono
             Column(Modifier.fillMaxWidth().background(t.bg).navigationBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().background(t.ink).padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    DText("-- INSERT --", 12f, t.bg, family = f); DText("${c.attachmentCount} att · utf-8", 12f, t.bg, family = f)
+                Row(Modifier.fillMaxWidth().background(t.line).padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    DText("-- INSERT --", 12f, t.acc, weight = 700, family = f); DText("${c.attachmentCount} att · utf-8", 12f, t.dim, family = f)
                 }
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

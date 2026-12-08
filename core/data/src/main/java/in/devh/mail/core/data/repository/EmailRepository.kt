@@ -1183,6 +1183,16 @@ class EmailRepository(
         }
         return actualMsgId
     }
+    /** Permanently removes one thread that is already in Trash, locally and on the server. */
+    suspend fun deleteThreadForever(threadId: String, explicitAccountId: String? = null) {
+        val accId = explicitAccountId ?: resolveAccountId(threadId)
+        threadDao.deleteThread(threadId, accId)
+        emailDao.deleteThreadEmails(threadId, accId)
+        val provider = getProviderForAccount(accId) ?: return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try { provider.permanentlyDeleteThread(threadId) } catch (e: Exception) { android.util.Log.e("EmailRepo", "permanent delete failed for $threadId", e) }
+        }
+    }
     suspend fun emptySpam(isUnified: Boolean = false) {
         val activeAccountId = getActiveAccountId()
         val accountsToProcess = if (isUnified) {

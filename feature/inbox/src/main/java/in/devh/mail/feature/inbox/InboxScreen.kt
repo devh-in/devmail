@@ -127,6 +127,7 @@ fun InboxScreen(
     var showPerformanceWarningDialog by remember { mutableStateOf(false) }
     var showMoveToTrashDialog by remember { mutableStateOf(false) }
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
+    var threadToDeleteForever by remember { mutableStateOf<EmailThread?>(null) }
 
     val onSnoozeSelected: (EmailThread) -> Unit = remember { { thread -> snoozeThread = thread; showSnoozePicker = true } }
     val isBulkMode by viewModel.isBulkSelectMode.collectAsState()
@@ -245,6 +246,7 @@ fun InboxScreen(
                             onSnooze = { onSnoozeSelected(it) },
                             onMarkRead = { viewModel.markThreadAsRead(it.threadId, it.accountId) },
                             onJoinMeeting = { navActions.onJoinMeeting(it) },
+                            onEmptyTrash = { showEmptyTrashDialog = true },
                         ),
                     )
                 } else Column(
@@ -856,6 +858,8 @@ fun InboxScreen(
                             else viewModel.markThreadAsRead(thread.threadId, thread.accountId)
                         },
                         onDelete = { threadToDelete = thread },
+                        onDeleteForever = { threadToDeleteForever = thread },
+                        onEmptyTrash = { showEmptyTrashDialog = true },
                         onSnooze = { onSnoozeSelected(thread) },
                         onUnsnooze = { viewModel.unsnoozeThread(thread.threadId, thread.accountId) }
                     )
@@ -1114,6 +1118,21 @@ fun InboxScreen(
         )
     }
 
+    if (threadToDeleteForever != null) {
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
+            onDismissRequest = { threadToDeleteForever = null },
+            title = { Text("Delete forever?", fontWeight = FontWeight.Bold) },
+            text = { Text("This conversation will be permanently deleted. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    threadToDeleteForever?.let { viewModel.deleteForever(it.threadId, it.accountId) }
+                    threadToDeleteForever = null
+                }) { Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { threadToDeleteForever = null }) { Text("Cancel") } }
+        )
+    }
+
     if (showEmptyTrashDialog) {
         `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { showEmptyTrashDialog = false },
@@ -1277,6 +1296,8 @@ private data class LongPressMenuActions(
     val onRestore: () -> Unit,
     val onToggleRead: () -> Unit,
     val onDelete: () -> Unit,
+    val onDeleteForever: () -> Unit,
+    val onEmptyTrash: () -> Unit,
     val onSnooze: () -> Unit,
     val onUnsnooze: () -> Unit
 )
@@ -1336,6 +1357,10 @@ private fun DesignLongPress(dk: `in`.devh.mail.ui.design.DK, thread: EmailThread
             `in`.devh.mail.ui.design.DesignRow(dk, if (thread.isRead) "Mark unread" else "Mark read", { actions.onToggleRead(); onDismiss() }, lead = lead)
             if (tab != InboxTab.TRASH && tab != InboxTab.SNOOZED && tab != InboxTab.SPAM) `in`.devh.mail.ui.design.DesignRow(dk, "Snooze", { onDismiss(); actions.onSnooze() }, lead = lead)
             `in`.devh.mail.ui.design.DesignRow(dk, if (tab == InboxTab.TRASH) "Restore" else "Delete", { if (tab == InboxTab.TRASH) actions.onRestore() else actions.onDelete(); onDismiss() }, destructive = tab != InboxTab.TRASH, lead = lead)
+            if (tab == InboxTab.TRASH) {
+                `in`.devh.mail.ui.design.DesignRow(dk, "Delete forever", { actions.onDeleteForever(); onDismiss() }, destructive = true, lead = lead)
+                `in`.devh.mail.ui.design.DesignRow(dk, "Empty trash", { actions.onEmptyTrash(); onDismiss() }, destructive = true, lead = lead)
+            }
         }
     }
 }
@@ -1351,6 +1376,9 @@ private fun LongPressActionRow(thread: EmailThread, tabForMenu: InboxTab, action
             LongPressAction(icon = Icons.Rounded.Schedule, label = "Snooze", tint = MaterialTheme.colorScheme.onSurface, onClick = { onDismiss(); actions.onSnooze() })
         }
         DeleteOrRestoreAction(tabForMenu, actions, onDismiss)
+        if (tabForMenu == InboxTab.TRASH) {
+            LongPressAction(icon = Icons.Rounded.DeleteForever, label = "Delete forever", tint = MaterialTheme.colorScheme.error, onClick = { actions.onDeleteForever(); onDismiss() })
+        }
     }
 }
 

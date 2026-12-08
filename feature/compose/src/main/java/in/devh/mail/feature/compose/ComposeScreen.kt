@@ -744,8 +744,10 @@ private fun FormattingToolbar(
     formattingState: FormattingState,
     modifier: Modifier = Modifier
 ) {
-    val activeTint = MaterialTheme.colorScheme.primary
-    val inactiveTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val tk = if (ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) `in`.devh.mail.ui.design.designTokens(ds, `in`.devh.mail.ui.design.LocalDesignDark.current) else null
+    val activeTint = tk?.acc ?: MaterialTheme.colorScheme.primary
+    val inactiveTint = tk?.dim ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
     val btnModifier = Modifier.size(36.dp)
     fun tintedConfig(command: String, description: String, isActive: Boolean, value: String = "null") =
         FormatButtonConfig(command, description, isActive, activeTint, inactiveTint, value)
@@ -1087,7 +1089,10 @@ private fun ComposeBodyEditor(
             bodyWebView = null
         }
     }
-    val bodyTextColor = "#%06X".format(MaterialTheme.colorScheme.onBackground.toArgb() and 0xFFFFFF)
+    val edStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val edTokens = if (edStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) `in`.devh.mail.ui.design.designTokens(edStyle, `in`.devh.mail.ui.design.LocalDesignDark.current) else null
+    val bodyTextColor = "#%06X".format((edTokens?.ink ?: MaterialTheme.colorScheme.onBackground).toArgb() and 0xFFFFFF)
+    val bodyFont = if (edStyle == `in`.devh.mail.ui.design.DesignStyle.SHELL) "'JetBrains Mono',ui-monospace,monospace" else "-apple-system,'Helvetica Neue',Arial,sans-serif"
     var isBold by remember { mutableStateOf(false) }
     var isItalic by remember { mutableStateOf(false) }
     var isUnderline by remember { mutableStateOf(false) }
@@ -1138,7 +1143,7 @@ private fun ComposeBodyEditor(
                     }, "Android")
                     val html = buildString {
                         append("""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0"><style>
-                            body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;margin:12px 16px;padding:0;color:$bodyTextColor;background:transparent;min-height:280px;word-break:break-word;overflow-wrap:break-word;} ol,ul{margin:4px 0;padding-left:22px;} blockquote{margin:4px 0;padding-left:10px;border-left:2px solid #888;}
+                            body{font-family:$bodyFont;font-size:15px;line-height:1.6;margin:12px 16px;padding:0;color:$bodyTextColor;background:transparent;min-height:280px;word-break:break-word;overflow-wrap:break-word;} ol,ul{margin:4px 0;padding-left:22px;} blockquote{margin:4px 0;padding-left:10px;border-left:2px solid #888;}
                         </style></head><body contenteditable="true">""")
                         if (initialBody.isNotEmpty()) append(initialBody)
                         append("""</body></html>""")

@@ -603,6 +603,11 @@ class InboxViewModel @Inject constructor(
             }
         }
     }
+    fun deleteForever(threadId: String, accountId: String? = null) {
+        viewModelScope.launch {
+            try { repository.deleteThreadForever(threadId, accountId) } catch (e: Exception) { android.util.Log.w(TAG, "deleteForever failed", e) }
+        }
+    }
     fun emptySpam() {
         val isUnified = _currentTab.value == InboxTab.UNIFIED || _unifiedInboxEnabled.value
         viewModelScope.launch { repository.emptySpam(isUnified) }
