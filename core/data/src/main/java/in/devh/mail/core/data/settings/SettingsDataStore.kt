@@ -96,6 +96,7 @@ data class AppSettings(
     val dockConfig: DockConfig = DockConfig.defaults(),
     val isDeveloperMode: Boolean = false,
     val showInlineImages: Boolean = true,
+    val forceDarkMail: Boolean = true,
     val showInlineAttachments: Boolean = true,
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
     val showMarkAllRead: Boolean = true,
@@ -143,6 +144,7 @@ class SettingsDataStore(private val context: Context) {
         val SHOW_MARK_ALL_READ = booleanPreferencesKey("show_mark_all_read")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
         val SHOW_INLINE_IMAGES = booleanPreferencesKey("show_inline_images")
+        val FORCE_DARK_MAIL = booleanPreferencesKey("force_dark_mail")
         val MONOCHROME_THEME = booleanPreferencesKey("monochrome_theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DESIGN_STYLE = stringPreferencesKey("design_style")
@@ -195,6 +197,7 @@ class SettingsDataStore(private val context: Context) {
             } ?: DockConfig.defaults(),
             isDeveloperMode = prefs[Keys.IS_DEVELOPER_MODE] ?: false,
             showInlineImages = prefs[Keys.SHOW_INLINE_IMAGES] ?: true,
+            forceDarkMail = prefs[Keys.FORCE_DARK_MAIL] ?: true,
             showInlineAttachments = prefs[Keys.SHOW_INLINE_ATTACHMENTS] ?: true,
             cornerStyle = prefs[Keys.CORNER_STYLE]?.let { CornerStyle.valueOf(it) } ?: CornerStyle.ROUNDED,
             monochromeTheme = prefs[Keys.MONOCHROME_THEME] ?: false,
@@ -326,6 +329,9 @@ class SettingsDataStore(private val context: Context) {
     }
     suspend fun setDeveloperMode(enabled: Boolean) {
         context.dataStore.edit { it[Keys.IS_DEVELOPER_MODE] = enabled }
+    }
+    suspend fun setForceDarkMail(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.FORCE_DARK_MAIL] = enabled }
     }
     suspend fun setShowInlineImages(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_INLINE_IMAGES] = enabled }

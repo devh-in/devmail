@@ -31,6 +31,14 @@ internal fun ReadingSettingsScreen(
             )
             CardDivider()
             SettingsToggleRow(
+                icon = Icons.Rounded.DarkMode,
+                title = "Dark Mode for Emails",
+                subtitle = "In a dark app, light email backgrounds become dark and dark text becomes light. Images are only dimmed. You can also switch it per email while reading",
+                checked = settings.forceDarkMail,
+                onCheckedChange = { viewModel.setForceDarkMail(it) }
+            )
+            CardDivider()
+            SettingsToggleRow(
                 icon = Icons.Rounded.ImageNotSupported,
                 title = "Load Remote Images",
                 subtitle = "When off, external images in emails are blocked until you tap to load them",

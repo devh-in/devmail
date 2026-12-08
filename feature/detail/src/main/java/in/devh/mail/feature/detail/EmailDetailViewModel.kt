@@ -122,6 +122,9 @@ class EmailDetailViewModel @Inject constructor(
         .map { it.isDeveloperMode }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val forceDarkMail: StateFlow<Boolean> = settingsDataStore.settingsFlow
+        .map { it.forceDarkMail }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
     val showInlineImages: StateFlow<Boolean> = settingsDataStore.settingsFlow
         .map { it.showInlineImages }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)

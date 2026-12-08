@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -146,6 +147,7 @@ data class EmailDisplayConfig(
     val loadRemoteImages: Boolean = false,
     val emailTheme: EmailTheme = EmailTheme.AUTO,
     val showInlineImages: Boolean = true,
+    val forceDarkMail: Boolean = true,
     val showInlineAttachments: Boolean = true,
     val isDeveloperMode: Boolean = false,
     val use24HourTime: Boolean = false,
@@ -171,6 +173,7 @@ fun EmailDetailScreen(
     val loadRemoteImages by viewModel.loadRemoteImages.collectAsState()
     val emailTheme by viewModel.emailTheme.collectAsState()
     val showInlineImages by viewModel.showInlineImages.collectAsState()
+    val forceDarkMail by viewModel.forceDarkMail.collectAsState()
     val showInlineAttachments by viewModel.showInlineAttachments.collectAsState()
     val state by viewModel.state.collectAsState()
     val isStarred by viewModel.isStarred.collectAsState()
@@ -302,6 +305,7 @@ fun EmailDetailScreen(
                 loadRemoteImages = loadRemoteImages,
                 emailTheme = emailTheme,
                 showInlineImages = showInlineImages,
+                forceDarkMail = forceDarkMail,
                 showInlineAttachments = showInlineAttachments,
                 use24HourTime = use24HourTime,
                 isDeveloperMode = isDeveloperMode,
@@ -905,6 +909,20 @@ private fun MessageBodyContent(
     val textColor = if (config.emailTheme == EmailTheme.ORIGINAL) "#111111"
         else String.format("#%06X", 0xFFFFFF and (readerTokens?.ink ?: MaterialTheme.colorScheme.onBackground).toArgb())
     val linkColor = String.format("#%06X", 0xFFFFFF and (readerTokens?.acc ?: MaterialTheme.colorScheme.primary).toArgb())
+    // Dark mail for this email only (the Reading setting is the default); only offered in a dark app.
+    var darkLocal by remember(email.id) { mutableStateOf<Boolean?>(null) }
+    val darkMailOn = darkLocal ?: config.forceDarkMail
+    val appIsDark = (readerTokens?.dark ?: (MaterialTheme.colorScheme.background.luminance() < 0.5f))
+    if (rawBodyIsHtml && bodyIsHtml && appIsDark && config.emailTheme == EmailTheme.AUTO) {
+        val label = if (darkMailOn) "Dark mail: on" else "Dark mail: off"
+        if (!DesignTextAction(label, "◐") { darkLocal = !darkMailOn }) {
+            TextButton(onClick = { darkLocal = !darkMailOn }, modifier = Modifier.padding(start = 16.dp)) {
+                Icon(Icons.Rounded.DarkMode, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
     val useOverviewScaling = remember(safeBodyText, bodyIsHtml) {
         bodyIsHtml && looksFixedWidthTemplate(safeBodyText) && !looksMobileFriendly(safeBodyText) && !looksDataTableEmail(
             safeBodyText
@@ -964,6 +982,7 @@ private fun MessageBodyContent(
             config.emailTheme,
             useOverviewScaling,
             allowRemoteImages = showRemoteImages,
+            forceDark = darkMailOn,
             invertDark = bodyIsHtml
         )
     }
@@ -1216,6 +1235,7 @@ private fun EmailWebViewCard(
     emailTheme: EmailTheme,
     useOverviewScaling: Boolean,
     allowRemoteImages: Boolean,
+    forceDark: Boolean = false,
     invertDark: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1239,19 +1259,24 @@ private fun EmailWebViewCard(
     DisposableEffect(emailId, htmlContent, allowRemoteImages, renderGeneration) {
         onDispose { emailContentWebView?.apply { removeAllViews(); destroy() }; emailContentWebView = null }
     }
-    // A mail that paints its own backgrounds (light grey panels, coloured banners) is only readable on its own
-    // terms: inverting it or forcing the app's light text onto it gave white-on-light-grey. Show it as designed, on white.
-    val ownBackground = remember(htmlContent) {
-        invertDark && Regex("""(?i)(bgcolor\s*=\s*["']?#?(?!fff\b|ffffff\b|white\b)\w+|background(-color)?\s*:\s*(?!\s*(transparent|none|inherit|initial|#fff\b|#ffffff\b|white\b))[^;"'}]*\S)""").containsMatchIn(htmlContent)
-    }
-    val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL || (ownBackground && emailTheme == EmailTheme.AUTO)) Color.White else Color.Transparent
     // Follow the APP's theme (Shell/Deck/Day dark included), not the phone's: WebView's own darkening only
     // reacts to the system theme, which left a white block under a dark app on a light phone.
     val designStyleNow = LocalDesignStyle.current
     val appBg = if (designStyleNow != DesignStyle.MATERIAL) {
         `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).let { if (designStyleNow == DesignStyle.DECK) it.card else it.bg }
     } else MaterialTheme.colorScheme.background
-    val darkMail = invertDark && !ownBackground && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
+    val fgForDark = if (designStyleNow != DesignStyle.MATERIAL)
+        `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).ink
+        else MaterialTheme.colorScheme.onBackground
+    val appIsDarkNow = appBg.luminance() < 0.5f
+    // A mail that paints its own backgrounds (light grey panels, coloured banners) is only readable on its own
+    // terms: inverting it or forcing the app's light text onto it gave white-on-light-grey. Show it as designed, on white.
+    val remapDark = forceDark && invertDark && emailTheme == EmailTheme.AUTO && appIsDarkNow
+    val ownBackground = remember(htmlContent, remapDark) {
+        invertDark && !remapDark && Regex("""(?i)(bgcolor\s*=\s*["']?#?(?!fff\b|ffffff\b|white\b)\w+|background(-color)?\s*:\s*(?!\s*(transparent|none|inherit|initial|#fff\b|#ffffff\b|white\b))[^;"'}]*\S)""").containsMatchIn(htmlContent)
+    }
+    val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL || (ownBackground && emailTheme == EmailTheme.AUTO)) Color.White else Color.Transparent
+    val darkMail = invertDark && !remapDark && !ownBackground && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
     val useDarkening = false
     Column {
         if (htmlContent.isBlank()) {
@@ -1262,7 +1287,7 @@ private fun EmailWebViewCard(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         } else {
-            androidx.compose.runtime.key(emailId, htmlContent, allowRemoteImages, renderGeneration) {
+            androidx.compose.runtime.key(emailId, htmlContent, allowRemoteImages, renderGeneration, remapDark) {
                 val callbackGeneration = renderGeneration
                 AndroidView(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
@@ -1304,7 +1329,10 @@ private fun EmailWebViewCard(
                             try {
                                 loadDataWithBaseURL(
                                     "file:///android_asset/",
-                                    patchEmailHtml(htmlContent, darkMail, appBg.toArgb()),
+                                    patchEmailHtml(
+                                        if (remapDark) forceDarkHtml(htmlContent, appBg.toArgb(), fgForDark.toArgb()) else htmlContent,
+                                        darkMail, appBg.toArgb()
+                                    ),
                                     "text/html",
                                     "UTF-8",
                                     null
@@ -2293,4 +2321,69 @@ private fun fixLightTextOnLightBackground(html: String): String {
         val cleaned = textRegex.replace(m.groupValues[1]) { c -> if ((cssColorLuminance(c.groupValues[1]) ?: 0f) > 0.7f) "" else c.value }
         if (cleaned.isBlank()) "" else "style=\"$cleaned\""
     }
+}
+
+
+private fun parseCssRgb(v: String): IntArray? {
+    val t = v.trim().lowercase().removeSuffix("!important").trim()
+    when (t) { "white" -> return intArrayOf(255, 255, 255); "black" -> return intArrayOf(0, 0, 0)
+        "lightgray", "lightgrey" -> return intArrayOf(211, 211, 211); "gainsboro" -> return intArrayOf(220, 220, 220)
+        "whitesmoke" -> return intArrayOf(245, 245, 245); "silver" -> return intArrayOf(192, 192, 192)
+        "gray", "grey" -> return intArrayOf(128, 128, 128); "darkgray", "darkgrey" -> return intArrayOf(169, 169, 169) }
+    Regex("^#([0-9a-f]{3})$").find(t)?.let { val h = it.groupValues[1]; return intArrayOf(h[0].digitToInt(16) * 17, h[1].digitToInt(16) * 17, h[2].digitToInt(16) * 17) }
+    Regex("^#([0-9a-f]{6})(?:[0-9a-f]{2})?$").find(t)?.let { val h = it.groupValues[1]; return intArrayOf(h.substring(0, 2).toInt(16), h.substring(2, 4).toInt(16), h.substring(4, 6).toInt(16)) }
+    Regex("^rgba?\\(\\s*(\\d+)[ ,]+(\\d+)[ ,]+(\\d+)").find(t)?.let { return intArrayOf(it.groupValues[1].toInt().coerceAtMost(255), it.groupValues[2].toInt().coerceAtMost(255), it.groupValues[3].toInt().coerceAtMost(255)) }
+    return null
+}
+
+private fun rgbLum(c: IntArray) = (0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]) / 255f
+private fun hex(c: IntArray) = String.format("#%02X%02X%02X", c[0], c[1], c[2])
+
+/**
+ * Forced dark for mail: remaps the colours of each element instead of inverting the page.
+ * Light backgrounds take the app's dark surface (slightly lifted for panels), dark text turns light,
+ * links get a lighter tint, blocks that are already dark keep their colours, and images are only dimmed.
+ * The WebView has no JavaScript, so this works on the HTML text (inline styles, <style> blocks, bgcolor/color attributes).
+ */
+private fun forceDarkHtml(html: String, appBg: Int, appFg: Int): String {
+    val surface = intArrayOf(appBg shr 16 and 0xFF, appBg shr 8 and 0xFF, appBg and 0xFF)
+    val lifted = IntArray(3) { (surface[it] + (255 - surface[it]) * 0.07f).toInt() }
+    val fg = intArrayOf(appFg shr 16 and 0xFF, appFg shr 8 and 0xFF, appFg and 0xFF)
+    fun mapBg(v: String): String? {
+        val c = parseCssRgb(v) ?: return null
+        val l = rgbLum(c)
+        return when { l > 0.85f -> hex(surface); l > 0.6f -> hex(lifted); else -> null }
+    }
+    fun mapText(v: String): String? {
+        val c = parseCssRgb(v) ?: return null
+        return if (rgbLum(c) < 0.5f) hex(fg) else null
+    }
+    var out = html
+    // CSS declarations (inline styles and <style> blocks)
+    out = Regex("""(?i)(?<![-\w])(background-color|background|color)(\s*:\s*)([^;"'}<]+)""").replace(out) { m ->
+        val prop = m.groupValues[1].lowercase(); val value = m.groupValues[3]
+        if (value.contains("url(", ignoreCase = true) || value.contains("gradient", ignoreCase = true)) return@replace m.value
+        if (prop == "color") {
+            val r = mapText(value.trim().substringBefore(' ').trim()) ?: mapText(value)
+            if (r != null) m.groupValues[1] + m.groupValues[2] + r else m.value
+        } else {
+            val token = value.trim().split(Regex("\\s+(?![^(]*\\))")).firstOrNull { parseCssRgb(it) != null }
+            val r = token?.let { mapBg(it) }
+            if (r != null) m.groupValues[1] + m.groupValues[2] + value.replace(token, r) else m.value
+        }
+    }
+    // Legacy attributes
+    out = Regex("""(?i)(bgcolor\s*=\s*["']?)(#?\w+)(["']?)""").replace(out) { m ->
+        val v = m.groupValues[2].let { if (it.matches(Regex("[0-9a-fA-F]{6}"))) "#$it" else it }
+        val r = mapBg(v); if (r != null) m.groupValues[1] + r + m.groupValues[3] else m.value
+    }
+    out = Regex("""(?i)(<font\b[^>]*?\scolor\s*=\s*["']?)(#?\w+)(["']?)""").replace(out) { m ->
+        val v = m.groupValues[2].let { if (it.matches(Regex("[0-9a-fA-F]{6}"))) "#$it" else it }
+        val r = mapText(v); if (r != null) m.groupValues[1] + r + m.groupValues[3] else m.value
+    }
+    val css = "<style>html { background: ${hex(surface)} !important; color-scheme: dark; } " +
+        "body { color: ${hex(fg)}; } a { color: #8AB4F8; } a:visited { color: #C58AF9; } " +
+        "img { filter: brightness(0.88); } blockquote { border-left-color: #666 !important; }</style>"
+    val head = out.indexOf("</head>", ignoreCase = true)
+    return if (head >= 0) out.substring(0, head) + css + out.substring(head) else css + out
 }
