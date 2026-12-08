@@ -182,12 +182,20 @@ private val NavEasing = androidx.compose.animation.core.FastOutSlowInEasing
 
 private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideInForRoute() = when (routeType(targetState.destination.route)) {
     "compose" -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Up, animationSpec = tween(260, easing = NavEasing)) + fadeIn(animationSpec = tween(200))
-    "thread" -> slideInHorizontally(animationSpec = tween(240, easing = NavEasing)) { it / 5 } + fadeIn(animationSpec = tween(200))
+    "thread" -> {
+        val dir = `in`.devh.mail.model.ReaderSequence.switchDirection
+        if (dir != 0) slideInHorizontally(animationSpec = tween(260, easing = NavEasing)) { if (dir > 0) it else -it } + fadeIn(animationSpec = tween(200))
+        else slideInHorizontally(animationSpec = tween(240, easing = NavEasing)) { it / 5 } + fadeIn(animationSpec = tween(200))
+    }
     else -> fadeIn(animationSpec = tween(180))
 }
 
-private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideOutForRoute() =
-    fadeOut(animationSpec = tween(120))
+private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.slideOutForRoute(): androidx.compose.animation.ExitTransition {
+    val dir = `in`.devh.mail.model.ReaderSequence.switchDirection
+    return if (dir != 0 && routeType(initialState.destination.route) == "thread")
+        slideOutHorizontally(animationSpec = tween(260, easing = NavEasing)) { if (dir > 0) -it else it } + fadeOut(animationSpec = tween(200))
+    else fadeOut(animationSpec = tween(120))
+}
 
 private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popExitForRoute() = when (routeType(initialState.destination.route)) {
     "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(220, easing = NavEasing)) + fadeOut(animationSpec = tween(180))
@@ -540,6 +548,12 @@ fun NavGraph(
                         )
                     },
                     onSwitchThread = { acc, tid ->
+                        val cur = vm.currentThreadId
+                        val seq = `in`.devh.mail.model.ReaderSequence.items
+                        val from = seq.indexOfFirst { it.threadId == cur }
+                        val to = seq.indexOfFirst { it.threadId == tid }
+                        `in`.devh.mail.model.ReaderSequence.switchDirection = if (to >= from) 1 else -1
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ `in`.devh.mail.model.ReaderSequence.switchDirection = 0 }, 700)
                         navController.navigate(Screen.ThreadDetail.createRoute(acc, tid, null)) {
                             popUpTo(Screen.ThreadDetail.route) { inclusive = true }
                             launchSingleTop = true

@@ -92,6 +92,27 @@ internal fun AppearanceSettingsScreen(
                 currentTheme = settings.emailTheme,
                 onThemeSelected = { viewModel.setEmailTheme(it) }
             )
+            CardDivider()
+            val avatarCtx = androidx.compose.ui.platform.LocalContext.current
+            val hasAvatar = `in`.devh.mail.ui.design.ProfileAvatar.remember() != null
+            val pickAvatar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null && !`in`.devh.mail.ui.design.ProfileAvatar.save(avatarCtx, uri)) android.widget.Toast.makeText(avatarCtx, "Couldn't use that image", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            SettingsActionRow(
+                icon = Icons.Rounded.AccountCircle,
+                title = "Profile Picture",
+                subtitle = if (hasAvatar) "Stored on this device only. Tap to change" else "Shown instead of your initials. Stored on this device only",
+                onClick = { pickAvatar.launch("image/*") }
+            )
+            if (hasAvatar) {
+                CardDivider()
+                SettingsActionRow(
+                    icon = Icons.Rounded.Delete,
+                    title = "Remove Profile Picture",
+                    subtitle = "Go back to initials",
+                    onClick = { `in`.devh.mail.ui.design.ProfileAvatar.clear(avatarCtx) }
+                )
+            }
             if (material) {
             CardDivider()
             SettingsToggleRow(

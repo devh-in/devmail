@@ -901,7 +901,9 @@ private fun MessageBodyContent(
     val showRemoteImages = viewMode == BodyViewMode.HTML_IMAGES
     if (rawBodyIsHtml) BodyViewModeSwitch(viewMode) { viewMode = it }
     val readerTokens = if (styledReader) `in`.devh.mail.ui.design.designTokens(LocalDesignStyle.current, `in`.devh.mail.ui.design.LocalDesignDark.current) else null
-    val textColor = String.format("#%06X", 0xFFFFFF and (readerTokens?.ink ?: MaterialTheme.colorScheme.onBackground).toArgb())
+    // Original puts the mail on a white card, so its text must be dark; Auto follows the app (light text on a dark app).
+    val textColor = if (config.emailTheme == EmailTheme.ORIGINAL) "#111111"
+        else String.format("#%06X", 0xFFFFFF and (readerTokens?.ink ?: MaterialTheme.colorScheme.onBackground).toArgb())
     val linkColor = String.format("#%06X", 0xFFFFFF and (readerTokens?.acc ?: MaterialTheme.colorScheme.primary).toArgb())
     val useOverviewScaling = remember(safeBodyText, bodyIsHtml) {
         bodyIsHtml && looksFixedWidthTemplate(safeBodyText) && !looksMobileFriendly(safeBodyText) && !looksDataTableEmail(
@@ -922,7 +924,8 @@ private fun MessageBodyContent(
         showRemoteImages,
         config.emailTheme,
         useOverviewScaling,
-        emailZoomFactor
+        emailZoomFactor,
+        textColor
     ) {
         htmlContent = ""
         htmlContent = withContext(Dispatchers.Default) {
@@ -1647,9 +1650,12 @@ private fun buildEmailHtml(
             $quotedCss
         """.trimIndent()
     }
+    // Plain text has no colours of its own, so it must be given the app's (or, on Original, dark) text colour; HTML
+    // mails keep theirs (dark-mode inversion handles those).
+    val plainCss = if (!bodyIsHtml) "html, body { color: $textColor; } a { color: $linkColor; }" else ""
     return """
-    <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>$responsiveCss</style></head>
-    <body class="${if (showQuotedText) "show-quotes" else ""}">${stripBodyInlineStyles(bodyWithBlockedRemoteSources)}<style>$responsiveCss</style></body></html>
+    <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>$responsiveCss $plainCss</style></head>
+    <body class="${if (showQuotedText) "show-quotes" else ""}">${stripBodyInlineStyles(bodyWithBlockedRemoteSources)}<style>$responsiveCss $plainCss</style></body></html>
     """.trimIndent()
 }
 

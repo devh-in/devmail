@@ -50,7 +50,11 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
             Box(
                 Modifier.size(44.dp).border(1.dp, t.line).press(actions.onProfile, "Switch account"),
                 contentAlignment = Alignment.Center
-            ) { DText(initials(model.accountEmail), 14f, t.ink, weight = 800, family = mono) }
+            ) {
+                val avatar = `in`.devh.mail.ui.design.ProfileAvatar.remember()
+                if (avatar != null) androidx.compose.foundation.Image(avatar, "Profile picture", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else DText(initials(model.accountEmail), 14f, t.ink, weight = 800, family = mono)
+            }
         }
         Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val allOn = model.tab == InboxTab.INBOX && !unreadOnly && !model.attachmentsOnly
