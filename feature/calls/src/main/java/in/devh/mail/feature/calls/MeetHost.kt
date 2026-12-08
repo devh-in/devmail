@@ -97,18 +97,26 @@ fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String
         is Route.Lobby -> LobbyScreen(api, r, onBack = { route = Route.Home })
         is Route.Room -> RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) })
         Route.Home -> Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = { Text("Meet", fontWeight = FontWeight.SemiBold) },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                    actions = {
-                        val u = user
-                        if (u != null && u.orgs.size > 1) OrgPicker(u, session.activeOrg ?: u.orgs.first().id) { session.setActiveOrg(it); reload++ }
-                        if (u != null) IconButton(onClick = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet."; } }) {
-                            Icon(Icons.Rounded.Logout, "Sign out of devh Meet")
-                        }
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = onBack, shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(44.dp)
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.size(22.dp)) } }
+                    Spacer(Modifier.width(16.dp))
+                    Text("Meet", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    val u = user
+                    if (u != null && u.orgs.size > 1) OrgPicker(u, session.activeOrg ?: u.orgs.first().id) { session.setActiveOrg(it); reload++ }
+                    if (u != null) IconButton(onClick = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet."; } }) {
+                        Icon(Icons.Rounded.Logout, "Sign out of devh Meet")
                     }
-                )
+                }
             },
             snackbarHost = { toast?.let { Snackbar(Modifier.padding(12.dp), action = { TextButton({ toast = null }) { Text("OK") } }) { Text(it) } } }
         ) { pad ->
@@ -161,48 +169,64 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val ink = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        creating = true
-                        scope.launch {
-                            runCatching { api.createRoom("Meeting", access = "invited") }
-                                .onSuccess { onJoin(it.code, it.title); rooms = listOf(it) + (rooms ?: emptyList()) }
-                                .onFailure { onError(it.message ?: "Couldn't create the meeting") }
-                            creating = false
-                        }
-                    },
-                    enabled = !creating, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)
-                ) { Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting") }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    code, { code = it }, Modifier.weight(1f), singleLine = true, label = { Text("Meeting code or link") },
-                    shape = RoundedCornerShape(16.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                FilledTonalButton(
-                    enabled = code.isNotBlank(), shape = RoundedCornerShape(16.dp),
-                    onClick = {
-                        val m = CALL_LINK.find(code)
-                        val c = m?.groupValues?.get(2) ?: code.trim().lowercase().replace(" ", "")
-                        onJoin(c, "")
+            Surface(shape = RoundedCornerShape(28.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Start or join a call", style = MaterialTheme.typography.headlineSmall, color = ink.onInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Instant rooms for your team, no install needed.", style = MaterialTheme.typography.bodyMedium, color = ink.onInk.copy(alpha = 0.66f))
+                    Spacer(Modifier.height(18.dp))
+                    Button(
+                        onClick = {
+                            creating = true
+                            scope.launch {
+                                runCatching { api.createRoom("Meeting", access = "invited") }
+                                    .onSuccess { onJoin(it.code, it.title); rooms = listOf(it) + (rooms ?: emptyList()) }
+                                    .onFailure { onError(it.message ?: "Couldn't create the meeting") }
+                                creating = false
+                            }
+                        },
+                        enabled = !creating, shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = ink.highlight, contentColor = ink.onHighlight),
+                        modifier = Modifier.fillMaxWidth().height(56.dp)
+                    ) { Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting", fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextField(
+                            code, { code = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Meeting code or link") },
+                            shape = RoundedCornerShape(50),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = ink.onInk.copy(alpha = 0.10f), unfocusedContainerColor = ink.onInk.copy(alpha = 0.10f),
+                                focusedTextColor = ink.onInk, unfocusedTextColor = ink.onInk,
+                                focusedPlaceholderColor = ink.onInk.copy(alpha = 0.5f), unfocusedPlaceholderColor = ink.onInk.copy(alpha = 0.5f),
+                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = ink.highlight
+                            )
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        FilledTonalButton(
+                            enabled = code.isNotBlank(), shape = RoundedCornerShape(50),
+                            modifier = Modifier.height(56.dp),
+                            onClick = {
+                                val m = CALL_LINK.find(code)
+                                val c = m?.groupValues?.get(2) ?: code.trim().lowercase().replace(" ", "")
+                                onJoin(c, "")
+                            }
+                        ) { Text("Join") }
                     }
-                ) { Text("Join") }
+                }
             }
             loadError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(8.dp))
-            Text("Your rooms", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("YOUR ROOMS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
         }
         val list = rooms
         when {
             list == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
             list.isEmpty() -> item { Text("No rooms yet. Start a new meeting or enter a code above.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> items(list, key = { it.id }) { r ->
-                Surface(onClick = { onOpenRoom(r) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { onOpenRoom(r) }, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -210,7 +234,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                             r.next?.let { Text("Next: ${fmtWhen(it.startsAt)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                         }
                         if (r.live > 0) {
-                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                            Surface(shape = CircleShape, color = ink.highlight, contentColor = ink.onHighlight) {
                                 Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(7.dp).background(Color(0xFF2EBD59), CircleShape)); Spacer(Modifier.width(6.dp))
                                     Text("${r.live} live", style = MaterialTheme.typography.labelMedium)
@@ -218,7 +242,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                             }
                             Spacer(Modifier.width(8.dp))
                         }
-                        FilledTonalButton(onClick = { onJoin(r.code, r.title) }, shape = RoundedCornerShape(14.dp)) { Text("Join") }
+                        FilledTonalButton(onClick = { onJoin(r.code, r.title) }, shape = RoundedCornerShape(50)) { Text("Join") }
                     }
                 }
             }
@@ -304,9 +328,10 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
                 CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
             },
             enabled = info != null && !joining && error == null,
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp)
-        ) { Text("Join now", style = MaterialTheme.typography.titleMedium) }
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9F36B), contentColor = Color(0xFF1A2300)),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp)
+        ) { Text("Join now", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(16.dp))
     }
 }

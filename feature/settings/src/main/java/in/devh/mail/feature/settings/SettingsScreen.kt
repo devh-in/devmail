@@ -33,7 +33,7 @@ import `in`.devh.mail.feature.settings.BuildConfig
 enum class SettingsSection(val icon: ImageVector, val title: String, val subtitle: String) {
     ACCOUNTS(Icons.Rounded.ManageAccounts, "Accounts", "Your mailbox and server connection"),
     APPEARANCE(Icons.Rounded.Palette, "Appearance", "Theme, font size, colors"),
-    INBOX(Icons.Rounded.Inbox, "Inbox & navigation", "Threading, swipe actions, dock and gestures"),
+    INBOX(Icons.Rounded.Inbox, "Inbox & navigation", "Threading, grouping and swipe actions"),
     READING(Icons.Rounded.MenuBook, "Reading & privacy", "Inline images, attachments, remote images"),
     COMPOSE(Icons.AutoMirrored.Rounded.Send, "Compose", "Reply defaults, confirm send, undo send"),
     NOTIFICATIONS(Icons.Rounded.Notifications, "Notifications", "Alerts & sync"),
@@ -95,6 +95,7 @@ fun SettingsScreen(
             androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(0.4f)) {
                 SettingsHubScreen(
                     viewModel = viewModel,
+                    email = authManager.currentUser?.email,
                     onSectionClick = { currentSection = it },
                     onNavigateBack = onNavigateBack,
                     onNavigateToLegal = onNavigateToLegal,
@@ -157,6 +158,7 @@ fun SettingsScreen(
             if (section == null) {
                 SettingsHubScreen(
                     viewModel = viewModel,
+                    email = authManager.currentUser?.email,
                     onSectionClick = { currentSection = it },
                     onNavigateBack = onNavigateBack,
                     onNavigateToLegal = onNavigateToLegal,
@@ -174,6 +176,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHubScreen(
     viewModel: SettingsViewModel,
+    email: String?,
     onSectionClick: (SettingsSection) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToLegal: (String) -> Unit,
@@ -189,63 +192,94 @@ private fun SettingsHubScreen(
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val settings by viewModel.settings.collectAsState()
     var devTapCount by remember { mutableIntStateOf(0) }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-            bottom = 0.dp
-        ),
-        topBar = {
-            SettingsDetailTopBar(title = "Settings", onNavigateBack = onNavigateBack)
+    val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
+    val sections = SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundBackButton(onNavigateBack)
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Spacer(Modifier.height(4.dp))
+        Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
 
-            SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }.forEach { section ->
-                CategoryCard(
-                    icon = section.icon,
-                    title = section.title,
-                    subtitle = section.subtitle,
-                    onClick = { onSectionClick(section) }
-                )
+        // Identity panel: the connected mailbox, on ink.
+        Surface(shape = cornerShape(28.dp), color = ext.ink, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).background(ext.highlight, cornerShape(18.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        email?.firstOrNull()?.uppercase() ?: "D",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = ext.onHighlight
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(email ?: "Devmail", style = MaterialTheme.typography.titleMedium, color = ext.onInk, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(ext.highlight, androidx.compose.foundation.shape.CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Connected to mail.devh.in", style = MaterialTheme.typography.labelMedium, color = ext.onInk.copy(alpha = 0.7f))
+                    }
+                }
             }
+        }
 
-            SettingsCard {
-                InfoRow(
-                    icon = Icons.Rounded.Info,
-                    title = "Version",
-                    value = "$versionName ($buildTypeName)",
-                    onClick = {
-                        if (!settings.isDeveloperMode) {
-                            devTapCount++
-                            if (devTapCount >= 3) {
-                                viewModel.setDeveloperMode(true)
-                                devTapCount = 0
-                                android.widget.Toast.makeText(context, "Developer Mode unlocked!", android.widget.Toast.LENGTH_SHORT).show()
-                            }
+        Spacer(Modifier.height(24.dp))
+        Text("PREFERENCES", style = MaterialTheme.typography.labelSmall, color = ext.onSurfaceMuted,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+
+        // Bento grid: two columns of square-ish tiles; the first tile spans the full width.
+        sections.chunked(2).forEachIndexed { rowIndex, pair ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEachIndexed { i, section ->
+                    SectionTile(
+                        icon = section.icon,
+                        title = section.title,
+                        subtitle = section.subtitle,
+                        emphasized = rowIndex == 0 && i == 0,
+                        onClick = { onSectionClick(section) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            InfoRow(
+                icon = Icons.Rounded.Info,
+                title = "Version",
+                value = "$versionName ($buildTypeName)",
+                onClick = {
+                    if (!settings.isDeveloperMode) {
+                        devTapCount++
+                        if (devTapCount >= 3) {
+                            viewModel.setDeveloperMode(true)
+                            devTapCount = 0
+                            android.widget.Toast.makeText(context, "Developer Mode unlocked!", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
-                )
-
-            }
-            Spacer(Modifier.height(24.dp))
-
-            Box(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    "Devmail \u00B7 mail.devh.in",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-            }
+                }
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "Devmail  \u00B7  mail.devh.in",
+                style = MaterialTheme.typography.labelMedium,
+                color = ext.onSurfaceMuted
+            )
         }
     }
 }
@@ -361,73 +395,44 @@ internal fun DeveloperSettingsScreen(
 }
 
 @Composable
-private fun CategoryCard(
+private fun SectionTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    emphasized: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = MonoSpring.bouncy(),
-        label = "cardScale"
+        label = "tileScale"
     )
-
+    val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
+    val container = if (emphasized) ext.highlight else MaterialTheme.colorScheme.surfaceContainerLowest
+    val content = if (emphasized) ext.onHighlight else MaterialTheme.colorScheme.onSurface
+    val sub = if (emphasized) ext.onHighlight.copy(alpha = 0.72f) else ext.onSurfaceMuted
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = cornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer(
-                scaleX = cardScale,
-                scaleY = cardScale
-            )
+        shape = cornerShape(24.dp),
+        color = container,
+        border = if (emphasized) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.heightIn(min = 156.dp).graphicsLayer(scaleX = scale, scaleY = scale)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, cornerShape(14.dp)),
+                Modifier.size(44.dp).background(if (emphasized) ext.onHighlight.copy(alpha = 0.10f) else MaterialTheme.colorScheme.secondaryContainer, cornerShape(14.dp)),
                 contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
-                )
+            ) { Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(24.dp)) }
+            Spacer(Modifier.height(20.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 3)
             }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(22.dp)
-            )
         }
     }
 }

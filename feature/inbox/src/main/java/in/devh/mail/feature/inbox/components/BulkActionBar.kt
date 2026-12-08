@@ -78,14 +78,14 @@ internal fun BulkActionBar(
     }
 
     Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 8.dp,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+        color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink,
+        shadowElevation = 14.dp,
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -110,7 +110,7 @@ private fun BulkAction(
         Icon(
             icon,
             contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onInk,
             modifier = Modifier.size(24.dp)
         )
     }

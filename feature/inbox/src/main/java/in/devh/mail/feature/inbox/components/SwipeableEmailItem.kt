@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import `in`.devh.mail.data.model.EmailThread
 import `in`.devh.mail.ui.theme.cornerShape
+import `in`.devh.mail.ui.theme.DevmailTheme
 import kotlinx.coroutines.launch
 
 data class SwipeCallbacks(
@@ -89,16 +90,10 @@ internal fun SwipeableEmailItem(
         }
         scope.launch { dismissState.snapTo(SwipeToDismissBoxValue.Settled) }
     }
-    val shape = cardShape(groupPosition)
-    val topPad = if (groupPosition == GroupPosition.SOLO || groupPosition == GroupPosition.TOP) 2.dp else 0.dp
-    val bottomPad = if (groupPosition == GroupPosition.SOLO || groupPosition == GroupPosition.BOTTOM) 4.dp else 0.dp
-
     Column(
         modifier = modifier
-            .padding(horizontal = 12.dp)
-            .padding(top = topPad, bottom = bottomPad)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
     ) {
         if (selection.isBulkMode) {
             EmailItem(
@@ -126,7 +121,7 @@ internal fun SwipeableEmailItem(
                     SwipeBackground(dismissState, appSettings, tabForSwipe, optIsStarred, optIsRead)
                 }
             ) {
-                Box(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+                Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
                     EmailItem(
                         thread = displayThread,
                         onClick = callbacks.onEmailClick,
@@ -146,6 +141,11 @@ internal fun SwipeableEmailItem(
                 }
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 84.dp, end = 20.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+        )
     }
 }
 
@@ -193,47 +193,35 @@ private fun SwipeBackground(
     val visuals = swipeActionVisuals(action, tabForSwipe, optIsStarred, optIsRead)
     val progress = dismissState.progress
 
-    val bubbleWidth = if (visuals != null) (56f + 80f * progress).dp else 0.dp
-    val bubbleHeight = if (visuals != null) 56.dp else 0.dp
-
-    val bubbleColor by animateColorAsState(
+    val bgColor by animateColorAsState(
         targetValue = when (action) {
-            `in`.devh.mail.core.data.settings.SwipeAction.ARCHIVE ->
-                MaterialTheme.colorScheme.primaryContainer
-            `in`.devh.mail.core.data.settings.SwipeAction.STAR ->
-                MaterialTheme.colorScheme.tertiaryContainer
-            `in`.devh.mail.core.data.settings.SwipeAction.DELETE ->
-                MaterialTheme.colorScheme.errorContainer
-            `in`.devh.mail.core.data.settings.SwipeAction.READ_UNREAD ->
-                MaterialTheme.colorScheme.secondaryContainer
+            `in`.devh.mail.core.data.settings.SwipeAction.ARCHIVE -> DevmailTheme.extendedColors.highlight
+            `in`.devh.mail.core.data.settings.SwipeAction.STAR -> MaterialTheme.colorScheme.tertiaryContainer
+            `in`.devh.mail.core.data.settings.SwipeAction.DELETE -> MaterialTheme.colorScheme.errorContainer
+            `in`.devh.mail.core.data.settings.SwipeAction.READ_UNREAD -> MaterialTheme.colorScheme.secondaryContainer
             else -> Color.Transparent
         },
         animationSpec = tween(150),
-        label = "bubbleColor"
+        label = "swipeBg"
     )
+    val iconScale = (0.6f + progress * 1.2f).coerceIn(0.6f, 1.15f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 16.dp),
+            .background(bgColor)
+            .padding(horizontal = 28.dp),
         contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
     ) {
         if (visuals != null) {
-            Box(
-                modifier = Modifier
-                    .width(bubbleWidth)
-                    .height(bubbleHeight)
-                    .clip(cornerShape(18.dp))
-                    .background(bubbleColor),
-                contentAlignment = Alignment.Center
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer(scaleX = iconScale, scaleY = iconScale)) {
                 Icon(
                     imageVector = visuals.icon,
                     contentDescription = visuals.label,
                     tint = visuals.tint,
                     modifier = Modifier.size(26.dp)
                 )
+                Text(visuals.label, style = MaterialTheme.typography.labelSmall, color = visuals.tint)
             }
         }
     }
@@ -251,7 +239,7 @@ private fun swipeActionVisuals(
     `in`.devh.mail.core.data.settings.SwipeAction.ARCHIVE -> SwipeVisuals(
         icon = when (tabForSwipe) { InboxTab.ARCHIVED -> Icons.Rounded.Inbox; InboxTab.SPAM -> Icons.Rounded.Restore; else -> Icons.Rounded.Archive },
         label = when (tabForSwipe) { InboxTab.ARCHIVED -> "Inbox"; InboxTab.SPAM -> "Restore"; else -> "Archive" },
-        tint = MaterialTheme.colorScheme.onPrimaryContainer
+        tint = DevmailTheme.extendedColors.onHighlight
     )
     `in`.devh.mail.core.data.settings.SwipeAction.STAR -> SwipeVisuals(
         icon = if (optIsStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,

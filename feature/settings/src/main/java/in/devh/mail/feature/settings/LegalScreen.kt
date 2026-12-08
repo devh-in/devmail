@@ -53,24 +53,8 @@ fun LegalScreen(
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
         ),
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { SettingsDetailTopBar(title = title, onNavigateBack = onNavigateBack) }
     ) { padding ->
         Column(
             modifier = Modifier

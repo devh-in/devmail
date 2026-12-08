@@ -111,21 +111,6 @@ fun InboxScreen(
 
     val appSettings by viewModel.appSettingsState.collectAsState()
     var activeModal by remember { mutableStateOf<ModalType?>(null) }
-    var showFolders by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showFolders) {
-        androidx.activity.compose.BackHandler { showFolders = false }
-        FoldersScreen(
-            unifiedInboxEnabled = unifiedInboxEnabled, appSettings = appSettings,
-            userProfile = userProfile, accounts = accounts, currentTab = immediateTab,
-            onOpenProfile = { showFolders = false; activeModal = ModalType.PROFILE },
-            onFolderClick = {
-                viewModel.switchTab(it)
-                showFolders = false
-            }
-        )
-        return
-    }
-
     var threadToDelete by remember { mutableStateOf<EmailThread?>(null) }
     val searchFilters by viewModel.searchFilters.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
@@ -147,6 +132,7 @@ fun InboxScreen(
     val selectedCount by viewModel.selectedCount.collectAsState()
     var isSearchFocused by remember { mutableStateOf(false) }
     val isSearchActive = searchFilters.query.isNotEmpty()
+    val unreadCount = currentThreads.count { !it.isRead }
     if (isSearchActive) {
         BackHandler {
             viewModel.clearSearch()
@@ -202,23 +188,6 @@ fun InboxScreen(
     }
 
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val drawerScope = rememberCoroutineScope()
-    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) { drawerScope.launch { drawerState.close() } }
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = drawerState.isOpen || !isSearchFocused,
-        drawerContent = {
-            MailDrawerContent(
-                account = userProfile,
-                currentTab = immediateTab,
-                onTab = { viewModel.switchTab(it); drawerScope.launch { drawerState.close() } },
-                onCalls = { drawerScope.launch { drawerState.close() }; navActions.onCalls() },
-                onSettings = { drawerScope.launch { drawerState.close() }; navActions.onSettings() },
-                onAccounts = { drawerScope.launch { drawerState.close() }; activeModal = ModalType.PROFILE }
-            )
-        }
-    ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) { Snackbar(
@@ -263,7 +232,6 @@ fun InboxScreen(
                             scheduledCount = scheduledCount,
                             onUndo = { viewModel.undoAction() },
                             onOpenProfile = { activeModal = ModalType.PROFILE },
-                            onOpenDrawer = { drawerScope.launch { drawerState.open() } },
                             showMarkAllRead = appSettings.showMarkAllRead
                         ),
                         isRefreshing = isRefreshing,
@@ -275,8 +243,24 @@ fun InboxScreen(
                             onDeselectAll = { viewModel.deselectAll() },
                             onDone = { viewModel.exitBulkSelectMode() }
                         ),
-                        unifiedInboxEnabled = unifiedInboxEnabled
+                        unifiedInboxEnabled = unifiedInboxEnabled,
+                        title = folderTitle(immediateTab, unifiedInboxEnabled),
+                        subtitle = headerSubtitle(unreadCount, userProfile?.email, currentThreads.size, immediateTab)
                     )
+
+                    AnimatedVisibility(
+                        visible = !isSearchActive && !isBulkMode && !isSearchFocused,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        FolderRibbon(
+                            currentTab = immediateTab,
+                            unifiedInboxEnabled = unifiedInboxEnabled,
+                            unreadCount = if (immediateTab == InboxTab.INBOX || immediateTab == InboxTab.UNIFIED) unreadCount else 0,
+                            onTab = { viewModel.switchTab(it) },
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
 
                     SearchFilterBar(
                         filters = searchFilters,
@@ -526,7 +510,7 @@ fun InboxScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .nestedScroll(NavigationBarState.navScrollConnection),
-                                        contentPadding = PaddingValues(bottom = 100.dp)
+                                        contentPadding = PaddingValues(bottom = navBarHeight + 112.dp)
                                     ) {
                                         if (outboxCount > 0 && !isSearchActive) item(key = "outbox_banner") {
                                             androidx.compose.material3.Surface(
@@ -756,7 +740,6 @@ fun InboxScreen(
                     ) {
                         BottomFabArea(
                             immediateTab = immediateTab,
-                            onOpenFolders = { showFolders = true },
                             appSettings = appSettings,
                             unifiedInboxEnabled = unifiedInboxEnabled,
                             navActions = navActions,
@@ -881,7 +864,6 @@ fun InboxScreen(
                     onUndo = { viewModel.undoAction() }
                 )
             }
-    }
     }
 
     // ── Welcome to Devmail modal ────────────────────────────────────
@@ -1199,11 +1181,9 @@ fun InboxScreen(
 
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun BottomFabArea(
     immediateTab: InboxTab,
-    onOpenFolders: () -> Unit,
     appSettings: `in`.devh.mail.core.data.settings.AppSettings,
     unifiedInboxEnabled: Boolean,
     navActions: InboxNavActions,
@@ -1212,102 +1192,56 @@ private fun BottomFabArea(
     onMoveSpamToTrash: () -> Unit,
     onEmptyTrash: () -> Unit,
 ) {
-    val tabForDock = immediateTab
-    Box(
+    val action = when (immediateTab) {
+        InboxTab.SPAM -> DockAction.MOVE_SPAM_TO_TRASH
+        InboxTab.TRASH -> DockAction.EMPTY_TRASH
+        else -> DockAction.COMPOSE
+    }
+    AtelierDock(
+        action = action,
+        onAction = {
+            when (action) {
+                DockAction.COMPOSE -> navActions.onCompose()
+                DockAction.MOVE_SPAM_TO_TRASH -> onMoveSpamToTrash()
+                DockAction.EMPTY_TRASH -> onEmptyTrash()
+            }
+        },
+        onMail = { viewModel.switchTab(InboxTab.INBOX) },
+        onMeet = navActions.onCalls,
+        onSettings = navActions.onSettings,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 0.dp)
-    ) {
-        BottomDockBar(
-            currentTab = tabForDock,
-            onOpenFolders = onOpenFolders,
-            dockConfig = appSettings.dockConfig,
-            unifiedInboxEnabled = unifiedInboxEnabled,
-            appSettings = appSettings,
-            onTabClick = { viewModel.switchTab(it) },
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = navBarHeight + 84.dp, top = 12.dp, end = 16.dp)
-        ) {
-            AnimatedContent(
-                targetState = when (immediateTab) {
-                    InboxTab.SPAM -> "spam"
-                    InboxTab.TRASH -> "trash"
-                    else -> "default"
-                },
-                label = "FabIconMorph",
-                transitionSpec = {
-                    (fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.85f)) togetherWith
-                            (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.85f))
-                }
-            ) { state ->
-                when (state) {
-                    "spam" -> MoveToTrashFab(appSettings) { onMoveSpamToTrash() }
-                    "trash" -> EmptyTrashFab { onEmptyTrash() }
-                    else -> ComposeFab(appSettings, navActions.onCompose)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyTrashFab(onClick: () -> Unit) {
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(20.dp),
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-    ) {
-        Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
-        Text("Empty trash", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun MoveToTrashFab(appSettings: `in`.devh.mail.core.data.settings.AppSettings, onClick: () -> Unit) {
-    FloatingActionButton(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = CircleShape,
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-        modifier = Modifier.height((42 * appSettings.navScale).dp)
-    ) {
-        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Rounded.Delete, contentDescription = "Move all to trash", modifier = Modifier.size((22 * appSettings.navScale).dp))
-            Text("Trash", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onErrorContainer)
-        }
-    }
-}
-
-@Composable
-private fun ComposeFab(appSettings: `in`.devh.mail.core.data.settings.AppSettings, onClick: () -> Unit) {
-    val fabInteractionSource = remember { MutableInteractionSource() }
-    val isFabPressed by fabInteractionSource.collectIsPressedAsState()
-    val fabScale by animateFloatAsState(
-        targetValue = if (isFabPressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "fabScale"
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to androidx.compose.ui.graphics.Color.Transparent,
+                    0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                    1f to MaterialTheme.colorScheme.background
+                )
+            )
+            .padding(top = 20.dp)
     )
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        interactionSource = fabInteractionSource,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = RoundedCornerShape(20.dp),
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-        modifier = Modifier.graphicsLayer(scaleX = fabScale, scaleY = fabScale)
-    ) {
-        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
-        Text("Compose", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+}
+
+private fun folderTitle(tab: InboxTab, unified: Boolean): String = when (tab) {
+    InboxTab.INBOX -> if (unified) "All mail" else "Inbox"
+    InboxTab.UNIFIED -> "All mail"
+    InboxTab.SENT -> "Sent"
+    InboxTab.ARCHIVED -> "Archive"
+    InboxTab.STARRED -> "Starred"
+    InboxTab.TRASH -> "Trash"
+    InboxTab.SNOOZED -> "Snoozed"
+    InboxTab.SPAM -> "Spam"
+    InboxTab.DRAFTS -> "Drafts"
+}
+
+private fun headerSubtitle(unread: Int, email: String?, total: Int, tab: InboxTab): String {
+    val count = when {
+        (tab == InboxTab.INBOX || tab == InboxTab.UNIFIED) && unread > 0 -> "$unread unread"
+        (tab == InboxTab.INBOX || tab == InboxTab.UNIFIED) -> "All caught up"
+        total == 1 -> "1 conversation"
+        else -> "$total conversations"
     }
+    return if (email.isNullOrBlank()) count else "$count  \u00B7  $email"
 }
 
 private data class LongPressMenuActions(

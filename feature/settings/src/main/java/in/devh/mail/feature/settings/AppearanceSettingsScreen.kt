@@ -44,7 +44,7 @@ internal fun AppearanceSettingsScreen(
                 SettingsToggleRow(
                     icon = Icons.Rounded.Palette,
                     title = "Wallpaper colors",
-                    subtitle = "Use your phone's dynamic colors instead of the Devmail teal",
+                    subtitle = "Use your phone's dynamic colors instead of the Devmail palette",
                     checked = settings.dynamicColor,
                     onCheckedChange = { viewModel.setDynamicColor(it) }
                 )
@@ -132,17 +132,7 @@ internal fun ScrollableSettingsScaffold(
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
         ),
-        topBar = {
-            TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
+        topBar = { SettingsDetailTopBar(title = title, onNavigateBack = onBack) }
     ) { padding ->
         Column(
             modifier = Modifier

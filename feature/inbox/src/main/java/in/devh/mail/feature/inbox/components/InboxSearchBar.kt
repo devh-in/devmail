@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import `in`.devh.mail.ui.theme.cornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -34,6 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import `in`.devh.mail.ui.theme.DevmailTheme
 import `in`.devh.mail.core.data.auth.UserProfile
 import `in`.devh.mail.core.data.settings.SwipeAction
 
@@ -78,143 +83,57 @@ internal fun InboxSearchBar(
     unifiedInboxEnabled: Boolean = false,
     onFocusChange: ((Boolean) -> Unit)? = null,
     placeholder: String? = null,
+    title: String = "Inbox",
+    subtitle: String = "",
 ) {
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            bulkSelection.isBulkMode -> MaterialTheme.colorScheme.secondaryContainer
-            // toastState removed; handled as Top Sheet in InboxScreen
-            else -> MaterialTheme.colorScheme.surfaceContainer
-        },
-        animationSpec = tween(300),
-        label = "SearchBarColor"
-    )
-
+    val display = SearchDisplayState(isRefreshing, unifiedInboxEnabled, accounts, userProfile, placeholder)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        SearchBar(
-            inputField = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp)
-                ) {
-                    if (bulkSelection.isBulkMode) {
-                        BulkSelectionContent(bulkSelection)
-                    } else {
-                        // No toast overlay; always show search input
-                        SearchInputContent(query, onQueryChange, onServerSearch, actions, SearchDisplayState(isRefreshing, unifiedInboxEnabled, accounts, userProfile, placeholder), onFocusChange)
-                    }
-                }
-            },
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            colors = SearchBarDefaults.colors(containerColor = containerColor),
-            shape = MaterialTheme.shapes.extraLarge,
-            windowInsets = WindowInsets(0.dp)
-        ) {}
-    }
-}
-
-@Composable
-private fun BulkSelectionContent(bulkSelection: BulkSelectionState) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 20.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         AnimatedContent(
-            targetState = bulkSelection.selectedCount,
-            label = "selectedCount",
-            modifier = Modifier.weight(1f),
-            transitionSpec = {
-                (fadeIn(tween(200)) + scaleIn(tween(200))).togetherWith(
-                    fadeOut(tween(150)) + scaleOut(tween(150))
-                )
-            }
-        ) { count ->
-            Text(
-                text = if (count == 1) "1 selected" else "$count selected",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            targetState = bulkSelection.isBulkMode,
+            transitionSpec = { (fadeIn(tween(180)) + slideInVertically { -it / 3 }) togetherWith fadeOut(tween(120)) },
+            label = "headerMode"
+        ) { bulk ->
+            if (bulk) BulkSelectionHeader(bulkSelection) else TitleRow(title, subtitle, actions, display)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (bulkSelection.selectedCount < bulkSelection.totalCount) {
-                TextButton(
-                    onClick = bulkSelection.onSelectAll,
-                    shape = cornerShape(24.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                ) { Text("Select all") }
-            } else {
-                TextButton(
-                    onClick = bulkSelection.onDeselectAll,
-                    shape = cornerShape(24.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                ) { Text("Deselect all") }
-            }
-            Spacer(Modifier.width(4.dp))
-            IconButton(onClick = bulkSelection.onDone, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Done", tint = MaterialTheme.colorScheme.onSurface)
-            }
+        if (!bulkSelection.isBulkMode) {
+            SearchPill(query, onQueryChange, onServerSearch, display, onFocusChange)
         }
     }
-}
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SearchInputContent(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onServerSearch: (String) -> Unit,
-    actions: SearchBarActions,
-    display: SearchDisplayState,
-    onFocusChange: ((Boolean) -> Unit)? = null,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    LaunchedEffect(interactionSource) {
-        interactionSource.interactions.collect { interaction ->
-            when (interaction) {
-                is FocusInteraction.Focus -> onFocusChange?.invoke(true)
-                is FocusInteraction.Unfocus -> onFocusChange?.invoke(false)
-            }
-        }
-    }
-    SearchBarDefaults.InputField(
-        modifier = Modifier.fillMaxWidth(),
-        query = query,
-        onQueryChange = onQueryChange,
-        onSearch = { onServerSearch(query) },
-        expanded = false,
-        onExpandedChange = {},
-        interactionSource = interactionSource,
-        placeholder = {
-            Text(
-                if (display.isRefreshing) "Syncing..." else if (display.placeholder != null) display.placeholder else if (display.unifiedInboxEnabled) "Search all accounts..." else "Search mail",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            )
-        },
-        // The menu button stays put while syncing so the drawer is always reachable.
-        leadingIcon = { IconButton(onClick = actions.onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
-        trailingIcon = { SearchTrailingIcon(actions, display) }
-    )
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+/** Large editorial title with the account line under it, and the profile avatar on the right. */
 @Composable
-private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplayState) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier) {
-        if (display.isRefreshing) {
-            LoadingIndicator(modifier = Modifier.size(32.dp).padding(end = 4.dp), color = MaterialTheme.colorScheme.primary)
+private fun TitleRow(title: String, subtitle: String, actions: SearchBarActions, display: SearchDisplayState) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            AnimatedContent(
+                targetState = title,
+                transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 4 }) togetherWith (fadeOut(tween(120))) },
+                label = "titleSwap"
+            ) { t ->
+                Text(
+                    t,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = DevmailTheme.extendedColors.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (actions.scheduledCount > 0) {
             BadgedBox(badge = {
@@ -222,8 +141,8 @@ private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplay
                     Text(if (actions.scheduledCount > 99) "99+" else actions.scheduledCount.toString(), style = MaterialTheme.typography.labelSmall)
                 }
             }) {
-                IconButton(onClick = actions.onScheduledClick, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Scheduled", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(25.dp))
+                IconButton(onClick = actions.onScheduledClick) {
+                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Scheduled", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -231,6 +150,101 @@ private fun SearchTrailingIcon(actions: SearchBarActions, display: SearchDisplay
             StackedAccountAvatars(accounts = display.accounts, onClick = actions.onOpenProfile)
         } else {
             AvatarButton(userProfile = display.userProfile, onClick = actions.onOpenProfile)
+        }
+    }
+}
+
+/** Contextual header while selecting threads: ink panel with the count and quick select toggles. */
+@Composable
+private fun BulkSelectionHeader(bulk: BulkSelectionState) {
+    val ext = DevmailTheme.extendedColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(ext.ink)
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AnimatedContent(
+            targetState = bulk.selectedCount,
+            label = "selectedCount",
+            modifier = Modifier.weight(1f),
+            transitionSpec = { (fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.9f)) togetherWith fadeOut(tween(100)) }
+        ) { count ->
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$count", style = MaterialTheme.typography.headlineMedium, color = ext.highlight)
+                Spacer(Modifier.width(8.dp))
+                Text("selected", style = MaterialTheme.typography.titleMedium, color = ext.onInk.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 4.dp))
+            }
+        }
+        TextButton(
+            onClick = if (bulk.selectedCount < bulk.totalCount) bulk.onSelectAll else bulk.onDeselectAll,
+            colors = ButtonDefaults.textButtonColors(contentColor = ext.onInk)
+        ) { Text(if (bulk.selectedCount < bulk.totalCount) "Select all" else "Clear") }
+        IconButton(onClick = bulk.onDone) { Icon(Icons.Rounded.Close, contentDescription = "Done", tint = ext.onInk) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SearchPill(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onServerSearch: (String) -> Unit,
+    display: SearchDisplayState,
+    onFocusChange: ((Boolean) -> Unit)?,
+) {
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        tween(200), label = "searchBorder"
+    )
+    val hint = when {
+        display.isRefreshing -> "Syncing\u2026"
+        display.placeholder != null -> display.placeholder
+        display.unifiedInboxEnabled -> "Search all accounts"
+        else -> "Search mail"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(if (focused) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(26.dp))
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onServerSearch(query) }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "Search mail" }
+                    .onFocusChanged { focused = it.isFocused; onFocusChange?.invoke(it.isFocused) }
+            )
+        }
+        if (display.isRefreshing) {
+            LoadingIndicator(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.primary)
+        }
+        AnimatedVisibility(visible = query.isNotEmpty(), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+            IconButton(onClick = { onQueryChange(""); focusManager.clearFocus() }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -311,17 +325,18 @@ private fun AvatarButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = "Profile" }) {
+    val ext = DevmailTheme.extendedColors
+    IconButton(onClick = onClick, modifier = modifier.size(52.dp).semantics { contentDescription = "Profile and accounts" }) {
         if (!userProfile?.photoUrl.isNullOrEmpty()) {
             AsyncImage(model = userProfile?.photoUrl, contentDescription = "Profile",
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.size(32.dp).clip(CircleShape))
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)))
         } else {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(ext.ink),
                 contentAlignment = Alignment.Center) {
                 Text(userProfile?.displayName?.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimary)
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ext.highlight)
             }
         }
     }

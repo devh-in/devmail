@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,6 +94,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -181,60 +183,61 @@ fun EmailDetailScreen(
             bottom = 0.dp
         ),
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                     }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.archiveThread(onComplete = { onBack() }) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Archive,
-                            contentDescription = "Archive",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = { viewModel.trashThread(onComplete = { onBack() }) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = "Move to trash",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = { viewModel.markUnread(onComplete = { onBack() }) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.MarkEmailUnread,
-                            contentDescription = "Mark unread",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = { viewModel.toggleStar() }) {
-                        AnimatedContent(
-                            targetState = isStarred,
-                            transitionSpec = {
-                                (fadeIn(MonoTween.fadeIn) + scaleIn(MonoTween.fadeIn)) togetherWith
-                                        (fadeOut(MonoTween.fadeOut) + scaleOut(MonoTween.fadeOut))
-                            },
-                            label = "starToggle"
-                        ) { starred ->
-                            Icon(
-                                imageVector = if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = if (starred) "Unstar" else "Star",
-                                tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
+                }
+                Spacer(Modifier.weight(1f))
+                // Action capsule: the four things you do to a thread, in one place.
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { viewModel.archiveThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Rounded.Archive, contentDescription = "Archive", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                        }
+                        IconButton(onClick = { viewModel.trashThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Move to trash", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                        }
+                        IconButton(onClick = { viewModel.markUnread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Rounded.MarkEmailUnread, contentDescription = "Mark unread", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                        }
+                        IconButton(onClick = { viewModel.toggleStar() }, modifier = Modifier.size(44.dp)) {
+                            AnimatedContent(
+                                targetState = isStarred,
+                                transitionSpec = {
+                                    (fadeIn(MonoTween.fadeIn) + scaleIn(MonoTween.fadeIn)) togetherWith
+                                            (fadeOut(MonoTween.fadeOut) + scaleOut(MonoTween.fadeOut))
+                                },
+                                label = "starToggle"
+                            ) { starred ->
+                                Icon(
+                                    imageVector = if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = if (starred) "Unstar" else "Star",
+                                    tint = if (starred) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+                }
+            }
         }
     ) { padding ->
         DetailContent(
@@ -457,10 +460,9 @@ fun ThreadConversationContent(
         item {
             Text(
                 text = subject,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
             )
         }
         if (emails.size > 1) {
@@ -548,10 +550,10 @@ fun ThreadConversationContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = cornerShape(16.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink,
+                            contentColor = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.highlight
                         )
                     ) {
                         Icon(
@@ -567,10 +569,10 @@ fun ThreadConversationContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = cornerShape(16.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                         border = BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            MaterialTheme.colorScheme.outline
                         )
                     ) {
                         Icon(
@@ -983,12 +985,21 @@ private fun SenderInfoSection(email: Email, messageCount: Int, use24HourTime: Bo
 @Composable
 private fun SenderDetails(email: Email, isMsgUnread: Boolean, use24HourTime: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AvatarCircle(
-            photoUrl = null,
-            displayName = displayName(email.from),
-            size = 40.dp,
-            textStyle = MaterialTheme.typography.titleMedium
-        )
+        val seedHue = (displayName(email.from).lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
+        val darkUi = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
+                .background(androidx.compose.ui.graphics.Color.hsl(seedHue, 0.32f, if (darkUi) 0.24f else 0.88f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                displayName(email.from).firstOrNull()?.uppercase() ?: "?",
+                style = MaterialTheme.typography.titleLarge,
+                color = androidx.compose.ui.graphics.Color.hsl(seedHue, 0.5f, if (darkUi) 0.84f else 0.24f)
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -74,20 +74,9 @@ internal fun InboxSettingsScreen(
         }
         Spacer(Modifier.height(16.dp))
         SettingsCard {
-            NavSizeRow(
-                scale = settings.navScale,
-                onScaleChanged = { viewModel.setNavScale(it) }
-            )
-            CardDivider()
             SwipeThresholdRow(
                 threshold = settings.swipeThreshold,
                 onThresholdChanged = { viewModel.setSwipeThreshold(it) }
-            )
-            CardDivider()
-            DockBarEditor(
-                dockConfig = settings.dockConfig,
-                maxSlots = DockConfig.MAX_SLOTS,
-                onConfigChanged = { viewModel.setDockConfig(it) }
             )
         }
     }

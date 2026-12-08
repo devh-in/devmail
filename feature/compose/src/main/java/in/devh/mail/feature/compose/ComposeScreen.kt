@@ -24,6 +24,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -515,31 +517,36 @@ fun ComposeScreen(
             bottom = 0.dp
         ),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = when (state.mode) {
-                            ComposeMode.NEW -> "Compose"
-                            ComposeMode.REPLY -> "Reply"
-                            ComposeMode.FORWARD -> "Forward"
-                        },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = handleBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = handleBack,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                     }
-                },
-                actions = { TopBarActions(state, viewModel) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                }
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = when (state.mode) {
+                        ComposeMode.NEW -> "New message"
+                        ComposeMode.REPLY -> "Reply"
+                        ComposeMode.FORWARD -> "Forward"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f)
                 )
-            )
+                TopBarActions(state, viewModel)
+            }
         },
         bottomBar = {
             ComposeBottomBar(
@@ -1190,59 +1197,65 @@ private fun ComposeBottomBar(
     onDraftsClick: () -> Unit,
     onSend: () -> Unit
 ) {
+    val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 28.dp)
+            .padding(top = 8.dp, bottom = 12.dp)
     ) {
         Surface(
-            shape = cornerShape(28.dp),
-            tonalElevation = 6.dp,
-            shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            shadowElevation = 14.dp,
+            color = ext.ink
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onDraftsClick, enabled = !isSending && !isSent) {
                     Icon(
                         imageVector = Icons.Rounded.Drafts,
                         contentDescription = "Drafts",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        tint = ext.onInk.copy(alpha = 0.8f)
                     )
                 }
-                Spacer(Modifier.width(8.dp))
                 IconButton(onClick = onAttach, enabled = !isSending && !isSent) {
                     Icon(
                         imageVector = Icons.Rounded.AttachFile,
                         contentDescription = "Attach",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        tint = ext.onInk.copy(alpha = 0.8f)
                     )
                 }
-                Spacer(Modifier.width(4.dp))
                 Spacer(Modifier.weight(1f))
                 when {
                     isSending -> LoadingIndicator(
-                        modifier = Modifier.size(36.dp),
-                        color = MaterialTheme.colorScheme.onSurface
+                        modifier = Modifier.size(44.dp),
+                        color = ext.highlight
                     )
                     !isSent -> Button(
                         onClick = onSend,
                         enabled = canSend,
-                        shape = cornerShape(20.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ext.highlight,
+                            contentColor = ext.onHighlight,
+                            disabledContainerColor = ext.onInk.copy(alpha = 0.12f),
+                            disabledContentColor = ext.onInk.copy(alpha = 0.4f)
+                        ),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                     ) {
+                        Text("Send", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Send", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

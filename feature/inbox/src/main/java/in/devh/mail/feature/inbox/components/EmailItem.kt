@@ -2,6 +2,14 @@ package `in`.devh.mail.feature.inbox.components
 
 import `in`.devh.mail.feature.inbox.*
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import `in`.devh.mail.ui.theme.DevmailTheme
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -84,33 +92,25 @@ fun EmailItem(
     modifier: Modifier = Modifier
 ) {
     val isUnread = !thread.isRead
-    val senderInitial = thread.from.firstOrNull()?.uppercase() ?: "?"
-    val unreadShape: androidx.compose.ui.graphics.Shape? = null
-    val verticalPad = if (compactMode) 8.dp else 13.dp
+    val senderInitial = displayName(thread.from).firstOrNull()?.uppercase() ?: "?"
+    val verticalPad = if (compactMode) 10.dp else 16.dp
     val hapticFeedback = LocalHapticFeedback.current
     val avatarClickAction = if (selection.isBulkMode) selection.onSelectToggle else onClick
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val rowScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.985f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "rowScale"
+    val rowColor by animateColorAsState(
+        targetValue = when {
+            selection.isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            isUnread -> MaterialTheme.colorScheme.surfaceContainerLowest
+            else -> MaterialTheme.colorScheme.background
+        },
+        animationSpec = tween(180),
+        label = "rowColor"
     )
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
-            .then(
-                if (unreadShape != null)
-                    Modifier
-                        .clip(unreadShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = MonoOpacity.subtle))
-                else Modifier
-            )
-            .scale(rowScale)
+            .background(rowColor)
             .then(
                 if (selection.isBulkMode) {
                     Modifier.combinedClickable(
@@ -126,27 +126,37 @@ fun EmailItem(
                     )
                 }
             )
-            .padding(horizontal = 12.dp, vertical = verticalPad),
+            .drawBehind {
+                // Unread rail: a slim rounded bar hugging the left edge.
+                if (isUnread) {
+                    val h = size.height * 0.5f
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(0f, (size.height - h) / 2f),
+                        size = Size(4.dp.toPx(), h),
+                        cornerRadius = CornerRadius(2.dp.toPx())
+                    )
+                }
+            }
+            .padding(start = 20.dp, end = 20.dp, top = verticalPad, bottom = verticalPad),
         verticalAlignment = Alignment.Top
     ) {
-        Box {
-            SenderAvatar(
-                senderInitial = senderInitial,
-                seed = thread.fromEmail.ifBlank { thread.from },
-                isSelected = selection.isSelected,
-                isBulkMode = selection.isBulkMode,
-                onClick = avatarClickAction,
-                onLongClick = {
-                    if (!selection.isBulkMode) {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        selection.onAvatarLongClick()
-                    }
-                },
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
+        SenderAvatar(
+            senderInitial = senderInitial,
+            seed = thread.fromEmail.ifBlank { thread.from },
+            isSelected = selection.isSelected,
+            isBulkMode = selection.isBulkMode,
+            onClick = avatarClickAction,
+            onLongClick = {
+                if (!selection.isBulkMode) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    selection.onAvatarLongClick()
+                }
+            },
+            modifier = Modifier.padding(top = 2.dp)
+        )
         Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EmailItemSenderInfo(thread = thread, isUnread = isUnread, use24HourTime = use24HourTime)
             EmailItemSubject(thread = thread, isUnread = isUnread)
             if (showSnippet) {
@@ -156,45 +166,35 @@ fun EmailItem(
     }
 }
 
-
 @Composable
 private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24HourTime: Boolean) {
-    val senderWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Text(
+            text = displayName(thread.from),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isUnread) 1f else 0.78f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
-        ) {
+        )
+        if (thread.messageCount > 1) {
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = displayName(thread.from),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = senderWeight,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                text = "${thread.messageCount}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .padding(horizontal = 7.dp, vertical = 1.dp)
             )
-            if (thread.messageCount > 1) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "${thread.messageCount}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary),
-                    modifier = Modifier
-                        .background(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = cornerShape(4.dp)
-                        )
-                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                )
-            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.weight(1f))
         if (thread.isStarred) {
             Icon(
                 imageVector = Icons.Rounded.Star,
@@ -206,31 +206,21 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
         }
         Text(
             text = formatTimestamp(thread.date, use24HourTime),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
             color = if (isUnread) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.tertiary)
+            else DevmailTheme.extendedColors.onSurfaceMuted
         )
-        if (isUnread) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-            )
-        }
     }
 }
 
 @Composable
 private fun EmailItemSubject(thread: EmailThread, isUnread: Boolean) {
     Text(
-        text = thread.subject,
+        text = thread.subject.ifBlank { "(no subject)" },
         style = MaterialTheme.typography.bodyMedium,
-        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Normal,
-        color = MaterialTheme.colorScheme.onSurface.copy(
-            alpha = if (isUnread) 1f else MonoOpacity.secondary
-        ),
+        fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isUnread) 1f else 0.86f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -241,11 +231,13 @@ private fun EmailItemSnippet(thread: EmailThread, compactMode: Boolean) {
     Text(
         text = thread.snippet,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary),
+        color = DevmailTheme.extendedColors.onSurfaceMuted,
         maxLines = if (compactMode) 1 else 2,
         overflow = TextOverflow.Ellipsis
     )
 }
+
+/** Rounded-square (squircle) avatar: tinted initial, or an ink check while selecting. */
 @Composable
 private fun SenderAvatar(
     senderInitial: String,
@@ -258,58 +250,40 @@ private fun SenderAvatar(
 ) {
     val hue = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val avatarBg = Color.hsl(hue, 0.42f, if (dark) 0.26f else 0.86f)
-    val avatarFg = Color.hsl(hue, 0.55f, if (dark) 0.86f else 0.26f)
-    val avatarModifier = modifier
-        .size(44.dp)
-        .clip(CircleShape)
+    val avatarBg = Color.hsl(hue, 0.32f, if (dark) 0.24f else 0.88f)
+    val avatarFg = Color.hsl(hue, 0.5f, if (dark) 0.84f else 0.24f)
+    val ink = DevmailTheme.extendedColors
+    val shape = RoundedCornerShape(16.dp)
+    val bg by animateColorAsState(if (isBulkMode && isSelected) ink.ink else avatarBg, label = "avatarBg")
     Box(
-        modifier = avatarModifier
-            .background(avatarBg)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+        modifier = modifier
+            .size(48.dp)
+            .clip(shape)
+            .background(bg)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        AnimatedVisibility(
-            visible = !isBulkMode,
-            enter = scaleIn() + fadeIn(),
-            exit = scaleOut() + fadeOut()
-        ) {
+        AnimatedVisibility(visible = !isBulkMode, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             Text(
                 text = senderInitial,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
                 color = avatarFg
             )
         }
-        AnimatedVisibility(
-            visible = isBulkMode,
-            enter = scaleIn() + fadeIn(),
-            exit = scaleOut() + fadeOut()
-        ) {
+        AnimatedVisibility(visible = isBulkMode, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(3.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selected",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Selected",
+                    tint = ink.highlight,
+                    modifier = Modifier.size(26.dp)
+                )
             } else {
                 Icon(
                     imageVector = Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = "Not selected",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    modifier = Modifier.size(32.dp)
+                    tint = avatarFg.copy(alpha = 0.7f),
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
