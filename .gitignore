@@ -23,8 +23,6 @@ app/monomail-release.keystore
 .kotlin/sessions/
 node_modules
 *.tsbuildinfo
-google-services.json
-app/google-services.json
 
 walkthrough.md
 .env

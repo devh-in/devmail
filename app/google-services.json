@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "365315838817",
+    "project_id": "devmail-1789e",
+    "storage_bucket": "devmail-1789e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:365315838817:android:0eaaa34a08014ae0736b20",
+        "android_client_info": {
+          "package_name": "in.devh.mail"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWxff5tRbaEOnYvx8KB2keaxwqcVri39s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
