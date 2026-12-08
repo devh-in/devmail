@@ -1137,7 +1137,18 @@ private fun ComposeBodyEditor(
                         } catch (e: Exception) { android.util.Log.w("ComposeScreen", "Failed to parse format state", e) }
                     }
                 }
-                WebView(ctx).apply {
+                object : WebView(ctx) {
+                    // Tapping the body with the keyboard closed made the page ask its scrolling parent to bring the caret
+                    // into view while the keyboard was still opening, which scrolled To/Cc/Subject away. Ignore that first
+                    // request (the scroll position stays put, like when moving from To/Cc to the body).
+                    private var focusedAt = 0L
+                    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+                        if (gainFocus) focusedAt = android.os.SystemClock.uptimeMillis()
+                        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+                    }
+                    override fun requestRectangleOnScreen(rectangle: android.graphics.Rect?, immediate: Boolean): Boolean =
+                        if (android.os.SystemClock.uptimeMillis() - focusedAt < 700) false else super.requestRectangleOnScreen(rectangle, immediate)
+                }.apply {
                     setBackgroundColor(Color.TRANSPARENT)
                     settings.javaScriptEnabled = true
                     settings.cacheMode = WebSettings.LOAD_NO_CACHE
