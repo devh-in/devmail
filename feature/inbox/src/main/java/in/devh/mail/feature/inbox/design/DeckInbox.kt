@@ -42,7 +42,7 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 DText(if (queue.isEmpty()) "All clear" else "${queue.size} to go", 46f, t.onBg, weight = 700, family = fam, ls = -0.04f, lh = 1f)
-                DText("${model.unreadCount} unread · ${seen.size} cleared", 15f, t.onBgDim, Modifier.padding(top = 8.dp), family = fam)
+                DText("${model.unreadCount} unread · ${seen.size} cleared" + (if (model.isRefreshing) " · syncing…" else ""), 15f, t.onBgDim, Modifier.padding(top = 8.dp), family = fam)
             }
             Box(Modifier.padding(end = 10.dp).size(46.dp).clip(CircleShape).border(2.dp, t.onBg, CircleShape).press({ searching = true }, "Search"), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = t.onBg, modifier = Modifier.size(22.dp))

@@ -172,24 +172,8 @@ internal fun DesignInbox(style: DesignStyle, model: DesignInboxModel, actions: D
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun RefreshBox(model: DesignInboxModel, actions: DesignInboxActions, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-    val dk = `in`.devh.mail.ui.design.rememberDK()
-    PullToRefreshBox(
-        isRefreshing = model.isRefreshing, onRefresh = actions.onRefresh, modifier = modifier, state = state,
-        indicator = {
-            val frac = state.distanceFraction
-            if (dk != null && (model.isRefreshing || frac > 0.02f)) {
-                androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 10.dp)
-                        .graphicsLayer { alpha = if (model.isRefreshing) 1f else frac.coerceIn(0f, 1f); translationY = (frac.coerceAtMost(1.2f) - 0.2f) * 24.dp.toPx() }
-                ) {
-                    if (dk.sharp) `in`.devh.mail.ui.design.DText(if (model.isRefreshing) "[ syncing... ]" else if (frac >= 1f) "[ release to sync ]" else "[ pull to sync ]", 13f, dk.t.acc, weight = 700, family = dk.family)
-                    else if (model.isRefreshing) androidx.compose.material3.CircularProgressIndicator(modifier = androidx.compose.ui.Modifier.size(26.dp), strokeWidth = 3.dp, color = dk.t.acc)
-                    else androidx.compose.material3.CircularProgressIndicator(progress = { frac.coerceIn(0f, 1f) }, modifier = androidx.compose.ui.Modifier.size(26.dp), strokeWidth = 3.dp, color = dk.t.acc)
-                }
-            }
-        }
-    ) { content() }
+    // The sync status lives in each design's header (see model.isRefreshing), not as an overlay on the list.
+    PullToRefreshBox(isRefreshing = model.isRefreshing, onRefresh = actions.onRefresh, modifier = modifier, indicator = {}) { content() }
 }
 
 @Composable

@@ -36,7 +36,7 @@ internal fun DayInbox(t: DesignTokens, model: DesignInboxModel, actions: DesignI
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 2.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                DText(selected.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault()), 14f, t.dim, family = f)
+                DText(selected.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault()) + (if (model.isRefreshing) " · syncing…" else ""), 14f, t.dim, family = f)
                 DText("${selected.dayOfMonth} ${selected.month.getDisplayName(DayStyle.FULL, Locale.getDefault())}", 36f, t.ink, weight = 700, family = f, ls = -0.03f, lh = 1.05f, tabular = true)
             }
             Box {

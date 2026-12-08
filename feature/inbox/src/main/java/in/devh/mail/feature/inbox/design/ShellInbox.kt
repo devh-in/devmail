@@ -43,7 +43,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 val dir = when (model.tab) { InboxTab.INBOX, InboxTab.UNIFIED -> "inbox"; else -> model.tabTitle.lowercase() }
                 DText("~/$dir", 22f, t.ink, weight = 800, family = mono)
                 DText(
-                    "${model.unreadCount} unread" + (if (synced != null) " · synced $synced" else ""),
+                    "${model.unreadCount} unread" + (if (model.isRefreshing) " · syncing..." else if (synced != null) " · synced $synced" else ""),
                     13f, t.dim, Modifier.padding(top = 4.dp), family = mono
                 )
             }
