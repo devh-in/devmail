@@ -128,7 +128,7 @@ private fun screensOf(st: CallUiState, media: LocalMedia): List<Tile> {
 /** Calls always use the dark scheme (dynamic colour, falling back to the brand scheme), whatever the app theme. */
 @Composable
 fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) =
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") { CallScreenContent(client, inPip, onClose) }
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreenContent(client, inPip, onClose) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
