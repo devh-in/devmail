@@ -44,8 +44,6 @@ import kotlinx.coroutines.launch
 import org.webrtc.EglBase
 import org.webrtc.VideoTrack
 
-private val Stage = Color(0xFF101514)
-private val TileBg = Color(0xFF1B2422)
 private val REACTIONS = listOf("👍", "👏", "😂", "❤️", "🎉", "🔥", "😮", "🤔", "🙏", "💯")
 
 @Composable
@@ -97,7 +95,7 @@ internal fun CameraDiag(media: LocalMedia, view: TextureVideoView?, modifier: Mo
             lastCap = cap; lastIn = vin; lastShown = shown
         }
     }
-    if (text.isNotEmpty()) Text(text, color = Color(0xFFFFD180), style = MaterialTheme.typography.labelSmall, modifier = modifier)
+    if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall, modifier = modifier)
 }
 
 private data class Tile(
@@ -125,8 +123,14 @@ private fun screensOf(st: CallUiState, media: LocalMedia): List<Tile> {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** Calls always use the dark scheme (dynamic colour, falling back to the brand scheme), whatever the app theme. */
 @Composable
-fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
+fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) =
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") { CallScreenContent(client, inPip, onClose) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
     val st by client.state.collectAsState()
     val context = LocalContext()
     val scope = rememberCoroutineScope()
@@ -141,9 +145,9 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
     }
 
     if (st.phase != Phase.In && st.phase != Phase.Connecting) {
-        Box(Modifier.fillMaxSize().background(Stage), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                Icon(Icons.Rounded.CallEnd, null, tint = Color.White, modifier = Modifier.size(48.dp))
+                Icon(Icons.Rounded.CallEnd, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(16.dp))
                 Text(
                     when (st.phase) {
@@ -151,7 +155,7 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
                         Phase.Kicked -> "You were removed from the call"
                         Phase.Replaced -> "You joined from another device"
                         else -> st.error.ifBlank { "Something went wrong" }
-                    }, color = Color.White, style = MaterialTheme.typography.titleMedium
+                    }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = onClose) { Text("Done") }
@@ -182,7 +186,7 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
     val tiles = remember(st.peers, st.local, st.hand, st.isHost, st.netQ, st.selfId) { tilesOf(st, client.media) }
     val screens = screensOf(st, client.media)
 
-    Box(Modifier.fillMaxSize().background(Stage)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         if (inPip) {
             val main = screens.firstOrNull() ?: tiles.firstOrNull { !it.self && it.camOn } ?: tiles.getOrNull(1) ?: tiles.first()
             TileView(main, client, Modifier.fillMaxSize(), compact = true)
@@ -193,13 +197,13 @@ fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
                 Stage(tiles, screens, st, client)
                 if (st.notice.isNotEmpty()) {
-                    Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.72f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
-                        Text(st.notice, color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
+                        Text(st.notice, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 }
                 if (!st.online) {
-                    Surface(shape = CircleShape, color = Color(0xFFB26A00), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
-                        Text(if (st.connectError.isNotBlank()) "Reconnecting… (${st.connectError})" else "Reconnecting…", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+                        Text(if (st.connectError.isNotBlank()) "Reconnecting… (${st.connectError})" else "Reconnecting…", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                     }
                 }
                 st.reactions.forEach { r -> key(r.key) { FloatingReaction(r.emoji, st.peers.firstOrNull { it.id == r.peer }?.name ?: if (r.peer == st.selfId) "You" else "", Modifier.align(Alignment.BottomCenter)) } }
@@ -234,30 +238,30 @@ private fun LocalContext(): Context = androidx.compose.ui.platform.LocalContext.
 private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFlip: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(st.title.ifBlank { "Call" }, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(st.title.ifBlank { "Call" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (st.phase == Phase.Connecting) "Connecting…" else "$elapsed · ${st.peers.size + 1} in call",
-                    color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.width(8.dp))
                 NetBars(st.netQ)
             }
         }
         if (st.recordingBy != null) {
-            Icon(Icons.Rounded.FiberManualRecord, "Recording", tint = Color(0xFFFF5252), modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.FiberManualRecord, "Recording", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        if (st.local.cam) IconButton(onClick = onFlip) { Icon(Icons.Rounded.FlipCameraAndroid, "Flip camera", tint = Color.White) }
-        IconButton(onClick = onPeople) { Icon(Icons.Rounded.Group, "People", tint = Color.White) }
+        if (st.local.cam) IconButton(onClick = onFlip) { Icon(Icons.Rounded.FlipCameraAndroid, "Flip camera", tint = MaterialTheme.colorScheme.onSurface) }
+        IconButton(onClick = onPeople) { Icon(Icons.Rounded.Group, "People", tint = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
 @Composable
 private fun NetBars(q: Int) {
-    val color = when (q) { 3 -> Color(0xFF4CAF50); 2 -> Color(0xFFFFC107); else -> Color(0xFFFF5252) }
+    val color = when (q) { 3 -> MaterialTheme.colorScheme.primary; 2 -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.error }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics { contentDescription = "Connection quality $q of 3" }) {
-        for (i in 1..3) Box(Modifier.width(3.dp).height((4 + i * 3).dp).background(if (q >= i) color else Color.White.copy(alpha = 0.25f), RoundedCornerShape(1.dp)))
+        for (i in 1..3) Box(Modifier.width(3.dp).height((4 + i * 3).dp).background(if (q >= i) color else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), RoundedCornerShape(1.dp)))
     }
 }
 
@@ -289,7 +293,7 @@ private fun Stage(tiles: List<Tile>, screens: List<Tile>, st: CallUiState, clien
             Column(Modifier.fillMaxSize()) {
                 HorizontalPager(pager, Modifier.weight(1f)) { Grid(pages[it], 2, client, rows = 3) }
                 if (pages.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
-                    repeat(pages.size) { i -> Box(Modifier.padding(3.dp).size(7.dp).background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.3f), CircleShape)) }
+                    repeat(pages.size) { i -> Box(Modifier.padding(3.dp).size(7.dp).background(if (i == pager.currentPage) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), CircleShape)) }
                 }
             }
         }
@@ -313,8 +317,8 @@ private fun Grid(tiles: List<Tile>, cols: Int, client: CallClient, rows: Int = (
 @Composable
 private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: Boolean = false) {
     Box(
-        modifier.clip(RoundedCornerShape(if (compact) 14.dp else 20.dp)).background(TileBg)
-            .then(if (t.speaking) Modifier.border(3.dp, Color(0xFF8FDCC4), RoundedCornerShape(if (compact) 14.dp else 20.dp)) else Modifier)
+        modifier.clip(RoundedCornerShape(if (compact) 12.dp else 18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(if (t.speaking) Modifier.border(3.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(if (compact) 12.dp else 18.dp)) else Modifier)
             .then(if (t.away) Modifier.alpha(0.5f) else Modifier)
     ) {
         if (t.camOn && t.track != null) {
@@ -326,16 +330,16 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
             }
         }
         Row(
-            Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 9.dp, vertical = 3.dp),
+            Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)).padding(horizontal = 9.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!t.micOn && !t.screen) { Icon(Icons.Rounded.MicOff, null, tint = Color(0xFFFF8A80), modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
-            Text(t.name, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (t.away) { Spacer(Modifier.width(4.dp)); Text("· away", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall) }
+            if (!t.micOn && !t.screen) { Icon(Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
+            Text(t.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (t.away) { Spacer(Modifier.width(4.dp)); Text("· away", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall) }
         }
         if (!compact && !t.self && t.netQ < 3) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { NetBars(t.netQ) }
-        if (t.hand) Surface(shape = CircleShape, color = Color(0xFFD9F36B), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-            Icon(Icons.Rounded.PanTool, "Hand raised", tint = Color.Black, modifier = Modifier.padding(5.dp).size(if (compact) 12.dp else 16.dp))
+        if (t.hand) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+            Icon(Icons.Rounded.PanTool, "Hand raised", tint = MaterialTheme.colorScheme.onTertiary, modifier = Modifier.padding(5.dp).size(if (compact) 12.dp else 16.dp))
         }
     }
 }
@@ -349,14 +353,14 @@ private fun FloatingReaction(emoji: String, name: String, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(emoji, fontSize = 40.sp)
-        if (name.isNotEmpty()) Text(name, color = Color.White, style = MaterialTheme.typography.labelSmall)
+        if (name.isNotEmpty()) Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
 private fun CtlButton(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, on: Boolean = true, danger: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
-    val bg = when { danger -> Color(0xFFE53935); on -> Color.White.copy(alpha = 0.14f); else -> Color.White }
-    val fg = if (!danger && !on) Color.Black else Color.White
+    val bg = when { danger -> MaterialTheme.colorScheme.error; on -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f); else -> MaterialTheme.colorScheme.onSurface }
+    val fg = if (danger) MaterialTheme.colorScheme.onError else if (!on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
     BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 9) "9+" else "$badge") } }) {
         FilledIconButton(onClick = onClick, colors = IconButtonDefaults.filledIconButtonColors(containerColor = bg, contentColor = fg), modifier = Modifier.size(52.dp)) {
             Icon(icon, desc)
@@ -476,7 +480,7 @@ private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean
             Text(name, style = MaterialTheme.typography.bodyLarge)
             if (isHost) Text("Host", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
-        if (hand) Icon(Icons.Rounded.PanTool, "Hand raised", tint = Color(0xFFD9F36B), modifier = Modifier.size(20.dp))
+        if (hand) Icon(Icons.Rounded.PanTool, "Hand raised", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         if (onKick != null || onRole != null) Box {

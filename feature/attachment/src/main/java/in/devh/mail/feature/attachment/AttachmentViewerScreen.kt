@@ -59,17 +59,21 @@ fun AttachmentViewerScreen(
 
         is AttachmentViewerState.Ready -> {
             when (s.category) {
-                AttachmentCategory.IMAGE -> PhotoViewerScreen(
-                    uri = s.uri,
-                    name = s.name,
-                    onBack = onBack
-                )
+                AttachmentCategory.IMAGE -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") {
+                    PhotoViewerScreen(
+                        uri = s.uri,
+                        name = s.name,
+                        onBack = onBack
+                    )
+                }
 
-                AttachmentCategory.VIDEO -> VideoPlayerScreen(
-                    uri = s.uri,
-                    name = s.name,
-                    onBack = onBack
-                )
+                AttachmentCategory.VIDEO -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") {
+                    VideoPlayerScreen(
+                        uri = s.uri,
+                        name = s.name,
+                        onBack = onBack
+                    )
+                }
 
                 AttachmentCategory.PDF -> PdfViewerScreen(
                     file = s.file,

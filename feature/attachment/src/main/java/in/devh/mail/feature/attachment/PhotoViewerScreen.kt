@@ -44,7 +44,7 @@ fun PhotoViewerScreen(
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
-    Box(modifier = Modifier.fillMaxSize().background(`in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         // Image — zoomable & pannable
         AsyncImage(
             model = uri,
@@ -81,7 +81,7 @@ fun PhotoViewerScreen(
             title = {
                 Text(
                     text = name,
-                    color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium
                 )
             },
@@ -90,12 +90,12 @@ fun PhotoViewerScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onInk
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink.copy(alpha = 0.72f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f)
             ),
             modifier = Modifier.zIndex(1f)
         )

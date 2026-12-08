@@ -54,7 +54,12 @@ internal fun fmtWhen(iso: String): String = runCatching {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) {
+fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) =
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") { MeetHostContent(accountKey, credentials, startLink, onBack) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val session = remember(accountKey) { DevhSession.of(context, accountKey, credentials) }
@@ -103,14 +108,9 @@ fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = onBack, shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(44.dp)
-                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.size(22.dp)) } }
-                    Spacer(Modifier.width(16.dp))
-                    Text("Meet", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    Spacer(Modifier.width(4.dp))
+                    `in`.devh.mail.ui.components.OverprintText("Meet", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
                     val u = user
                     if (u != null && u.orgs.size > 1) OrgPicker(u, session.activeOrg ?: u.orgs.first().id) { session.setActiveOrg(it); reload++ }
                     if (u != null) IconButton(onClick = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet."; } }) {
@@ -172,7 +172,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
     val ink = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Surface(shape = RoundedCornerShape(28.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Start or join a call", style = MaterialTheme.typography.headlineSmall, color = ink.onInk)
                     Spacer(Modifier.height(4.dp))
@@ -188,7 +188,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                                 creating = false
                             }
                         },
-                        enabled = !creating, shape = RoundedCornerShape(50),
+                        enabled = !creating, shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ink.highlight, contentColor = ink.onHighlight),
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                     ) { Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting", fontWeight = FontWeight.SemiBold) }
@@ -219,7 +219,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
             }
             loadError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(8.dp))
-            Text("YOUR ROOMS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+            Text("Your rooms", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         }
         val list = rooms
         when {
@@ -236,7 +236,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                         if (r.live > 0) {
                             Surface(shape = CircleShape, color = ink.highlight, contentColor = ink.onHighlight) {
                                 Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).background(Color(0xFF8FDCC4), CircleShape)); Spacer(Modifier.width(6.dp))
+                                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape)); Spacer(Modifier.width(6.dp))
                                     Text("${r.live} live", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -293,22 +293,22 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         if (need.isEmpty()) startPreview() else perms.launch(need.toTypedArray())
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF101514)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
-            Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface) }
+            Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B2422)), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
             if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize(), diag = media)
             else `in`.devh.mail.ui.components.AvatarCircle(photoUrl = null, displayName = info?.you ?: "You", size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)
-            camMsg?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.align(Alignment.TopCenter).padding(12.dp), style = MaterialTheme.typography.bodySmall) }
-            if (camDenied) Text("Camera access is off. You can still join with audio.", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp), style = MaterialTheme.typography.bodySmall)
+            camMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.TopCenter).padding(12.dp), style = MaterialTheme.typography.bodySmall) }
+            if (camDenied) Text("Camera access is off. You can still join with audio.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
-        error?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium) }
         info?.let {
             Text(
                 if (it.live > 0) "${it.live} ${if (it.live == 1) "person is" else "people are"} in the call" else "Nobody else is here yet",
-                color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
             )
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +329,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
             },
             enabled = info != null && !joining && error == null,
             shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9F36B), contentColor = Color(0xFF1A2300)),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp)
         ) { Text("Join now", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(16.dp))
@@ -340,7 +340,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
 private fun LobbyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onClick: () -> Unit) {
     FilledIconButton(
         onClick = onClick, modifier = Modifier.size(56.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (on) Color.White.copy(alpha = 0.16f) else Color.White, contentColor = if (on) Color.White else Color.Black)
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface, contentColor = if (on) MaterialTheme.colorScheme.onSurface else Color.Black)
     ) { Icon(icon, null) }
 }
 

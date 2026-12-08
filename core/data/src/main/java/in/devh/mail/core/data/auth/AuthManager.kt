@@ -65,6 +65,9 @@ class AuthManager(
     suspend fun pushToken(): String? =
         try { pushNotificationManager.currentToken() } catch (e: Exception) { null }
 
+    suspend fun pushTokenOrError(): Result<String> =
+        try { pushNotificationManager.tokenOrError() } catch (e: Exception) { Result.failure(e) }
+
     suspend fun registerPush(profile: UserProfile) {
         try { pushNotificationManager.registerForPushNotifications(profile) } catch (e: Exception) { android.util.Log.w(TAG, PUSH_REGISTRATION_FAILED, e) }
     }

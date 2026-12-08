@@ -79,7 +79,7 @@ fun PdfViewerScreen(
                 title = {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.titleMedium
                     )
                 },
                 navigationIcon = {
@@ -162,7 +162,7 @@ private fun PdfImageFallback(
                 title = {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.titleMedium
                     )
                 },
                 navigationIcon = {

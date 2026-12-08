@@ -34,6 +34,7 @@ internal data class BulkActionBarCallbacks(
     val onReportNotSpam: () -> Unit = {},
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BulkActionBar(
     currentTab: InboxTab,
@@ -77,25 +78,13 @@ internal fun BulkActionBar(
         )
     }
 
-    Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-        color = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.ink,
-        shadowElevation = 14.dp,
+    HorizontalFloatingToolbar(
+        expanded = true,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
         modifier = modifier
     ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            actions.forEach { action ->
-                BulkAction(
-                    icon = action.icon,
-                    label = action.label,
-                    onClick = action.onClick
-                )
-            }
+        actions.forEach { action ->
+            BulkAction(icon = action.icon, label = action.label, onClick = action.onClick)
         }
     }
 }
@@ -110,7 +99,6 @@ private fun BulkAction(
         Icon(
             icon,
             contentDescription = label,
-            tint = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.onInk,
             modifier = Modifier.size(24.dp)
         )
     }

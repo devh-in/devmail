@@ -39,7 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 
-/** Sign in with a full email address and password. Server addresses are fixed in ImapAccountConfig. */
+/** Sign in with a full email address and password. Server addresses are fixed in [ImapAccountConfig]. */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ImapSetupScreen(
@@ -68,9 +68,9 @@ fun ImapSetupScreen(
         if (state is ImapTestState.Verified) viewModel.startInitialSync(onSetupComplete)
     }
 
-    val inkColor = Color(0xFF0A0E0D)
-    val onInk = Color(0xFFEFF2EE)
-    val citron = Color(0xFFD9F36B)
+    val inkColor = MaterialTheme.colorScheme.primary
+    val onInk = MaterialTheme.colorScheme.onPrimary
+    val citron = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.highlight
     val fieldColors = TextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -86,7 +86,7 @@ fun ImapSetupScreen(
         Modifier
             .fillMaxSize()
             .background(inkColor)
-            .background(Brush.radialGradient(listOf(Color(0xFF0E7A66).copy(alpha = 0.40f), Color.Transparent), center = Offset(200f, 120f), radius = 900f))
+
     ) {
         Column(Modifier.fillMaxSize().imePadding()) {
             // Ink hero: brand, serif greeting, back affordance.
@@ -101,9 +101,12 @@ fun ImapSetupScreen(
                     BrandTile(size = 44.dp)
                 }
                 Spacer(Modifier.height(20.dp))
-                Text("Welcome back.", style = MaterialTheme.typography.displayMedium, color = onInk)
+                Box {
+                    Text("Welcome back.", style = MaterialTheme.typography.displayMedium, color = citron, modifier = Modifier.offset(x = 3.dp, y = 2.dp))
+                    Text("Welcome back.", style = MaterialTheme.typography.displayMedium, color = onInk)
+                }
                 Spacer(Modifier.height(8.dp))
-                Text("Sign in to your Devmail address.", style = MaterialTheme.typography.bodyLarge, color = onInk.copy(alpha = 0.66f))
+                Text("Sign in to your Devmail account.", style = MaterialTheme.typography.bodyLarge, color = onInk.copy(alpha = 0.66f))
                 Spacer(Modifier.height(28.dp))
             }
 
@@ -112,7 +115,7 @@ fun ImapSetupScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(MaterialTheme.colorScheme.background)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
@@ -121,7 +124,7 @@ fun ImapSetupScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("EMAIL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    Text("Email address", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                     TextField(
                         value = username,
                         onValueChange = viewModel::setUsername,
@@ -141,7 +144,7 @@ fun ImapSetupScreen(
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PASSWORD", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    Text("Password", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                     TextField(
                         value = password,
                         onValueChange = viewModel::setPassword,
@@ -191,13 +194,13 @@ fun ImapSetupScreen(
                 Button(
                     onClick = submit,
                     enabled = canSubmit,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = inkColor, contentColor = citron,
+                        containerColor = inkColor, contentColor = onInk,
                         disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
-                    modifier = Modifier.fillMaxWidth().height(60.dp)
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
                 ) { Text(if (busy) "Connecting\u2026" else "Sign in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {

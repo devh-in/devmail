@@ -224,14 +224,15 @@ internal fun NotificationSettingsScreen(
                 subtitle = "This device's push token",
                 onClick = {
                     scope.launch {
-                        val token = authManager.pushToken()
-                        if (token.isNullOrBlank()) {
-                            Toast.makeText(context, "No FCM token on this device", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("FCM token", token))
-                            Toast.makeText(context, "FCM token copied", Toast.LENGTH_SHORT).show()
-                        }
+                        authManager.pushTokenOrError()
+                            .onSuccess { token ->
+                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("FCM token", token))
+                                Toast.makeText(context, "FCM token copied", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { e ->
+                                Toast.makeText(context, "No FCM token: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                            }
                     }
                 }
             )

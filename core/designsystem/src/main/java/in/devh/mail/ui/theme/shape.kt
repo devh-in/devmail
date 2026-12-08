@@ -51,11 +51,15 @@ fun getDevmailShapes(style: String): Shapes = when (style.uppercase()) {
         large      = RoundedCornerShape(32.dp),
         extraLarge = RoundedCornerShape(48.dp),
     )
+    // M3 Expressive shape scale.
     else -> Shapes(
-        extraSmall = RoundedCornerShape(8.dp),
-        small      = RoundedCornerShape(12.dp),
-        medium     = RoundedCornerShape(18.dp),
-        large      = RoundedCornerShape(26.dp),
-        extraLarge = RoundedCornerShape(36.dp),
+        extraSmall = RoundedCornerShape(4.dp),
+        small      = RoundedCornerShape(8.dp),
+        medium     = RoundedCornerShape(12.dp),
+        large      = RoundedCornerShape(16.dp),
+        largeIncreased = RoundedCornerShape(20.dp),
+        extraLarge = RoundedCornerShape(28.dp),
+        extraLargeIncreased = RoundedCornerShape(32.dp),
+        extraExtraLarge = RoundedCornerShape(48.dp),
     )
 }

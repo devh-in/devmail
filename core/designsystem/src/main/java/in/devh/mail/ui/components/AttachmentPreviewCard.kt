@@ -300,11 +300,15 @@ private fun CategoryIconTile(
 
 // ─── Icon + colour mapping ────────────────────────────────────────────────────
 
-private fun categoryIconAndColor(category: AttachmentCategory): Pair<ImageVector, Color> = when (category) {
-    AttachmentCategory.IMAGE -> Icons.Rounded.Image to Color(0xFF4CAF50)
-    AttachmentCategory.VIDEO -> Icons.Rounded.VideoFile to Color(0xFFE53935)
-    AttachmentCategory.PDF -> Icons.Rounded.PictureAsPdf to Color(0xFFE53935)
-    AttachmentCategory.ARCHIVE -> Icons.Rounded.FolderZip to Color(0xFFFF9800)
-    AttachmentCategory.CODE -> Icons.Rounded.Description to Color(0xFF2196F3)
-    AttachmentCategory.UNKNOWN -> Icons.Rounded.AttachFile to Color(0xFF9E9E9E)
+@Composable
+private fun categoryIconAndColor(category: AttachmentCategory): Pair<ImageVector, Color> {
+    val c = androidx.compose.material3.MaterialTheme.colorScheme
+    return when (category) {
+        AttachmentCategory.IMAGE -> Icons.Rounded.Image to c.tertiary
+        AttachmentCategory.VIDEO -> Icons.Rounded.VideoFile to c.error
+        AttachmentCategory.PDF -> Icons.Rounded.PictureAsPdf to c.error
+        AttachmentCategory.ARCHIVE -> Icons.Rounded.FolderZip to c.secondary
+        AttachmentCategory.CODE -> Icons.Rounded.Description to c.primary
+        AttachmentCategory.UNKNOWN -> Icons.Rounded.AttachFile to c.outline
+    }
 }

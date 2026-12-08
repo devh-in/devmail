@@ -66,6 +66,17 @@ class PushNotificationManagerImpl @Inject constructor(
             .onFailure { Log.w(TAG, "No FCM token (non-fatal)", it) }
             .getOrNull()
 
+    override suspend fun tokenOrError(): Result<String> {
+        val options = runCatching { com.google.firebase.FirebaseApp.getInstance().options }.getOrNull()
+            ?: return Result.failure(IllegalStateException("Firebase is not initialised (missing google-services.json)"))
+        if (options.apiKey.contains("placeholder", ignoreCase = true) || options.projectId?.contains("placeholder", ignoreCase = true) == true) {
+            return Result.failure(IllegalStateException("This build uses a placeholder Firebase config; rebuild with the project's real google-services.json"))
+        }
+        return runCatching { FirebaseMessaging.getInstance().token.await() }
+            .mapCatching { it.takeIf { t -> t.isNotBlank() } ?: error("Firebase returned an empty token") }
+            .onFailure { Log.w(TAG, "FCM token failed", it) }
+    }
+
     /** Re-register every account on app start, so the backend always has the current token. */
     suspend fun registerAll() {
         accountManager.getAccounts().forEach { registerForPushNotifications(it) }

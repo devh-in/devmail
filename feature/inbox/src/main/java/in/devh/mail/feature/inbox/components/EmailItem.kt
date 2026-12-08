@@ -47,6 +47,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.graphics.shapes.toPath
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,18 +130,6 @@ fun EmailItem(
                     )
                 }
             )
-            .drawBehind {
-                // Unread rail: a slim rounded bar hugging the left edge.
-                if (isUnread) {
-                    val h = size.height * 0.5f
-                    drawRoundRect(
-                        color = accent,
-                        topLeft = Offset(0f, (size.height - h) / 2f),
-                        size = Size(4.dp.toPx(), h),
-                        cornerRadius = CornerRadius(2.dp.toPx())
-                    )
-                }
-            }
             .padding(start = 20.dp, end = 20.dp, top = verticalPad, bottom = verticalPad),
         verticalAlignment = Alignment.Top
     ) {
@@ -156,7 +148,7 @@ fun EmailItem(
             modifier = Modifier.padding(top = 2.dp)
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EmailItemSenderInfo(thread = thread, isUnread = isUnread, use24HourTime = use24HourTime)
             EmailItemSubject(thread = thread, isUnread = isUnread)
             if (showSnippet) {
@@ -170,9 +162,13 @@ fun EmailItem(
 private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24HourTime: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (isUnread) {
+            `in`.devh.mail.ui.components.OverprintDot(size = 14.dp)
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         Text(
             text = displayName(thread.from),
             style = MaterialTheme.typography.titleSmall,
@@ -248,13 +244,22 @@ private fun SenderAvatar(
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val hue = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val avatarBg = Color.hsl(hue, 0.32f, if (dark) 0.24f else 0.88f)
-    val avatarFg = Color.hsl(hue, 0.5f, if (dark) 0.84f else 0.24f)
+    val scheme = MaterialTheme.colorScheme
+    val pick = (seed.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 3).toInt()
+    val (avatarBg, avatarFg) = when (pick) {
+        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+        1 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        else -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    }
     val ink = DevmailTheme.extendedColors
-    val shape = RoundedCornerShape(16.dp)
-    val bg by animateColorAsState(if (isBulkMode && isSelected) ink.ink else avatarBg, label = "avatarBg")
+    // Shape morph: circle at rest, scalloped cookie while selected.
+    val selected = isBulkMode && isSelected
+    val morphProgress by animateFloatAsState(
+        if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "avatarMorph"
+    )
+    val shape = remember { avatarMorphShape() }
+    shape.progress = morphProgress
+    val bg by animateColorAsState(if (selected) scheme.primary else avatarBg, label = "avatarBg")
     Box(
         modifier = modifier
             .size(48.dp)
@@ -266,7 +271,7 @@ private fun SenderAvatar(
         AnimatedVisibility(visible = !isBulkMode, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             Text(
                 text = senderInitial,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = avatarFg
             )
         }
@@ -275,7 +280,7 @@ private fun SenderAvatar(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected",
-                    tint = ink.highlight,
+                    tint = scheme.onPrimary,
                     modifier = Modifier.size(26.dp)
                 )
             } else {
@@ -316,3 +321,18 @@ private fun formatTimestamp(epochMillis: Long, use24HourTime: Boolean): String {
             fullDateFormatter.format(zdt)
     }
 }
+
+/** A Shape that morphs from a circle to a 9-sided cookie as [progress] goes 0 to 1. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+private class AvatarMorphShape(private val morph: androidx.graphics.shapes.Morph) : androidx.compose.ui.graphics.Shape {
+    var progress by mutableFloatStateOf(0f)
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val m = android.graphics.Matrix().apply { setScale(size.width, size.height) }
+        val android = morph.toPath(progress.coerceIn(0f, 1f)).also { it.transform(m) }
+        return androidx.compose.ui.graphics.Outline.Generic(android.asComposePath())
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+private fun avatarMorphShape(): AvatarMorphShape =
+    AvatarMorphShape(androidx.graphics.shapes.Morph(androidx.compose.material3.MaterialShapes.Circle, androidx.compose.material3.MaterialShapes.Cookie9Sided))
