@@ -1138,7 +1138,7 @@ private fun ComposeBodyEditor(
                     }, "Android")
                     val html = buildString {
                         append("""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0"><style>
-                            body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;margin:12px 16px;padding:0;color:$bodyTextColor;background:transparent;min-height:280px;word-break:break-word;overflow-wrap:break-word;}
+                            body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;margin:12px 16px;padding:0;color:$bodyTextColor;background:transparent;min-height:280px;word-break:break-word;overflow-wrap:break-word;} ol,ul{margin:4px 0;padding-left:22px;} blockquote{margin:4px 0;padding-left:10px;border-left:2px solid #888;}
                         </style></head><body contenteditable="true">""")
                         if (initialBody.isNotEmpty()) append(initialBody)
                         append("""</body></html>""")

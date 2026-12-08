@@ -1150,7 +1150,7 @@ class EmailRepository(
             subject = subject.takeIf { it.isNotBlank() } ?: "(No subject)",
             from = "Me",
             fromEmail = accountManager.getAccounts().find { it.id == accountId }?.email ?: "",
-            snippet = body.take(100),
+            snippet = body.replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), " ").replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace(Regex("\\s+"), " ").trim().take(100),
             date = now,
             messageCount = 1,
             isRead = true,
