@@ -3,6 +3,8 @@ package `in`.devh.mail.feature.calls
 import `in`.devh.mail.ui.design.press
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,11 +98,14 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
 
             // ── schedule ──
-            item { SectionHeader("Schedule") { if (isHost) TextButton({ dialog = "schedule" }) { Icon(Icons.Rounded.Add, null); Text("Schedule") } } }
+            item { SectionHeader("Schedule") { if (isHost) SectionAction("schedule", Icons.Rounded.Add) { dialog = "schedule" } } }
             val upcoming = r.meetings.filter { !it.cancelled }
             if (upcoming.isEmpty()) item { Muted("No scheduled meetings") }
             items(upcoming, key = { it.id }) { m ->
-                ListItem(
+                val dk = `in`.devh.mail.ui.design.rememberDK()
+                if (dk != null) DRow(dk, m.title.ifBlank { r.summary.title }, "${fmtWhen(m.startsAt)} · ${m.durationMin} min" + if (m.notes.isNotBlank()) "\n${m.notes}" else "", "◷", null) {
+                    if (isHost) DAct(dk, "cancel") { run({ api.cancelMeeting(roomId, m.id, notify = true, whenText = fmtWhen(m.startsAt)) }) { room = it } }
+                } else ListItem(
                     headlineContent = { Text(m.title.ifBlank { r.summary.title }) },
                     supportingContent = { Text("${fmtWhen(m.startsAt)} · ${m.durationMin} min" + if (m.notes.isNotBlank()) "\n${m.notes}" else "") },
                     leadingContent = { Icon(Icons.Rounded.Event, null) },
@@ -109,14 +114,16 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
             }
 
             // ── people ──
-            item { SectionHeader("People (${r.members.size})") { if (isHost) TextButton({ dialog = "add" }) { Icon(Icons.Rounded.PersonAdd, null); Text("Add") } } }
+            item { SectionHeader("People (${r.members.size})") { if (isHost) SectionAction("add", Icons.Rounded.PersonAdd) { dialog = "add" } } }
             items(r.members, key = { it.id }) { mem -> MemberRow(mem, isHost, roomId, api, r.url, onUpdate = { room = it }, onError = { error = it }) }
 
             // ── history ──
             item { SectionHeader("Recent calls") {} }
             if (r.calls.isEmpty()) item { Muted("No calls yet") }
             items(r.calls, key = { it.id }) { c ->
-                ListItem(
+                val dk = `in`.devh.mail.ui.design.rememberDK()
+                if (dk != null) DRow(dk, fmtWhen(c.started), "${c.participants.joinToString(", ").ifBlank { "—" }} · peak ${c.peak}", "↺", Modifier.clickable { run({ api.callChat(roomId, c.id) }) { chatLog = fmtWhen(c.started) to it } }) {}
+                else ListItem(
                     headlineContent = { Text(fmtWhen(c.started)) },
                     supportingContent = { Text("${c.participants.joinToString(", ").ifBlank { "—" }} · peak ${c.peak}") },
                     leadingContent = { Icon(Icons.Rounded.History, null) },
@@ -157,6 +164,56 @@ private fun SectionHeader(text: String, trailing: @Composable () -> Unit) {
     }
 }
 
+
+@Composable
+private fun MemberMenu(open: Boolean, dismiss: () -> Unit, m: Member, roomId: String, api: CallsApi, url: String, context: android.content.Context, act: (suspend () -> RoomDetail) -> Unit) {
+    `in`.devh.mail.ui.design.DevmailMenu(open, dismiss) {
+                        DropdownMenuItem({ Text(if (m.role == "host") "Make member" else "Make host") }, onClick = { dismiss(); act { api.setMemberRole(roomId, m.id, if (m.role == "host") "member" else "host") } })
+                        if (m.kind == "external") {
+                            DropdownMenuItem({ Text("Resend invite") }, onClick = { dismiss(); act { api.inviteMember(roomId, m.id) } })
+                            DropdownMenuItem({ Text("New guest code") }, onClick = { dismiss(); act { api.newMemberCode(roomId, m.id) } })
+                            m.code?.let { c -> DropdownMenuItem({ Text("Share guest link") }, onClick = {
+                                dismiss()
+                                val link = "https://calls.devh.in/j/${url.substringAfterLast('/')}#$c"
+                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share guest link"))
+                            }) }
+                        }
+                        DropdownMenuItem({ Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { dismiss(); act { api.removeMember(roomId, m.id) } })
+                    }
+}
+
+@Composable
+private fun SectionAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk == null) TextButton(onClick) { Icon(icon, null); Text(label.replaceFirstChar { it.uppercase() }) }
+    else DAct(dk, if (dk.sharp) ":$label" else "+ ${label.replaceFirstChar { it.uppercase() }}", onClick)
+}
+
+@Composable
+private fun DAct(dk: `in`.devh.mail.ui.design.DK, label: String, onClick: () -> Unit) {
+    `in`.devh.mail.ui.design.DText(label, 13f, dk.t.acc.takeIf { dk.sharp } ?: dk.fg, Modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 12.dp), weight = 700, family = dk.family)
+}
+
+/** One list row in the active design: glyph or initial, title, sub line, trailing actions, hairline under it. */
+@Composable
+private fun DRow(dk: `in`.devh.mail.ui.design.DK, title: String, sub: String, lead: String, modifier: Modifier?, avatar: Boolean = false, trailing: @Composable RowScope.() -> Unit) {
+    val t = dk.t
+    Column((modifier ?: Modifier).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (dk.sharp) `in`.devh.mail.ui.design.DText(if (avatar) ">" else lead, 14f, t.acc, Modifier.width(14.dp), weight = 800, family = dk.family)
+            else Box(Modifier.size(38.dp).background(if (avatar) dk.action else t.line, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                `in`.devh.mail.ui.design.DText(lead, 15f, if (avatar) dk.onAction else dk.fg, weight = 700, family = dk.family)
+            }
+            Column(Modifier.weight(1f)) {
+                `in`.devh.mail.ui.design.DText(title, 15f, dk.fg, weight = 700, family = dk.family, maxLines = 1)
+                `in`.devh.mail.ui.design.DText(sub, 13f, dk.dim, family = dk.family)
+            }
+            trailing()
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+    }
+}
+
 @Composable private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
@@ -165,6 +222,17 @@ private fun MemberRow(m: Member, isHost: Boolean, roomId: String, api: CallsApi,
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     fun act(block: suspend () -> RoomDetail) { scope.launch { runCatching { block() }.fold({ onUpdate(it) }, { onError(it.message) }) } }
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        DRow(dk, m.name.ifBlank { m.email }, m.email + if (m.kind == "external") " · guest" else "", m.name.ifBlank { m.email }.take(1).uppercase(), null, avatar = true) {
+            if (m.role == "host") `in`.devh.mail.ui.design.DText(if (dk.sharp) "host" else "Host", 12f, dk.t.acc, weight = 700, family = dk.family)
+            if (isHost) Box {
+                DAct(dk, if (dk.sharp) "[:]" else "⋯") { menu = true }
+                MemberMenu(menu, { menu = false }, m, roomId, api, url, context) { block -> act(block) }
+            }
+        }
+        return
+    }
     ListItem(
         headlineContent = { Text(m.name.ifBlank { m.email }) },
         supportingContent = { Text(m.email + if (m.kind == "external") " · guest" else "") },
@@ -174,19 +242,7 @@ private fun MemberRow(m: Member, isHost: Boolean, roomId: String, api: CallsApi,
                 if (m.role == "host") Text("Host", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 if (isHost) Box {
                     IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
-                    `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(if (m.role == "host") "Make member" else "Make host") }, onClick = { menu = false; act { api.setMemberRole(roomId, m.id, if (m.role == "host") "member" else "host") } })
-                        if (m.kind == "external") {
-                            DropdownMenuItem({ Text("Resend invite") }, onClick = { menu = false; act { api.inviteMember(roomId, m.id) } })
-                            DropdownMenuItem({ Text("New guest code") }, onClick = { menu = false; act { api.newMemberCode(roomId, m.id) } })
-                            m.code?.let { c -> DropdownMenuItem({ Text("Share guest link") }, onClick = {
-                                menu = false
-                                val link = "https://calls.devh.in/j/${url.substringAfterLast('/')}#$c"
-                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share guest link"))
-                            }) }
-                        }
-                        DropdownMenuItem({ Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; act { api.removeMember(roomId, m.id) } })
-                    }
+                    MemberMenu(menu, { menu = false }, m, roomId, api, url, context) { block -> act(block) }
                 }
             }
         }
