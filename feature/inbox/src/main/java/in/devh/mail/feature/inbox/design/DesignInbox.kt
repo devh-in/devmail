@@ -84,8 +84,6 @@ internal class DesignInboxActions(
 
 // ── shared helpers ────────────────────────────────────────────────────────────────────────────
 
-internal val tnum = "tnum"
-
 internal fun senderName(from: String): String {
     val m = Regex("^\\s*\"?([^\"<]+?)\"?\\s*<").find(from)
     val n = m?.groupValues?.get(1)?.trim()
@@ -110,49 +108,6 @@ internal fun dayLabel(millis: Long, use24: Boolean): String {
 }
 
 internal fun initials(email: String?): String = (email ?: "").substringBefore('@').take(2).ifBlank { "x" }
-
-@Composable
-internal fun DText(
-    text: String, size: Float, color: Color, modifier: Modifier = Modifier,
-    weight: Int = 400, family: FontFamily? = null, ls: Float = 0f, lh: Float = 0f,
-    maxLines: Int = Int.MAX_VALUE, tabular: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null,
-) {
-    Text(
-        text, modifier = modifier, color = color, maxLines = maxLines,
-        overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
-        textAlign = align,
-        style = TextStyle(
-            fontFamily = family, fontWeight = FontWeight(weight), fontSize = size.sp,
-            letterSpacing = (ls * size).sp,
-            lineHeight = if (lh > 0f) (lh * size).sp else TextUnit.Unspecified,
-            fontFeatureSettings = if (tabular) tnum else null,
-            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-        )
-    )
-}
-
-internal fun Modifier.press(onClick: () -> Unit, label: String? = null, onLong: (() -> Unit)? = null): Modifier =
-    this.combinedClickable(onClick = onClick, onLongClick = onLong).let { if (label != null) it.semantics { contentDescription = label } else it }
-
-private fun Modifier.borderTop(w: Dp, c: Color) = this.drawLine(c, w, top = true)
-private fun Modifier.borderBottom(w: Dp, c: Color) = this.drawLine(c, w, top = false)
-private fun Modifier.borderLeft(w: Dp, c: Color) = this.drawVLine(c, w, left = true)
-private fun Modifier.borderRight(w: Dp, c: Color) = this.drawVLine(c, w, left = false)
-
-private fun Modifier.drawLine(c: Color, w: Dp, top: Boolean) = this.then(Modifier.drawBehind {
-    val h = w.toPx()
-    drawRect(c, androidx.compose.ui.geometry.Offset(0f, if (top) 0f else size.height - h), androidx.compose.ui.geometry.Size(size.width, h))
-})
-
-private fun Modifier.drawVLine(c: Color, w: Dp, left: Boolean) = this.then(Modifier.drawBehind {
-    val wd = w.toPx()
-    drawRect(c, androidx.compose.ui.geometry.Offset(if (left) 0f else size.width - wd, 0f), androidx.compose.ui.geometry.Size(wd, size.height))
-})
-
-internal fun Modifier.bTop(w: Dp, c: Color) = borderTop(w, c)
-internal fun Modifier.bBottom(w: Dp, c: Color) = borderBottom(w, c)
-internal fun Modifier.bLeft(w: Dp, c: Color) = borderLeft(w, c)
-internal fun Modifier.bRight(w: Dp, c: Color) = borderRight(w, c)
 
 @Composable
 internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignInboxModel, actions: DesignInboxActions, extra: List<Pair<String, () -> Unit>> = emptyList()) {

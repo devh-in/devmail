@@ -176,13 +176,45 @@ fun EmailDetailScreen(
         kotlinx.coroutines.delay(260)
         transitionDone = true
     }
+    val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val designed = designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL
+    val readerModel: ReaderModel? = if (designed) {
+        val ok = state as? EmailDetailState.Success
+        val latest = ok?.emails?.lastOrNull()
+        val me = currentUserEmail
+        fun clean(l: String) = l.split(",").map { it.trim() }.filter { it.isNotBlank() && !it.contains(me, ignoreCase = true) }
+        val others = latest?.let { l -> (listOf(l.fromEmail) + clean(l.to) + clean(l.cc)).filter { it.isNotBlank() && !it.equals(me, ignoreCase = true) }.distinct().joinToString(", ") }.orEmpty()
+        val replyTo = ok?.emails?.lastOrNull { it.fromEmail.isNotBlank() && !it.fromEmail.equals(me, ignoreCase = true) }?.fromEmail ?: latest?.to.orEmpty()
+        ReaderModel(
+            subject = latest?.subject?.ifBlank { "(no subject)" } ?: "",
+            fromName = latest?.let { displayName(it.from) } ?: "",
+            fromEmail = latest?.fromEmail.orEmpty(),
+            to = latest?.to.orEmpty(),
+            dateMillis = latest?.date ?: System.currentTimeMillis(),
+            messageCount = ok?.emails?.size ?: 1,
+            attachmentCount = ok?.emails?.sumOf { it.attachments.size } ?: 0,
+            starred = isStarred, use24 = use24HourTime,
+            onBack = onBack, onStar = { viewModel.toggleStar() },
+            onArchive = { viewModel.archiveThread(onComplete = { onBack() }) },
+            onTrash = { viewModel.trashThread(onComplete = { onBack() }) },
+            onUnread = { viewModel.markUnread(onComplete = { onBack() }) },
+            onReply = { latest?.let { onReply(replyTo, it.subject, it.body, it.threadId, it.id) } },
+            onReplyAll = { latest?.let { onReply(others.ifBlank { replyTo }, it.subject, it.body, it.threadId, it.id) } },
+            onForward = { latest?.let { onForward(it.subject, it.body, it.threadId, it.id) } },
+            onSnooze = { viewModel.snoozeThread(it, onComplete = { onBack() }) },
+        )
+    } else null
+    val designDark = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val dt = if (designed) androidx.compose.runtime.remember(designStyle, designDark) { `in`.devh.mail.ui.design.designTokens(designStyle, designDark) } else null
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (dt != null) (if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DECK) dt.card else dt.bg) else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+            top = if (designed) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
         ),
+        bottomBar = { if (readerModel != null && dt != null) DesignReaderBottom(designStyle, dt, readerModel) },
         topBar = {
+            if (readerModel != null && dt != null) { DesignReaderTop(designStyle, dt, readerModel); return@Scaffold }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

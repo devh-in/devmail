@@ -509,14 +509,38 @@ fun ComposeScreen(
             }
         )
     }
+    val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val designed = designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL
+    val designDark = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val dt = remember(designStyle, designDark) { `in`.devh.mail.ui.design.designTokens(designStyle, designDark) }
+    var designShowCc by remember { mutableStateOf(false) }
+    var dayPick by remember { mutableStateOf<Long?>(null) }
+    var designTemplates by remember { mutableStateOf(false) }
+    val templatesForDesign by viewModel.templatesFlow.collectAsState(initial = emptyList())
+    if (designTemplates) {
+        TemplatesModal(templates = templatesForDesign, onDismiss = { designTemplates = false }, onApply = { subj, body -> viewModel.applyTemplate(subj, body) })
+    }
+    val chrome = ComposeChrome(
+        title = when (state.mode) { ComposeMode.NEW -> "New message"; ComposeMode.REPLY -> "Replying to"; ComposeMode.FORWARD -> "Forwarding" },
+        to = state.to, onTo = viewModel::updateTo, toEnabled = state.mode != ComposeMode.REPLY,
+        cc = state.cc, onCc = viewModel::updateCc, bcc = state.bcc, onBcc = viewModel::updateBcc,
+        subject = state.subject, onSubject = viewModel::updateSubject,
+        canSend = canSend, sending = state.isSending, use24 = use24HourTime, attachmentCount = state.attachments.size,
+        scheduledAt = state.scheduledAt,
+        onClose = handleBack, onTemplates = { designTemplates = true }, onSchedulePicker = { viewModel.showSchedulePicker() },
+        onSchedule = { millis -> viewModel.scheduleSend(millis) },
+        onAttach = { showAttachmentPicker = true }, onDrafts = { showDrafts = true },
+        onSend = { withLatestBody { viewModel.send() } },
+    )
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (designed) (if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DECK) dt.card else dt.bg) else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+            top = if (designed) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
         ),
         topBar = {
+            if (designed) { DesignComposeTop(designStyle, dt, chrome); return@Scaffold }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -541,6 +565,7 @@ fun ComposeScreen(
             }
         },
         bottomBar = {
+            if (designed) { DesignComposeBottom(designStyle, dt, chrome, dayPick); return@Scaffold }
             ComposeBottomBar(
                 isSending = state.isSending,
                 isSent = state.isSent,
@@ -569,7 +594,19 @@ fun ComposeScreen(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
         ) {
-            ComposeTextField(
+            if (designed) {
+                if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DAY) DayLandsAt(dt, chrome, dayPick ?: state.scheduledAt) { dayPick = it }
+                DesignComposeFields(designStyle, dt, chrome, designShowCc) { designShowCc = !designShowCc }
+                FromFieldSection(
+                    state = state,
+                    onToggleCcBcc = { designShowCc = !designShowCc },
+                    onSelectAlias = { viewModel.selectAlias(it) },
+                    onSelectAccount = { viewModel.selectAccount(it) },
+                    onToggleFromDropdown = { viewModel.toggleFromDropdown() },
+                    onDismissFromDropdown = { viewModel.dismissFromDropdown() }
+                )
+            }
+            if (!designed) ComposeTextField(
                 value = state.to,
                 onValueChange = viewModel::updateTo,
                 label = "To",
@@ -582,6 +619,7 @@ fun ComposeScreen(
                 suggestions = suggestions,
                 onSelectContact = { viewModel.selectSuggestion(it) }
             )
+            if (!designed) {
             var showCcBcc by remember { androidx.compose.runtime.mutableStateOf(false) }
             // From field with alias selector
             HorizontalDivider(
@@ -620,6 +658,7 @@ fun ComposeScreen(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
+            }
             AnimatedVisibility(visible = state.attachments.isNotEmpty()) {
                 LazyRow(
                     modifier = Modifier

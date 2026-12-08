@@ -68,6 +68,19 @@ fun ImapSetupScreen(
         if (state is ImapTestState.Verified) viewModel.startInitialSync(onSetupComplete)
     }
 
+    val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    if (designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
+        DesignSignIn(
+            designStyle,
+            SignInModel(
+                username = username, password = password, busy = busy,
+                error = (state as? ImapTestState.Error)?.message, canSubmit = canSubmit,
+                onUsername = viewModel::setUsername, onPassword = viewModel::setPassword, onSubmit = submit, onBack = onBack,
+            )
+        )
+        return
+    }
+
     val inkColor = MaterialTheme.colorScheme.primary
     val onInk = MaterialTheme.colorScheme.onPrimary
     val citron = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.highlight

@@ -340,6 +340,15 @@ class EmailDetailViewModel @Inject constructor(
         }
     }
 
+    fun snoozeThread(untilMillis: Long, onComplete: () -> Unit) {
+        val currentId = _threadId.value
+        if (currentId.isEmpty()) return
+        viewModelScope.launch {
+            repository.snoozeThread(currentId, untilMillis, accountId)
+            withContext(Dispatchers.Main) { onComplete() }
+        }
+    }
+
     fun archiveThread(onComplete: () -> Unit) {
         val currentId = _threadId.value
         if (currentId.isEmpty()) return

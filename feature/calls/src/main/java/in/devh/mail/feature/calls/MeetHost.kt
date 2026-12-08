@@ -101,7 +101,9 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     when (val r = route) {
         is Route.Lobby -> LobbyScreen(api, r, onBack = { route = Route.Home })
         is Route.Room -> RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) })
-        Route.Home -> Scaffold(
+        Route.Home -> if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && user != null && authError == null) {
+            DesignMeetHomeHost(api, reload, user, session, onBack, onRoom = { route = Route.Room(it.id) }, onJoin = { code, title -> route = Route.Lobby(code, title) }, onSignOut = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } }, onOrg = { session.setActiveOrg(it); reload++ })
+        } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 Row(
@@ -293,9 +295,17 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
         if (need.isEmpty()) startPreview() else perms.launch(need.toTypedArray())
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).statusBarsPadding().navigationBarsPadding()) {
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val dtk = remember(ds, dd) { `in`.devh.mail.ui.design.designTokens(ds, dd) }
+    val lobbyBg = when (ds) {
+        `in`.devh.mail.ui.design.DesignStyle.DAY -> dtk.ev
+        `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> MaterialTheme.colorScheme.surfaceContainerLowest
+        else -> dtk.bg
+    }
+    Column(Modifier.fillMaxSize().background(lobbyBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = if (ds == `in`.devh.mail.ui.design.DesignStyle.DAY) dtk.evInk else MaterialTheme.colorScheme.onSurface) }
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
@@ -328,8 +338,13 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
                 CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
             },
             enabled = info != null && !joining && error == null,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
+            shape = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB || ds == `in`.devh.mail.ui.design.DesignStyle.SHELL) RoundedCornerShape(0.dp) else RoundedCornerShape(50),
+            colors = when (ds) {
+                `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary)
+                `in`.devh.mail.ui.design.DesignStyle.DAY -> ButtonDefaults.buttonColors(containerColor = dtk.evInk, contentColor = dtk.ev)
+                `in`.devh.mail.ui.design.DesignStyle.DECK -> ButtonDefaults.buttonColors(containerColor = dtk.onBg, contentColor = dtk.bg)
+                else -> ButtonDefaults.buttonColors(containerColor = dtk.acc, contentColor = dtk.accInk)
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp)
         ) { Text("Join now", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(16.dp))
@@ -345,3 +360,41 @@ private fun LobbyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, o
 }
 
 
+
+
+/** Design versions of the Meet home: same data and actions as [MeetHome], different skin. */
+@Composable
+private fun DesignMeetHomeHost(
+    api: CallsApi, reload: Int, user: DevhUser?, session: DevhSession, onBack: () -> Unit,
+    onRoom: (RoomSummary) -> Unit, onJoin: (String, String) -> Unit, onSignOut: () -> Unit, onOrg: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var rooms by remember { mutableStateOf<List<RoomSummary>?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    LaunchedEffect(reload) {
+        while (true) {
+            runCatching { api.rooms() }.fold({ rooms = it; loadError = null }, { loadError = it.message })
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+    DesignMeetHome(
+        `in`.devh.mail.ui.design.LocalDesignStyle.current,
+        MeetHomeModel(
+            rooms = rooms, loadError = loadError, creating = creating,
+            onNew = {
+                creating = true
+                scope.launch {
+                    runCatching { api.createRoom("Meeting", access = "invited") }
+                        .onSuccess { onJoin(it.code, it.title); rooms = listOf(it) + (rooms ?: emptyList()) }
+                        .onFailure { loadError = it.message ?: "Couldn't create the meeting" }
+                    creating = false
+                }
+            },
+            onJoinCode = { raw -> val m = CALL_LINK.find(raw); onJoin(m?.groupValues?.get(2) ?: raw.trim().lowercase().replace(" ", ""), "") },
+            onOpenRoom = onRoom, onJoinRoom = { onJoin(it.code, it.title) }, onBack = onBack,
+            org = { if (user != null && user.orgs.size > 1) OrgPicker(user, session.activeOrg ?: user.orgs.first().id, onOrg) },
+            onSignOut = onSignOut,
+        )
+    )
+}
