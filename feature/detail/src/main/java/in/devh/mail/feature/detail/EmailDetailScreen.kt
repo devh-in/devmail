@@ -1456,7 +1456,10 @@ private fun patchEmailHtml(htmlContent: String, dark: Boolean = false, bg: Int =
     // photos keep their colours. The page background is pre-inverted so it lands on the app's own background.
     val darkCss = if (!dark) "" else {
         val r = 255 - (bg shr 16 and 0xFF); val g = 255 - (bg shr 8 and 0xFF); val b = 255 - (bg and 0xFF)
-        "html { background: rgb($r,$g,$b) !important; filter: invert(1) hue-rotate(180deg); } " +
+        // The filter goes on <body>, not <html>: a filtered root's own background propagates to the canvas and escapes
+        // the filter, which showed a light grey box behind white text. <html> keeps the app's real background instead.
+        "html { background: rgb(${bg shr 16 and 0xFF},${bg shr 8 and 0xFF},${bg and 0xFF}) !important; } " +
+            "body { background: rgb($r,$g,$b) !important; filter: invert(1) hue-rotate(180deg); } " +
             "img, picture, video, canvas, svg image, [style*=\"background-image\"] { filter: invert(1) hue-rotate(180deg); }"
     }
     val overrideStyle = "<style>html, body { height: auto !important; min-height: unset !important; } $darkCss</style>"
