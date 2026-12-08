@@ -133,6 +133,7 @@ fun InboxScreen(
     var isSearchFocused by remember { mutableStateOf(false) }
     val isSearchActive = searchFilters.query.isNotEmpty()
     val unreadCount = currentThreads.count { !it.isRead }
+    val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
     if (isSearchActive) {
         BackHandler {
             viewModel.clearSearch()
@@ -212,7 +213,43 @@ fun InboxScreen(
                     .fillMaxSize()
                     .then(if (shouldBlur) Modifier.blur(12.dp) else Modifier)
             ) {
-                Column(
+                if (designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
+                    val st = state
+                    `in`.devh.mail.feature.inbox.design.DesignInbox(
+                        style = designStyle,
+                        model = `in`.devh.mail.feature.inbox.design.DesignInboxModel(
+                            threads = if (isSearchActive) searchResults else currentThreads,
+                            tab = immediateTab,
+                            tabTitle = folderTitle(immediateTab, unifiedInboxEnabled),
+                            unreadCount = unreadCount,
+                            accountEmail = userProfile?.email,
+                            query = searchFilters.query,
+                            attachmentsOnly = searchFilters.hasAttachments,
+                            isRefreshing = isRefreshing,
+                            use24HourTime = appSettings.use24HourTime,
+                            unifiedInboxEnabled = unifiedInboxEnabled,
+                            isLoading = st is InboxState.Loading,
+                            errorMessage = (st as? InboxState.Error)?.message,
+                            lastSyncedMillis = null,
+                        ),
+                        actions = `in`.devh.mail.feature.inbox.design.DesignInboxActions(
+                            onOpen = { navActions.onEmailClick(it.accountId, it.threadId, it.latestMessageId) },
+                            onLongPress = { longPressedThread = it },
+                            onTab = { viewModel.switchTab(it) },
+                            onQuery = { viewModel.updateSearch(searchFilters.copy(query = it)) },
+                            onToggleAttachments = { viewModel.updateSearch(searchFilters.copy(hasAttachments = !searchFilters.hasAttachments)) },
+                            onCompose = { navActions.onCompose() },
+                            onMeet = { navActions.onCalls() },
+                            onSettings = { navActions.onSettings() },
+                            onProfile = { activeModal = ModalType.PROFILE },
+                            onRefresh = { viewModel.refresh(false) },
+                            onLoadMore = { viewModel.loadMore() },
+                            onArchive = { viewModel.archiveThread(it.threadId, it.accountId) },
+                            onSnooze = { onSnoozeSelected(it) },
+                            onMarkRead = { viewModel.markThreadAsRead(it.threadId, it.accountId) },
+                        ),
+                    )
+                } else Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
@@ -729,7 +766,7 @@ fun InboxScreen(
 
 
             AnimatedVisibility(
-                visible = longPressedThread == null && activeModal == null && !isBulkMode,
+                visible = designStyle == `in`.devh.mail.ui.design.DesignStyle.MATERIAL && longPressedThread == null && activeModal == null && !isBulkMode,
                 enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.9f),
                 exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.9f),
                 modifier = Modifier.align(Alignment.BottomCenter)

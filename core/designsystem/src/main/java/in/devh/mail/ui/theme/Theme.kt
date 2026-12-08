@@ -212,6 +212,7 @@ fun DevmailTheme(
     cornerStyle: String = "ROUNDED",
     monochrome: Boolean = false,
     dynamicColor: Boolean = true,
+    designStyle: `in`.devh.mail.ui.design.DesignStyle = `in`.devh.mail.ui.design.DesignStyle.MATERIAL,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -219,7 +220,9 @@ fun DevmailTheme(
         "DARK"  -> true
         else    -> isSystemInDarkTheme()
     }
+    val styled = designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL
     val colorScheme = when {
+        styled -> `in`.devh.mail.ui.design.designColorScheme(designStyle, darkTheme)
         monochrome -> if (darkTheme) DarkColors else LightColors
         dynamicColor && Build.VERSION.SDK_INT >= 31 -> {
             val context = LocalContext.current
@@ -228,11 +231,13 @@ fun DevmailTheme(
         else -> if (darkTheme) BrandDarkColors else BrandLightColors
     }
     val extendedColors = extendedFrom(colorScheme)
-    val typography = if (useSystemFont) SystemTypography else AppTypography
-    val shapes = getDevmailShapes(cornerStyle)
+    val typography = if (styled) `in`.devh.mail.ui.design.designTypography(designStyle) else if (useSystemFont) SystemTypography else AppTypography
+    val shapes = if (styled) `in`.devh.mail.ui.design.designShapes(designStyle) else getDevmailShapes(cornerStyle)
 
     CompositionLocalProvider(
         LocalDevmailExtendedColors provides extendedColors,
+        `in`.devh.mail.ui.design.LocalDesignStyle provides designStyle,
+        `in`.devh.mail.ui.design.LocalDesignDark provides darkTheme,
         LocalCornerStyle provides cornerStyle
     ) {
         MaterialExpressiveTheme(

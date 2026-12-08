@@ -101,6 +101,7 @@ data class AppSettings(
     val showMarkAllRead: Boolean = true,
     val monochromeTheme: Boolean = false,
     val dynamicColor: Boolean = true,
+    val designStyle: String = "SHELL",
     val swipeThreshold: Float = 0.40f,
     val addSignature: Boolean = true,
     val use24HourTime: Boolean = false,
@@ -144,6 +145,7 @@ class SettingsDataStore(private val context: Context) {
         val SHOW_INLINE_IMAGES = booleanPreferencesKey("show_inline_images")
         val MONOCHROME_THEME = booleanPreferencesKey("monochrome_theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val DESIGN_STYLE = stringPreferencesKey("design_style")
         val SWIPE_THRESHOLD = floatPreferencesKey("swipe_threshold")
         val ADD_SIGNATURE = booleanPreferencesKey("add_signature")
         val USE_24_HOUR_TIME = booleanPreferencesKey("use_24_hour_time")
@@ -197,6 +199,7 @@ class SettingsDataStore(private val context: Context) {
             cornerStyle = prefs[Keys.CORNER_STYLE]?.let { CornerStyle.valueOf(it) } ?: CornerStyle.ROUNDED,
             monochromeTheme = prefs[Keys.MONOCHROME_THEME] ?: false,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            designStyle = prefs[Keys.DESIGN_STYLE] ?: "SHELL",
             swipeThreshold = prefs[Keys.SWIPE_THRESHOLD]?.coerceIn(0.20f, 0.60f) ?: 0.40f,
             addSignature = prefs[Keys.ADD_SIGNATURE] ?: true,
             use24HourTime = prefs[Keys.USE_24_HOUR_TIME] ?: false,
@@ -335,6 +338,10 @@ class SettingsDataStore(private val context: Context) {
     }
     suspend fun setCornerStyle(style: CornerStyle) {
         context.dataStore.edit { it[Keys.CORNER_STYLE] = style.name }
+    }
+
+    suspend fun setDesignStyle(name: String) {
+        context.dataStore.edit { it[Keys.DESIGN_STYLE] = name }
     }
 
     suspend fun setDynamicColor(enabled: Boolean) {

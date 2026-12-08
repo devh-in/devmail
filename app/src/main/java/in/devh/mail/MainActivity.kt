@@ -141,7 +141,8 @@ class MainActivity : ComponentActivity() {
                     useSystemFont = settings.useSystemFont,
                     cornerStyle = settings.cornerStyle.name,
                     monochrome = settings.monochromeTheme,
-                    dynamicColor = settings.dynamicColor
+                    dynamicColor = settings.dynamicColor,
+                    designStyle = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle)
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         NavGraph(

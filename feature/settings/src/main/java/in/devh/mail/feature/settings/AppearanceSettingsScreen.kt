@@ -28,9 +28,19 @@ internal fun AppearanceSettingsScreen(
         onBack = onBack
     ) {
         SettingsCard {
+            val designs = `in`.devh.mail.ui.design.DesignStyle.entries
+            val currentDesign = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle)
+            BottomSheetPickerRow(
+                icon = Icons.Rounded.Palette,
+                title = "Design",
+                currentValue = currentDesign.label,
+                options = designs.map { "${it.label}: ${it.blurb}" },
+                onSelected = { idx -> viewModel.setDesignStyle(designs[idx].name) }
+            )
+            CardDivider()
             BottomSheetPickerRow(
                 icon = Icons.Rounded.DarkMode,
-                title = "Theme",
+                title = "Theme (light / dark)",
                 currentValue = settings.themeMode.displayName(),
                 options = ThemeMode.entries.map { it.displayName() },
                 onSelected = { idx -> viewModel.setThemeMode(ThemeMode.entries[idx]) }
