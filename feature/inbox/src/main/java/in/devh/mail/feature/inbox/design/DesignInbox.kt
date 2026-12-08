@@ -63,6 +63,7 @@ internal data class DesignInboxModel(
     val isLoading: Boolean,
     val errorMessage: String?,
     val lastSyncedMillis: Long?,
+    val meeting: `in`.devh.mail.model.MeetingPeek? = null,
 )
 
 internal class DesignInboxActions(
@@ -80,6 +81,7 @@ internal class DesignInboxActions(
     val onArchive: (EmailThread) -> Unit,
     val onSnooze: (EmailThread) -> Unit,
     val onMarkRead: (EmailThread) -> Unit,
+    val onJoinMeeting: (String) -> Unit = {},
 )
 
 // ── shared helpers ────────────────────────────────────────────────────────────────────────────
@@ -171,3 +173,16 @@ internal fun EmptyOrError(t: DesignTokens, model: DesignInboxModel, family: Font
         }
     }
 }
+
+/** "10:30 · in 32 min", "live · 4 in the room" for a meeting card. */
+internal fun meetingWhen(m: `in`.devh.mail.model.MeetingPeek, use24: Boolean): String {
+    if (m.live > 0) return "live · ${m.live} in the room"
+    val st = m.startsAtMillis ?: return "scheduled"
+    val mins = ((st - System.currentTimeMillis()) / 60000).toInt()
+    val rel = when { mins <= 0 -> "starting now"; mins < 60 -> "in $mins min"; mins < 1440 -> "in ${mins / 60} h"; else -> dayLabel(st, use24) }
+    return "${hhmm(st, use24)} · $rel"
+}
+
+/** True when the meeting is close enough to deserve a card in the stack (live, or within 30 minutes). */
+internal fun meetingIsNear(m: `in`.devh.mail.model.MeetingPeek?): Boolean =
+    m != null && (m.live > 0 || (m.startsAtMillis ?: Long.MAX_VALUE) - System.currentTimeMillis() < 30 * 60_000)

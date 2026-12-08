@@ -60,6 +60,18 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
         }
         RefreshBox(model, actions, Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                model.meeting?.let { mt ->
+                    item(key = "meeting") {
+                        Row(Modifier.fillMaxWidth().bTop(1.dp, t.line).padding(horizontal = 20.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DText(if (mt.live > 0) "▶" else "◷", 13.5f, t.acc, Modifier.width(14.dp), weight = 800, family = JetBrainsMono)
+                            Column(Modifier.weight(1f)) {
+                                DText("meet  ${mt.title.lowercase()}", 13.5f, t.ink, weight = 800, family = JetBrainsMono, maxLines = 1)
+                                DText(meetingWhen(mt, model.use24HourTime), 13.5f, t.dim, family = JetBrainsMono, maxLines = 1)
+                            }
+                            DText("join", 13.5f, t.acc, Modifier.press({ actions.onJoinMeeting(mt.code) }).padding(8.dp), weight = 700, family = JetBrainsMono)
+                        }
+                    }
+                }
                 itemsIndexed(shown, key = { _, th -> th.accountId + th.threadId }) { i, m ->
                     val isToday = threadDate(m) == today
                     val prevToday = i == 0 || threadDate(shown[i - 1]) == today

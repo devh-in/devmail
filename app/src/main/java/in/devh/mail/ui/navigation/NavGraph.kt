@@ -307,6 +307,15 @@ fun NavGraph(
                 val vm: InboxViewModel = hiltViewModel()
                 val inboxScope = androidx.compose.runtime.rememberCoroutineScope()
                 val activeAccount by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val peekCreds = remember(activeAccount?.id) {
+                    activeAccount?.let { acc ->
+                        `in`.devh.mail.feature.calls.DevhCredentials {
+                            val pw = `in`.devh.mail.security.SecurityUtil.decryptString(acc.refreshToken)
+                            if (pw.isNullOrEmpty()) null else acc.email to pw
+                        }
+                    }
+                }
+                val meetingPeek by `in`.devh.mail.feature.calls.rememberMeetingPeek(activeAccount?.id, peekCreds)
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
                 val isTablet = configuration.screenWidthDp >= 600
                 var selectedThreadId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -320,8 +329,10 @@ fun NavGraph(
                             InboxScreen(
                                 viewModel = vm,
                                 userProfile = activeAccount,
+                                meetingPeek = meetingPeek,
                                 navActions = InboxNavActions(
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
+                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
                                         selectedThreadId = threadId
@@ -415,8 +426,10 @@ fun NavGraph(
                     InboxScreen(
                         viewModel    = vm,
                         userProfile  = activeAccount,
+                        meetingPeek  = meetingPeek,
                         navActions = InboxNavActions(
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
+                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
                             },

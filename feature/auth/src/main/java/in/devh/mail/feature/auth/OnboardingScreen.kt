@@ -64,6 +64,11 @@ private val pages = listOf(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
+    val designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    if (designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
+        DesignOnboarding(designStyle, onFinishOnboarding)
+        return
+    }
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val last = pagerState.currentPage == pages.lastIndex

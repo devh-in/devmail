@@ -30,7 +30,9 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
     var more by remember { mutableStateOf(false) }
     val seen = remember { mutableStateListOf<String>() }
     val queue = model.threads.filter { (it.accountId + it.threadId) !in seen }
-    val top = queue.firstOrNull()
+    var meetDismissed by remember { mutableStateOf(false) }
+    val meet = model.meeting?.takeIf { meetingIsNear(it) && !meetDismissed }
+    val top = if (meet != null) null else queue.firstOrNull()
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -48,7 +50,17 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
             repeat(14) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < seen.size) t.onBg else t.onBg.copy(alpha = if (t.dark) .25f else .32f))) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            if (top == null) {
+            if (meet != null) {
+                Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().fillMaxHeight(0.7f).rotate(-3f).clip(RoundedCornerShape(28.dp)).background(t.card2))
+                Column(Modifier.padding(top = 14.dp).fillMaxWidth().fillMaxHeight(0.7f).clip(RoundedCornerShape(28.dp)).background(t.card).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { DText("devh Calls · ${meet.code}", 13f, t.dim, family = fam); DText(if (meet.live > 0) "live now" else "starting soon", 13f, t.dim, family = fam) }
+                    DText(meet.title, 36f, t.ink, weight = 700, family = fam, ls = -0.03f, lh = 1f, maxLines = 2)
+                    DText(meetingWhen(meet, model.use24HourTime), 14f, t.dim, family = fam)
+                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(t.cam), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(84.dp).clip(CircleShape).background(t.bg), contentAlignment = Alignment.Center) { DText(meet.title.take(2).uppercase(), 30f, Color.White, weight = 700, family = fam) }
+                    }
+                }
+            } else if (top == null) {
                 DText(if (model.isLoading) "loading…" else model.errorMessage ?: "Nothing left. Go outside.", 18f, t.onBgDim, Modifier.padding(top = 40.dp), family = fam)
             } else {
                 if (queue.size > 2) Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().fillMaxHeight(0.62f).rotate(-4f).clip(RoundedCornerShape(28.dp)).background(t.card3))
@@ -92,7 +104,10 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 14.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+        if (meet != null) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(30.dp)).border(2.dp, t.onBg, RoundedCornerShape(30.dp)).press({ meetDismissed = true }), contentAlignment = Alignment.Center) { DText("← Not now", 16f, t.onBg, weight = 600, family = fam) }
+            Box(Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(30.dp)).background(t.onBg).press({ actions.onJoinMeeting(meet.code) }), contentAlignment = Alignment.Center) { DText("Join →", 16f, t.bg, weight = 700, family = fam) }
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 14.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             DeckRound("← Archive", 68, false, t, fam, top != null, Modifier) { top?.let { actions.onArchive(it); seen.add(it.accountId + it.threadId) } }
             DeckRound("↑ Later", 56, false, t, fam, top != null, Modifier.padding(top = 8.dp)) { top?.let { actions.onSnooze(it); seen.add(it.accountId + it.threadId) } }
             DeckRound("Open →", 68, true, t, fam, top != null, Modifier) { top?.let(actions.onOpen) }

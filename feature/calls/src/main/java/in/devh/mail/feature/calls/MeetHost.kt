@@ -54,8 +54,35 @@ internal fun fmtWhen(iso: String): String = runCatching {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) =
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") { MeetHostContent(accountKey, credentials, startLink, onBack) }
+fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) {
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (light) "LIGHT" else "DARK", designStyle = ds) { MeetHostContent(accountKey, credentials, startLink, onBack) }
+}
+
+/** Polls rooms for the meeting to show on the inbox. Null when signed out, offline or nothing is scheduled. */
+@Composable
+fun rememberMeetingPeek(accountKey: String?, credentials: DevhCredentials?): State<`in`.devh.mail.model.MeetingPeek?> {
+    val context = LocalContext.current
+    val out = remember { mutableStateOf<`in`.devh.mail.model.MeetingPeek?>(null) }
+    LaunchedEffect(accountKey) {
+        if (accountKey == null || credentials == null) { out.value = null; return@LaunchedEffect }
+        val api = CallsApi(DevhSession.of(context.applicationContext, accountKey, credentials))
+        while (true) {
+            out.value = runCatching {
+                val rooms = api.rooms()
+                val now = System.currentTimeMillis()
+                fun start(r: RoomSummary) = r.next?.startsAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+                val pick = rooms.firstOrNull { it.live > 0 }
+                    ?: rooms.mapNotNull { r -> start(r)?.takeIf { it > now - 15 * 60_000 }?.let { r to it } }.minByOrNull { it.second }?.first
+                pick?.let { `in`.devh.mail.model.MeetingPeek(it.next?.title?.ifBlank { null } ?: it.title, it.code, start(it), it.next?.durationMin ?: 0, it.live, it.members) }
+            }.getOrNull()
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    return out
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,7 +119,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     // An active call always owns the screen.
     activeCall?.let { c ->
         BackHandler { /* leave with the end-call button; Home moves to picture-in-picture */ }
-        CallScreen(c, inPip) { CallManager.end(context); route = Route.Home }
+        `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreen(c, inPip) { CallManager.end(context); route = Route.Home } }
         return
     }
 

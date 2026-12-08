@@ -72,7 +72,8 @@ data class InboxNavActions(
     val onAddAccount: () -> Unit = {},
     val onScheduledClick: () -> Unit = {},
     val onNavigateToImapSetup: (String?, String?) -> Unit = { _, _ -> },
-    val onCalls: () -> Unit = {}
+    val onCalls: () -> Unit = {},
+    val onJoinMeeting: (String) -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -80,7 +81,8 @@ data class InboxNavActions(
 fun InboxScreen(
     viewModel: InboxViewModel,
     userProfile: UserProfile?,
-    navActions: InboxNavActions
+    navActions: InboxNavActions,
+    meetingPeek: `in`.devh.mail.model.MeetingPeek? = null
 ) {
     val state by viewModel.state.collectAsState()
     val unifiedInboxEnabled by viewModel.unifiedInboxEnabled.collectAsState()
@@ -231,6 +233,7 @@ fun InboxScreen(
                             isLoading = st is InboxState.Loading,
                             errorMessage = (st as? InboxState.Error)?.message,
                             lastSyncedMillis = null,
+                            meeting = meetingPeek,
                         ),
                         actions = `in`.devh.mail.feature.inbox.design.DesignInboxActions(
                             onOpen = { navActions.onEmailClick(it.accountId, it.threadId, it.latestMessageId) },
@@ -247,6 +250,7 @@ fun InboxScreen(
                             onArchive = { viewModel.archiveThread(it.threadId, it.accountId) },
                             onSnooze = { onSnoozeSelected(it) },
                             onMarkRead = { viewModel.markThreadAsRead(it.threadId, it.accountId) },
+                            onJoinMeeting = { navActions.onJoinMeeting(it) },
                         ),
                     )
                 } else Column(

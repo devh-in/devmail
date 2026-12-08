@@ -55,6 +55,11 @@ internal fun SettingsDetailTopBar(title: String, onNavigateBack: () -> Unit) {
 
 @Composable
 internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    val design = designOrNull()
+    if (design != null) {
+        Column(Modifier.fillMaxWidth().designCard(design.first, design.second).animateContentSize(), content = content)
+        return
+    }
     Surface(
         shape = cornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -71,6 +76,12 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun CardDivider() {
+    val design = designOrNull()
+    if (design != null) {
+        val (ds, dt) = design
+        HorizontalDivider(modifier = Modifier.padding(horizontal = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) 0.dp else 16.dp), color = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) dt.ink else dt.line, thickness = if (ds == `in`.devh.mail.ui.design.DesignStyle.SLAB) 2.dp else 1.dp)
+        return
+    }
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp),
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
@@ -80,6 +91,7 @@ internal fun CardDivider() {
 
 @Composable
 internal fun SectionHeader(icon: ImageVector, title: String) {
+    designHeaderLabel(title, topPad = 24)?.let { return }
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
@@ -136,7 +148,8 @@ internal fun SettingsToggleRow(
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Switch(
+        val dsw = designOrNull()
+        if (dsw != null && (dsw.first == `in`.devh.mail.ui.design.DesignStyle.SHELL || dsw.first == `in`.devh.mail.ui.design.DesignStyle.SLAB)) DesignSwitch(dsw.first, dsw.second, checked, enabled) else Switch(
             checked = checked,
             onCheckedChange = if (enabled) onCheckedChange else null,
             colors = SwitchDefaults.colors(
@@ -1158,6 +1171,7 @@ internal fun dockTabLabel(tab: DockTabId): String = when (tab) {
 
 @Composable
 internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
+    designHeaderLabel(text, topPad = 0)?.let { return }
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
@@ -1219,4 +1233,18 @@ internal fun SupportButton(
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
     }
+}
+
+/** Section label in the active design's voice. Returns Unit when it drew something, null on Material. */
+@Composable
+private fun designHeaderLabel(text: String, topPad: Int): Unit? {
+    val d = designOrNull() ?: return null
+    val (ds, t) = d
+    val f = ds.family()
+    when (ds) {
+        `in`.devh.mail.ui.design.DesignStyle.SHELL -> `in`.devh.mail.ui.design.DText("# $text", 13f, t.acc, Modifier.fillMaxWidth().padding(start = 4.dp, top = topPad.dp, bottom = 6.dp), weight = 800, family = f)
+        `in`.devh.mail.ui.design.DesignStyle.SLAB -> `in`.devh.mail.ui.design.DText(text, 15f, t.bg, Modifier.padding(top = topPad.dp).fillMaxWidth().background(t.ink).padding(horizontal = 12.dp, vertical = 6.dp), weight = 700, family = f)
+        else -> `in`.devh.mail.ui.design.DText(text, 13f, if (ds == `in`.devh.mail.ui.design.DesignStyle.DECK) t.onBgDim else t.dim, Modifier.fillMaxWidth().padding(start = 6.dp, top = topPad.dp, bottom = 6.dp), weight = 600, family = f)
+    }
+    return Unit
 }

@@ -70,6 +70,22 @@ internal fun DayInbox(t: DesignTokens, model: DesignInboxModel, actions: DesignI
                 Box(Modifier.padding(start = 62.dp).fillMaxHeight().width(1.dp).background(t.line))
                 LazyColumn(Modifier.fillMaxSize().padding(end = 20.dp), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)) {
                     val rows = shown
+                    model.meeting?.takeIf { selected == today && model.query.isEmpty() }?.let { mt ->
+                        item(key = "meeting") {
+                            val st = mt.startsAtMillis ?: System.currentTimeMillis()
+                            val z = Instant.ofEpochMilli(st).atZone(ZoneId.systemDefault())
+                            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                                DText("%02d".format(z.hour), 20f, t.dim, Modifier.width(62.dp).padding(end = 14.dp), weight = 700, family = f, tabular = true, align = androidx.compose.ui.text.style.TextAlign.End)
+                                Row(Modifier.weight(1f).padding(start = 12.dp).clip(RoundedCornerShape(16.dp)).background(t.ev).padding(12.dp, 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        DText(meetingWhen(mt, model.use24HourTime) + if (mt.durationMin > 0) " · ${mt.durationMin} min" else "", 13f, t.evInk.copy(alpha = .85f), family = f, tabular = true, maxLines = 1)
+                                        DText(mt.title, 16f, t.evInk, weight = 700, family = f, maxLines = 1)
+                                    }
+                                    Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(t.evInk).press({ actions.onJoinMeeting(mt.code) }).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { DText("Join", 14f, t.ev, weight = 700, family = f) }
+                                }
+                            }
+                        }
+                    }
                     val nowIdx = if (selected == today && model.query.isEmpty()) rows.indexOfFirst { Instant.ofEpochMilli(it.date).atZone(ZoneId.systemDefault()).toLocalTime().isBefore(now) }.let { if (it < 0) rows.size else it } else -1
                     rows.forEachIndexed { i, m ->
                         if (i == nowIdx) item(key = "now") { NowMarker(t, now, f) }

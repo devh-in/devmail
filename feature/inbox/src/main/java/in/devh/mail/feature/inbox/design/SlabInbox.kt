@@ -71,6 +71,17 @@ internal fun SlabInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
         }
         RefreshBox(model, actions, Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                model.meeting?.let { mt ->
+                    item(key = "meeting") {
+                        Row(Modifier.fillMaxWidth().background(t.acc).bBottom(2.dp, t.ink).height(IntrinsicSize.Min)) {
+                            Column(Modifier.weight(1f).padding(start = 16.dp, top = 10.dp, bottom = 12.dp)) {
+                                DText(mt.title, 21f, Color.Black, weight = 700, family = fam, ls = -0.02f, maxLines = 1)
+                                DText(meetingWhen(mt, model.use24HourTime), 12f, Color.Black, family = PlexMono, maxLines = 1)
+                            }
+                            Box(Modifier.width(88.dp).fillMaxHeight().background(Color.Black).press({ actions.onJoinMeeting(mt.code) }), contentAlignment = Alignment.Center) { DText("Join →", 15f, t.acc, weight = 700, family = fam) }
+                        }
+                    }
+                }
                 items(model.threads, key = { it.accountId + it.threadId }) { m ->
                     val on = !m.isRead
                     val bg = if (on) t.ink else t.bg
