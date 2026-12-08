@@ -1158,7 +1158,7 @@ private fun ComposeBodyEditor(
                     )
                     addJavascriptInterface(object {
                         @JavascriptInterface
-                        fun onBodyChanged(html: String) { onBodyChanged(html) }
+                        fun onBodyChanged(html: String) { onBodyChanged(stripInlineColors(html)) }
                         @JavascriptInterface
                         fun onFormatStateChanged(json: String) { fmtCallback(json) }
                     }, "Android")
@@ -1513,5 +1513,16 @@ private fun AttachmentPickerSheet(
             Spacer(modifier = androidx.compose.ui.Modifier.width(16.dp))
             androidx.compose.material3.Text("Browse Files", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
         }
+    }
+}
+
+
+/** The editor shows the app's text colour; it must not leak into the mail as inline colours (white-on-white for the reader). */
+private fun stripInlineColors(html: String): String {
+    if (!html.contains("style", ignoreCase = true)) return html
+    val decl = Regex("""(?i)(?<![-\w])(?:color|background-color|background)\s*:\s*[^;"']*;?""")
+    return html.replace(Regex("""(?i)style\s*=\s*"([^"]*)"""")) { m ->
+        val cleaned = decl.replace(m.groupValues[1], "").trim()
+        if (cleaned.isEmpty()) "" else "style=\"$cleaned\""
     }
 }

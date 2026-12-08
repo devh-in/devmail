@@ -1598,7 +1598,7 @@ private fun buildEmailHtml(
     params: HtmlBuildParams
 ): String {
     val (showQuotedText, showInlineImages, loadRemoteImages, showRemoteImages, useOverviewScaling, emailZoomFactor, textColor, linkColor) = params
-    val displayBody = if (bodyIsHtml) safeBodyText else linkifyPlainText(TextUtils.htmlEncode(safeBodyText)).replace("\n", "<br>")
+    val displayBody = if (bodyIsHtml) fixLightTextOnLightBackground(safeBodyText) else linkifyPlainText(TextUtils.htmlEncode(safeBodyText)).replace("\n", "<br>")
     val bodyWithCidPlaceholders = if (!showInlineImages && email.attachments.isNotEmpty()) {
         var b = displayBody
         for (att in email.attachments) {
@@ -2257,5 +2257,37 @@ private fun JoinCallBanner(link: String) {
             }
             androidx.compose.material3.Button(onClick = { handler(link) }, shape = cornerShape(16.dp)) { Text("Join") }
         }
+    }
+}
+
+
+private fun cssColorLuminance(v: String): Float? {
+    val t = v.trim().lowercase().removeSuffix("!important").trim()
+    fun lum(r: Int, g: Int, b: Int) = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+    if (t == "white") return 1f
+    if (t == "black") return 0f
+    Regex("^#([0-9a-f]{3})$").find(t)?.let { val h = it.groupValues[1]; return lum(h[0].digitToInt(16) * 17, h[1].digitToInt(16) * 17, h[2].digitToInt(16) * 17) }
+    Regex("^#([0-9a-f]{6})([0-9a-f]{2})?$").find(t)?.let { val h = it.groupValues[1]; return lum(h.substring(0, 2).toInt(16), h.substring(2, 4).toInt(16), h.substring(4, 6).toInt(16)) }
+    Regex("^rgba?\\(\\s*(\\d+)[ ,]+(\\d+)[ ,]+(\\d+)").find(t)?.let { return lum(it.groupValues[1].toInt().coerceAtMost(255), it.groupValues[2].toInt().coerceAtMost(255), it.groupValues[3].toInt().coerceAtMost(255)) }
+    return null
+}
+
+/**
+ * Mails written in a dark editor (or by a client that bakes in light text) carry inline light `color:` values.
+ * With no dark background anywhere in the mail those become white-on-white / white-on-light-grey, so drop them
+ * and let the reader's own text colour apply.
+ */
+private fun fixLightTextOnLightBackground(html: String): String {
+    if (!html.contains("color", ignoreCase = true)) return html
+    val bgRegex = Regex("""(?i)(?:background(?:-color)?\s*:|bgcolor\s*=\s*["']?)\s*([^;"'>}]+)""")
+    val hasDarkBg = bgRegex.findAll(html).any { m ->
+        val l = cssColorLuminance(m.groupValues[1].trim().split(' ').firstOrNull { cssColorLuminance(it) != null } ?: m.groupValues[1])
+        l != null && l < 0.5f
+    }
+    if (hasDarkBg || html.contains("background-image", ignoreCase = true)) return html
+    val textRegex = Regex("""(?i)(?<![-\w])color\s*:\s*([^;"'}]+);?""")
+    return html.replace(Regex("""(?i)style\s*=\s*"([^"]*)"""")) { m ->
+        val cleaned = textRegex.replace(m.groupValues[1]) { c -> if ((cssColorLuminance(c.groupValues[1]) ?: 0f) > 0.7f) "" else c.value }
+        if (cleaned.isBlank()) "" else "style=\"$cleaned\""
     }
 }
