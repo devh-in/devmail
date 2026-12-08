@@ -444,6 +444,10 @@ class CallClient(
         send(JSONObject().put("type", "hand").put("up", up))
     }
 
+    /** The link others can use to join this room. */
+    val joinLink: String get() = "https://calls.devh.in/c/$code"
+    /** Ask the server to start/stop recording (hosts only; the server answers with a "recording" broadcast). */
+    fun setRecording(on: Boolean) = send(JSONObject().put("type", "recording").put("on", on))
     fun sendChat(text: String) { text.trim().takeIf { it.isNotEmpty() }?.let { send(JSONObject().put("type", "chat").put("text", it)) } }
     fun readChat() = _state.update { it.copy(unread = 0) }
     fun react(emoji: String) = send(JSONObject().put("type", "react").put("emoji", emoji))

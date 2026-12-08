@@ -127,12 +127,12 @@ private fun screensOf(st: CallUiState, media: LocalMedia): List<Tile> {
 @OptIn(ExperimentalMaterial3Api::class)
 /** Calls always use the dark scheme (dynamic colour, falling back to the brand scheme), whatever the app theme. */
 @Composable
-fun CallScreen(client: CallClient, inPip: Boolean, onClose: () -> Unit) =
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreenContent(client, inPip, onClose) }
+fun CallScreen(client: CallClient, inPip: Boolean, onMinimize: () -> Unit = {}, onClose: () -> Unit) =
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreenContent(client, inPip, onMinimize, onClose) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () -> Unit) {
+private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: () -> Unit, onClose: () -> Unit) {
     val st by client.state.collectAsState()
     val context = LocalContext()
     val scope = rememberCoroutineScope()
@@ -207,7 +207,7 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () ->
             return@Box
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TopBar(st, elapsed, onPeople = { sheet = "people" }, onFlip = { client.flipCamera() })
+            TopBar(st, elapsed, onPeople = { sheet = "people" }, onFlip = { client.flipCamera() }, onMinimize = onMinimize)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
                 Stage(tiles, screens, st, client)
                 if (st.notice.isNotEmpty()) {
@@ -249,12 +249,13 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onClose: () ->
 private fun LocalContext(): Context = androidx.compose.ui.platform.LocalContext.current
 
 @Composable
-private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFlip: () -> Unit) {
+private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFlip: () -> Unit, onMinimize: () -> Unit) {
     val dk = `in`.devh.mail.ui.design.rememberDK()
     if (dk != null) {
         val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
         val f = dk.family
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText(if (shell) "[<]" else "‹ Mail", 14f, dk.fg, Modifier.press(onMinimize, "Back to mail, keep the call running").padding(end = 10.dp, top = 10.dp, bottom = 10.dp), weight = 700, family = f)
             Column(Modifier.weight(1f)) {
                 DText(if (shell) "~/call/${st.title.ifBlank { "call" }.lowercase().replace(' ', '-')}" else st.title.ifBlank { "Call" }, if (shell) 15f else 20f, dk.fg, weight = 800, family = f, ls = if (shell) 0f else -0.02f, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -269,6 +270,7 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onMinimize) { Icon(Icons.Rounded.ArrowBack, "Back to mail, keep the call running", tint = MaterialTheme.colorScheme.onSurface) }
         Column(Modifier.weight(1f)) {
             Text(st.title.ifBlank { "Call" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -452,6 +454,7 @@ private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onC
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext()
     val dk = `in`.devh.mail.ui.design.rememberDK()
     if (dk != null) {
         `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "More") {
@@ -460,6 +463,8 @@ private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, 
             }
             `in`.devh.mail.ui.design.DesignRow(dk, if (st.hand) "Lower hand" else "Raise hand", { client.toggleHand(); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
             `in`.devh.mail.ui.design.DesignRow(dk, if (st.local.screen) "Stop sharing screen" else "Share screen", { onShare() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
+            `in`.devh.mail.ui.design.DesignRow(dk, "Share / invite link", { shareLink(context, client.joinLink); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
+            `in`.devh.mail.ui.design.DesignRow(dk, if (st.recordingBy != null) "Stop recording" else "Record meeting", { client.setRecording(st.recordingBy == null); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
             if (st.local.cam) `in`.devh.mail.ui.design.DesignRow(dk, "Flip camera", { client.flipCamera(); onDismiss() }, lead = if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) ":" else null)
         }
         return
@@ -479,6 +484,14 @@ private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, 
                 leadingContent = { Icon(if (st.local.screen) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare, null) },
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickableNoRipple { onShare() }
             )
+            ListItem(
+                headlineContent = { Text("Share / invite link") }, leadingContent = { Icon(Icons.Rounded.Share, null) },
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickableNoRipple { shareLink(context, client.joinLink); onDismiss() }
+            )
+            ListItem(
+                headlineContent = { Text(if (st.recordingBy != null) "Stop recording" else "Record meeting") }, leadingContent = { Icon(Icons.Rounded.FiberManualRecord, null) },
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickableNoRipple { client.setRecording(st.recordingBy == null); onDismiss() }
+            )
             if (st.local.cam) ListItem(
                 headlineContent = { Text("Flip camera") }, leadingContent = { Icon(Icons.Rounded.FlipCameraAndroid, null) },
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickableNoRipple { client.flipCamera(); onDismiss() }
@@ -486,6 +499,10 @@ private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, 
             Spacer(Modifier.navigationBarsPadding())
         }
     }
+}
+
+private fun shareLink(context: Context, link: String) {
+    context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Join my meeting: $link"), "Invite to the meeting"))
 }
 
 private fun Modifier.clickableNoRipple(onClick: () -> Unit) = this.clickable(onClick = onClick)

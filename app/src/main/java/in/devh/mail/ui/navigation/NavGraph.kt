@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -256,9 +257,14 @@ fun NavGraph(
     ) {
         ReauthDialog(authManager, navController, scope)
 
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        val backEntry by navController.currentBackStackEntryAsState()
+        val onMeet = backEntry?.destination?.route?.startsWith("calls") == true
+        if (!onMeet) `in`.devh.mail.feature.calls.InCallBar(onReturn = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } })
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            modifier = Modifier.weight(1f),
             enterTransition = { slideInForRoute() },
             exitTransition = { slideOutForRoute() },
             popEnterTransition = { fadeIn(animationSpec = tween(180)) },
@@ -623,6 +629,7 @@ fun NavGraph(
                     onBack = { navController.popBackStack() }
                 )
             }
+        }
         }
     }
 }

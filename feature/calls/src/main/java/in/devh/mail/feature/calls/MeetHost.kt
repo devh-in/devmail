@@ -119,8 +119,8 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
 
     // An active call always owns the screen.
     activeCall?.let { c ->
-        BackHandler { /* leave with the end-call button; Home moves to picture-in-picture */ }
-        `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreen(c, inPip) { CallManager.end(context); route = Route.Home } }
+        BackHandler { onBack() } // minimise: the call keeps running, the in-call bar brings you back
+        `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreen(c, inPip, onMinimize = onBack) { CallManager.end(context); route = Route.Home } }
         return
     }
 
