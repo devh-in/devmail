@@ -408,6 +408,7 @@ class ImapProvider(
             // One broken part (bad charset, corrupt encoding) must not fail the whole
             // thread. Keep whatever was parsed; only give up if nothing usable came out.
             if (state.htmlBody.isEmpty() && state.plainBody.isEmpty() && state.attachments.isEmpty()) {
+                Log.e("ImapProvider", "Parse failed for $messageId", e)
                 throw ProviderContentException("Could not fetch or parse message $messageId", e)
             }
             Log.w("ImapProvider", "Partial parse for $messageId: ${e.message}")

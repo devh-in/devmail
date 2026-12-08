@@ -281,7 +281,10 @@ class EmailDetailViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 failure = java.io.IOException("Loading this email timed out. Check your connection and try again.")
             }
-            failure?.let { _error.value = it.message ?: "Failed to refresh thread" }
+            failure?.let {
+                Log.e("EmailDetailVM", "Failed to load thread $id", it)
+                _error.value = it.message ?: "Failed to refresh thread"
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
