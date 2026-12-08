@@ -956,7 +956,8 @@ private fun MessageBodyContent(
             htmlContent,
             config.emailTheme,
             useOverviewScaling,
-            allowRemoteImages = showRemoteImages
+            allowRemoteImages = showRemoteImages,
+            invertDark = bodyIsHtml
         )
     }
     if (hasQuotedText) {
@@ -1207,7 +1208,8 @@ private fun EmailWebViewCard(
     htmlContent: String,
     emailTheme: EmailTheme,
     useOverviewScaling: Boolean,
-    allowRemoteImages: Boolean
+    allowRemoteImages: Boolean,
+    invertDark: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var pendingLink by remember(emailId) { mutableStateOf<Uri?>(null) }
@@ -1231,10 +1233,11 @@ private fun EmailWebViewCard(
         onDispose { emailContentWebView?.apply { removeAllViews(); destroy() }; emailContentWebView = null }
     }
     val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL) Color.White else Color.Transparent
-    val useDarkening = when (emailTheme) {
-        EmailTheme.AUTO -> isSystemInDarkTheme()
-        EmailTheme.ORIGINAL -> false
-    }
+    // Follow the APP's theme (Shell/Deck/Day dark included), not the phone's: WebView's own darkening only
+    // reacts to the system theme, which left a white block under a dark app on a light phone.
+    val appBg = MaterialTheme.colorScheme.background
+    val darkMail = invertDark && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
+    val useDarkening = false
     Column {
         if (htmlContent.isBlank()) {
             Box(
@@ -1286,7 +1289,7 @@ private fun EmailWebViewCard(
                             try {
                                 loadDataWithBaseURL(
                                     "file:///android_asset/",
-                                    patchEmailHtml(htmlContent),
+                                    patchEmailHtml(htmlContent, darkMail, appBg.toArgb()),
                                     "text/html",
                                     "UTF-8",
                                     null
@@ -1415,8 +1418,33 @@ private fun openExternalLink(context: Context, uri: Uri) {
     }
 }
 
-private fun patchEmailHtml(htmlContent: String): String {
-    val overrideStyle = "<style>html, body { height: auto !important; min-height: unset !important; }</style>"
+private val PLAIN_URL = Regex("""(?i)\b((?:https?://|www\.)[^\s<>"']+)""")
+private val PLAIN_MAIL = Regex("""(?i)\b([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b""")
+
+/** Plain-text mail: turn URLs and addresses (already HTML-escaped) into tappable links. */
+private fun linkifyPlainText(escaped: String): String {
+    val withUrls = PLAIN_URL.replace(escaped) { m ->
+        var url = m.groupValues[1]
+        var tail = ""
+        while (url.isNotEmpty() && url.last() in ".,;:!?)]}") { tail = url.last() + tail; url = url.dropLast(1) }
+        val href = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
+        "<a href=\"$href\">$url</a>$tail"
+    }
+    // Addresses outside the links created above.
+    return Regex("""(<a [^>]*>.*?</a>)|${PLAIN_MAIL.pattern}""", RegexOption.IGNORE_CASE).replace(withUrls) { m ->
+        if (m.groups[1] != null) m.value else "<a href=\"mailto:${m.value}\">${m.value}</a>"
+    }
+}
+
+private fun patchEmailHtml(htmlContent: String, dark: Boolean = false, bg: Int = 0): String {
+    // Dark mail: invert the page and flip the hue back (text light, white panels dark), then re-invert media so
+    // photos keep their colours. The page background is pre-inverted so it lands on the app's own background.
+    val darkCss = if (!dark) "" else {
+        val r = 255 - (bg shr 16 and 0xFF); val g = 255 - (bg shr 8 and 0xFF); val b = 255 - (bg and 0xFF)
+        "html { background: rgb($r,$g,$b) !important; filter: invert(1) hue-rotate(180deg); } " +
+            "img, picture, video, canvas, svg image, [style*=\"background-image\"] { filter: invert(1) hue-rotate(180deg); }"
+    }
+    val overrideStyle = "<style>html, body { height: auto !important; min-height: unset !important; } $darkCss</style>"
     return if (htmlContent.contains("</head>", ignoreCase = true)) {
         val index = htmlContent.indexOf("</head>", ignoreCase = true)
         htmlContent.substring(0, index) + overrideStyle + htmlContent.substring(index)
@@ -1555,7 +1583,7 @@ private fun buildEmailHtml(
     params: HtmlBuildParams
 ): String {
     val (showQuotedText, showInlineImages, loadRemoteImages, showRemoteImages, useOverviewScaling, emailZoomFactor, textColor, linkColor) = params
-    val displayBody = if (bodyIsHtml) safeBodyText else TextUtils.htmlEncode(safeBodyText).replace("\n", "<br>")
+    val displayBody = if (bodyIsHtml) safeBodyText else linkifyPlainText(TextUtils.htmlEncode(safeBodyText)).replace("\n", "<br>")
     val bodyWithCidPlaceholders = if (!showInlineImages && email.attachments.isNotEmpty()) {
         var b = displayBody
         for (att in email.attachments) {
