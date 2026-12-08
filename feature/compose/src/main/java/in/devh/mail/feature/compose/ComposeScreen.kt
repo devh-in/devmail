@@ -585,7 +585,6 @@ fun ComposeScreen(
         ) {
             if (designed) {
                 if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DAY) DayLandsAt(dt, chrome, dayPick ?: state.scheduledAt) { dayPick = it }
-                DesignComposeFields(designStyle, dt, chrome, designShowCc) { designShowCc = !designShowCc }
                 FromFieldSection(
                     state = state,
                     onToggleCcBcc = { designShowCc = !designShowCc },
@@ -594,20 +593,12 @@ fun ComposeScreen(
                     onToggleFromDropdown = { viewModel.toggleFromDropdown() },
                     onDismissFromDropdown = { viewModel.dismissFromDropdown() }
                 )
+                DesignComposeFields(designStyle, dt, chrome, designShowCc) { designShowCc = !designShowCc }
+                SuggestionsDropdown(
+                    suggestions = suggestions,
+                    onSelectContact = { viewModel.selectSuggestion(it) }
+                )
             }
-            if (!designed) ComposeTextField(
-                value = state.to,
-                onValueChange = viewModel::updateTo,
-                label = "To",
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                enabled = state.mode != ComposeMode.REPLY
-            )
-            SuggestionsDropdown(
-                suggestions = suggestions,
-                onSelectContact = { viewModel.selectSuggestion(it) }
-            )
             if (!designed) {
             var showCcBcc by remember { androidx.compose.runtime.mutableStateOf(false) }
             // From field with alias selector
@@ -622,6 +613,23 @@ fun ComposeScreen(
                 onSelectAccount = { viewModel.selectAccount(it) },
                 onToggleFromDropdown = { viewModel.toggleFromDropdown() },
                 onDismissFromDropdown = { viewModel.dismissFromDropdown() }
+            )
+            ComposeTextField(
+                value = state.to,
+                onValueChange = viewModel::updateTo,
+                label = "To",
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                enabled = state.mode != ComposeMode.REPLY
+            )
+            SuggestionsDropdown(
+                suggestions = suggestions,
+                onSelectContact = { viewModel.selectSuggestion(it) }
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(horizontal = 20.dp)
             )
             AnimatedVisibility(visible = showCcBcc) {
                 CcBccFields(
