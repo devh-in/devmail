@@ -86,9 +86,14 @@ internal fun DesignReaderTop(style: DesignStyle, t: DesignTokens, m: ReaderModel
                 }
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                     DText(m.subject, 22f, t.ink, weight = 800, family = f, ls = -0.02f, lh = 1.2f)
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("from" to "${m.fromName} <${m.fromEmail}>", "to" to m.to.ifBlank { "me" }, "date" to longDate(m.dateMillis, m.use24), "thread" to "${m.messageCount} message${if (m.messageCount == 1) "" else "s"}" + if (m.attachmentCount > 0) " · ${m.attachmentCount} att" else "").forEach { (k, v) ->
-                            Row { DText(k, 13f, t.dim, Modifier.width(64.dp), family = f); DText(v, 13f, t.ink, Modifier.weight(1f), family = f, maxLines = 1) }
+                    Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("from" to "${m.fromName} <${m.fromEmail}>", "to" to m.to.ifBlank { "me" }, "date" to longDate(m.dateMillis, m.use24), "thread" to "${m.messageCount} message${if (m.messageCount == 1) "" else "s"}" + if (m.attachmentCount > 0) " · ${m.attachmentCount} att" else "").forEach { (k, v) ->
+                                Row { DText(k, 13f, t.dim, Modifier.width(56.dp), family = f); DText(v, 13f, t.ink, Modifier.weight(1f), family = f, maxLines = 2) }
+                            }
+                        }
+                        Box(Modifier.size(52.dp).border(1.dp, t.ink).background(t.line.copy(alpha = .35f)), contentAlignment = Alignment.Center) {
+                            DText(m.fromName.take(1).uppercase().ifBlank { "?" }, 22f, t.acc, weight = 800, family = f)
                         }
                     }
                 }

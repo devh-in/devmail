@@ -523,7 +523,8 @@ fun ThreadConversationContent(
                             ConversationEmailItem(
                                 email = email,
                                 index = emails.indexOf(email),
-                                isExpanded = isExpanded,
+                                isExpanded = isExpanded || (styled && emails.size <= 1),
+                                hideHeader = styled && emails.size <= 1,
                                 onToggleExpand = { expandedMap[email.id] = !isExpanded },
                                 config = config,
                                 onFetchAttachment = onFetchAttachment,
@@ -617,6 +618,7 @@ private fun ConversationEmailItem(
     email: Email,
     index: Int,
     isExpanded: Boolean,
+    hideHeader: Boolean = false,
     onToggleExpand: () -> Unit,
     config: EmailDisplayConfig,
     onFetchAttachment: suspend (String, String) -> ByteArray?,
@@ -625,9 +627,8 @@ private fun ConversationEmailItem(
     onArchive: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var showMenu by remember { mutableStateOf(false) }
     Column {
-        Row(
+        if (!hideHeader) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
@@ -671,34 +672,6 @@ private fun ConversationEmailItem(
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Box {
-                        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(24.dp)) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "Message options",
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        `in`.devh.mail.ui.design.DevmailMenu(showMenu, { showMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (email.isStarred) "Unstar" else "Star") },
-                                onClick = { showMenu = false; onStar() },
-                                leadingIcon = { Icon(if (email.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Archive") },
-                                onClick = { showMenu = false; onArchive() },
-                                leadingIcon = { Icon(Icons.Rounded.Archive, null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete") },
-                                onClick = { showMenu = false; onDelete() },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, null) }
-                            )
-                        }
-                    }
                 }
                 Text(
                     text = email.fromEmail,
@@ -897,8 +870,9 @@ private fun MessageBodyContent(
     }
     val showRemoteImages = viewMode == BodyViewMode.HTML_IMAGES
     if (rawBodyIsHtml) BodyViewModeSwitch(viewMode) { viewMode = it }
-    val textColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.onBackground.toArgb())
-    val linkColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.primary.toArgb())
+    val readerTokens = if (styledReader) `in`.devh.mail.ui.design.designTokens(LocalDesignStyle.current, `in`.devh.mail.ui.design.LocalDesignDark.current) else null
+    val textColor = String.format("#%06X", 0xFFFFFF and (readerTokens?.ink ?: MaterialTheme.colorScheme.onBackground).toArgb())
+    val linkColor = String.format("#%06X", 0xFFFFFF and (readerTokens?.acc ?: MaterialTheme.colorScheme.primary).toArgb())
     val useOverviewScaling = remember(safeBodyText, bodyIsHtml) {
         bodyIsHtml && looksFixedWidthTemplate(safeBodyText) && !looksMobileFriendly(safeBodyText) && !looksDataTableEmail(
             safeBodyText
@@ -1235,7 +1209,10 @@ private fun EmailWebViewCard(
     val cardBgColor = if (emailTheme == EmailTheme.ORIGINAL) Color.White else Color.Transparent
     // Follow the APP's theme (Shell/Deck/Day dark included), not the phone's: WebView's own darkening only
     // reacts to the system theme, which left a white block under a dark app on a light phone.
-    val appBg = MaterialTheme.colorScheme.background
+    val designStyleNow = LocalDesignStyle.current
+    val appBg = if (designStyleNow != DesignStyle.MATERIAL) {
+        `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).let { if (designStyleNow == DesignStyle.DECK) it.card else it.bg }
+    } else MaterialTheme.colorScheme.background
     val darkMail = invertDark && emailTheme == EmailTheme.AUTO && appBg.luminance() < 0.5f
     val useDarkening = false
     Column {
