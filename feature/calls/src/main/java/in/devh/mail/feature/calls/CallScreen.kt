@@ -499,8 +499,8 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
     val dk = `in`.devh.mail.ui.design.rememberDK()
     if (dk != null) {
         val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
-        `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "In-call chat") {
-            Column(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 520.dp)) {
+        `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "In-call chat", fullHeight = true) {
+            Column(Modifier.fillMaxWidth().imePadding().heightIn(min = 300.dp, max = 520.dp)) {
                 LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (st.chat.isEmpty()) item { DText(if (shell) "# no messages yet" else "No messages yet", 14f, dk.onSurfaceDim, family = dk.family) }
                     items(st.chat, key = { it.id }) { m ->
@@ -524,8 +524,8 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
         }
         return
     }
-    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 560.dp).padding(horizontal = 16.dp)) {
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        Column(Modifier.fillMaxWidth().imePadding().heightIn(min = 320.dp, max = 560.dp).padding(horizontal = 16.dp)) {
             Text("In-call chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {

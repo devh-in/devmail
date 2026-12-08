@@ -199,10 +199,11 @@ fun DesignDialog(
 /** Modal bottom sheet in the design's surface. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DesignSheet(k: DK, onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun DesignSheet(k: DK, onDismiss: () -> Unit, title: String? = null, fullHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val f = k.family
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight),
         shape = if (k.sharp) RectangleShape else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = if (k.style == DesignStyle.DAY || k.style == DesignStyle.DECK) k.surface else k.t.bg,
         contentColor = k.onSurface,
@@ -298,10 +299,10 @@ fun DesignDialogBody(k: DK, confirmButton: @Composable () -> Unit, dismissButton
 /** ModalBottomSheet that takes the active design's surface. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DevmailSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun DevmailSheet(onDismissRequest: () -> Unit, fullHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val k = rememberDK()
-    if (k == null) { ModalBottomSheet(onDismissRequest = onDismissRequest, content = content); return }
-    DesignSheet(k, onDismissRequest, null) { content() }
+    if (k == null) { ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight), content = content); return }
+    DesignSheet(k, onDismissRequest, null, fullHeight) { content() }
 }
 
 /** Snackbar for a SnackbarHost: the design's strip, or Material's on the fallback. */
