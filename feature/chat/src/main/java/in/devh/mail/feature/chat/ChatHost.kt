@@ -33,6 +33,7 @@ import `in`.devh.mail.feature.calls.CallManager
 import `in`.devh.mail.feature.calls.DevhSession
 import `in`.devh.mail.feature.calls.JoinRequest
 import `in`.devh.mail.ui.components.AvatarCircle
+import `in`.devh.mail.ui.design.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -91,6 +92,12 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
     var newChat by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     val me = store.me
+    val pal = rememberPal()
+    if (pal.k != null) {
+        DesignedConvList(pal, convs, online, connected, error, me, onBack, onOpen, onCall, onMeet, onNew = { newChat = true })
+        if (newChat) NewChatSheet(store, onDismiss = { newChat = false }, onOpen = { newChat = false; onOpen(it) })
+        return
+    }
     Scaffold(
         topBar = {
             Column(Modifier.statusBarsPadding()) {
@@ -234,6 +241,16 @@ private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (Strin
             busy = false
         }
     }
+    val pal = rememberPal()
+    if (pal.k != null) {
+        DesignedNewChat(
+            pal, q, { q = it }, people, group, { group = !group; picked = emptyList() }, picked, { p -> picked = if (picked.any { it.sub == p.sub }) picked.filter { it.sub != p.sub } else picked + p },
+            name, { name = it }, busy, error,
+            onDirect = { p -> if (group) picked = if (picked.any { it.sub == p.sub }) picked.filter { it.sub != p.sub } else picked + p else open { store.api.dm(p.sub.ifBlank { p.email }) } },
+            onCreate = { open { store.api.createGroup(name.trim(), picked.map { it.email.ifBlank { it.sub } }) } }, onDismiss = onDismiss
+        )
+        return
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).heightIn(min = 400.dp, max = 640.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -321,6 +338,35 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     val liveCall = msgs?.lastOrNull { it.kind == "call" }?.call()?.takeIf { it.state == "live" || it.state == "ringing" }
     val inThisCall = active?.chatConv == convId
 
+    val pal = rememberPal()
+    if (pal.k != null) {
+        val readUp = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
+        fun send() {
+            val t = text.trim(); if (t.isEmpty()) return
+            sending = true; err = null
+            val ed = editing; val rt = replyTo
+            scope.launch {
+                runCatching { if (ed != null) store.api.edit(ed.id, t) else store.send(convId, t, rt?.id) }
+                    .fold({ text = ""; replyTo = null; editing = null }, { err = it.message ?: "Couldn't send" })
+                sending = false
+            }
+        }
+        DesignedConversation(
+            pal, c, title, sub, who.isNotEmpty() || sub == "Online", msgs, more[convId] == true, me, online, readUp, inThisCall, liveCall, list,
+            text, { text = it; if (it.isNotBlank()) store.typing(convId) }, replyTo, editing, { replyTo = null; if (editing != null) { editing = null; text = "" } }, err, sending, ::send,
+            onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
+            onJoin = { cb -> joinCall(cb, account, convId, me) },
+        )
+        menuFor?.let { m ->
+            DesignedMessageMenu(pal, m, me, { menuFor = null },
+                onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null },
+                onReply = { replyTo = m; editing = null; menuFor = null },
+                onCopy = { clipboard.setText(AnnotatedString(m.body)); menuFor = null },
+                onEdit = { editing = m; replyTo = null; text = m.body; menuFor = null },
+                onDelete = { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null })
+        }
+        return
+    }
     Scaffold(
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -420,11 +466,6 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
 /** Join the call a message is about: answer its ring if it's ringing for me. */
 private fun joinCall(cb: CallBody, account: String, conv: String, me: String) {
     CallManager.request(JoinRequest(code = cb.code, video = cb.video, account = account, ring = cb.ring.takeIf { cb.state == "ringing" && cb.bySub != me }))
-}
-
-private fun sameDay(a: Long, b: Long): Boolean {
-    val x = Calendar.getInstance().apply { timeInMillis = a }; val y = Calendar.getInstance().apply { timeInMillis = b }
-    return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)
 }
 
 @Composable

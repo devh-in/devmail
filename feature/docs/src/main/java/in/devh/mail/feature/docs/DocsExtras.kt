@@ -89,7 +89,7 @@ internal fun PublishDialog(api: DocsApi, p: Pal, m: PageMeta, onClose: () -> Uni
         }
         info?.publicFrom?.let { Txt(p, "Currently set on \"$it\"", 12f, dim = true, modifier = Modifier.padding(top = 4.dp)) }
         if (mode == "passcode") {
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(if (p.k == null || p.k.style == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(if ((p.k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
                 DField(passcode, { passcode = it }, "Passcode (4 to 64 characters)", p.fg, p.dim, p.family, 15f)
             }
         }
@@ -102,7 +102,7 @@ internal fun PublishDialog(api: DocsApi, p: Pal, m: PageMeta, onClose: () -> Uni
         }
         Spacer(Modifier.height(10.dp))
         Txt(p, "Short address", 13f, 600)
-        Box(Modifier.fillMaxWidth().padding(top = 6.dp).clip(p.card).background(if (p.k == null || p.k.style == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).clip(p.card).background(if ((p.k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
             DField(slug, { slug = it.lowercase() }, "my-page (3 to 60 letters, digits, dashes)", p.fg, p.dim, p.family, 15f)
         }
         Txt(p, if (slug.isBlank()) "Empty removes the short address." else "$DOCS_BASE/$slug", 12f, dim = true, modifier = Modifier.padding(top = 4.dp))
