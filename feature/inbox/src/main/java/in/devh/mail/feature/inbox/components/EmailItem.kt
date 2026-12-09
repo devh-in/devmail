@@ -136,6 +136,7 @@ fun EmailItem(
         SenderAvatar(
             senderInitial = senderInitial,
             seed = thread.fromEmail.ifBlank { thread.from },
+            photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarByEmail(thread.fromEmail),
             isSelected = selection.isSelected,
             isBulkMode = selection.isBulkMode,
             onClick = avatarClickAction,
@@ -238,6 +239,7 @@ private fun EmailItemSnippet(thread: EmailThread, compactMode: Boolean) {
 private fun SenderAvatar(
     senderInitial: String,
     seed: String = senderInitial,
+    photoUrl: String? = null,
     isSelected: Boolean = false,
     isBulkMode: Boolean = false,
     onClick: () -> Unit = {},
@@ -275,6 +277,12 @@ private fun SenderAvatar(
                 color = avatarFg
             )
         }
+        // The sender's devh profile picture over the initial; on 404 the initial stays.
+        if (photoUrl != null && !isBulkMode) coil.compose.AsyncImage(
+            model = photoUrl, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            onError = { `in`.devh.mail.ui.design.DevhProfiles.miss(photoUrl) },
+            modifier = Modifier.matchParentSize()
+        )
         AnimatedVisibility(visible = isBulkMode, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             if (isSelected) {
                 Icon(

@@ -78,7 +78,8 @@ data class InboxNavActions(
     val onCalendar: () -> Unit = {},
     val onForms: () -> Unit = {},
     val onDrive: () -> Unit = {},
-    val onJoinMeeting: (String) -> Unit = {}
+    val onJoinMeeting: (String) -> Unit = {},
+    val onProfile: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -95,7 +96,7 @@ fun InboxScreen(
     val scheduledCount by viewModel.scheduledCount.collectAsState()
     val outboxCount by viewModel.outboxCount.collectAsState()
     val outboxBusy by viewModel.outboxBusy.collectAsState()
-    val accounts by viewModel.accounts.collectAsState()
+    val accounts = viewModel.accounts.collectAsState().value.map { it.withDevhProfile() }
     val syncState by viewModel.inboxSyncState.collectAsState()
     val immediateTab by viewModel.currentTab.collectAsState()
     var showBackfillDialog by remember { mutableStateOf(false) }
@@ -917,7 +918,8 @@ fun InboxScreen(
                     onDocs = { activeModal = null; navActions.onDocs() },
                     onCalendar = { activeModal = null; navActions.onCalendar() },
                     onForms = { activeModal = null; navActions.onForms() },
-                    onDrive = { activeModal = null; navActions.onDrive() }
+                    onDrive = { activeModal = null; navActions.onDrive() },
+                    onProfile = { activeModal = null; navActions.onProfile() },
                 ),
                 unifiedInboxEnabled = unifiedInboxEnabled
             )

@@ -158,6 +158,7 @@ dependencies {
     implementation(project(":feature:calendar"))
     implementation(project(":feature:forms"))
     implementation(project(":feature:drive"))
+    implementation(project(":feature:profile"))
 
     // Networking (now decoupled)
     implementation(project(":core:network"))

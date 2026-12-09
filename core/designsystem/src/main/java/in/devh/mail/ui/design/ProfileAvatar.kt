@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -43,10 +44,19 @@ object ProfileAvatar {
 
     fun clear(ctx: Context) { file(ctx).delete(); version++ }
 
+    /** The active account's devh profile picture (profile.devh.in) if it has one, else the local picture. */
     @Composable
     fun remember(): ImageBitmap? {
         val ctx = LocalContext.current
         val v = version
-        return remember(v) { file(ctx).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+        val local = remember(v) { file(ctx).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+        val url = DevhProfiles.avatarFor(DevhProfiles.activeEmail)
+        val remote by produceState<ImageBitmap?>(null, url) {
+            value = url?.let { u ->
+                val r = coil.Coil.imageLoader(ctx).execute(coil.request.ImageRequest.Builder(ctx).data(u).allowHardware(false).build())
+                (r as? coil.request.SuccessResult)?.drawable?.let { (it as? android.graphics.drawable.BitmapDrawable)?.bitmap?.asImageBitmap() }
+            }
+        }
+        return remote ?: local
     }
 }
