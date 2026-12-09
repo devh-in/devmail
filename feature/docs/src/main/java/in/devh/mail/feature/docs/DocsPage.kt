@@ -223,7 +223,7 @@ private fun Toolbar(p: Pal, m: PageMeta, onStar: () -> Unit, onDialog: (String) 
 @Composable
 private fun Body(p: Pal, md: String, api: DocsApi) {
     val blocks = remember(md) { parseBlocks(md) }
-    val link = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.primary else p.action.let { if (p.k.style == DesignStyle.DECK) p.k.t.ink else it }
+    val link = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.primary else p.action.let { if (p.k?.style == DesignStyle.DECK) p.k!!.t.ink else it }
     val codeBg = p.fg.copy(alpha = .10f)
     fun ann(t: String) = inline(t, link, codeBg, p.mono)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -286,7 +286,7 @@ private fun ShareDialog(api: DocsApi, p: Pal, m: PageMeta, onClose: () -> Unit) 
                 }
                 Spacer(Modifier.height(14.dp))
                 Txt(p, "Invite by email", 13f, 600)
-                Box(Modifier.fillMaxWidth().padding(top = 6.dp).clip(p.card).background(if (p.k == null || p.k.style == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp).clip(p.card).background(if ((p.k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
                     DField(who, { who = it }, "name@example.com", p.fg, p.dim, p.family, 15f, keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email))
                 }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +358,7 @@ private fun CommentsDialog(api: DocsApi, p: Pal, id: String, onClose: () -> Unit
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(if (p.k == null || p.k.style == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(if ((p.k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) p.fg.copy(alpha = .08f) else p.line).padding(horizontal = 14.dp)) {
                 DField(draft, { draft = it }, "Add a comment", p.fg, p.dim, p.family, 15f)
             }
             err?.let { Txt(p, it, 13f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(top = 6.dp)) }
