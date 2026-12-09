@@ -156,6 +156,7 @@ dependencies {
     implementation(project(":feature:chat"))
     implementation(project(":feature:docs"))
     implementation(project(":feature:calendar"))
+    implementation(project(":feature:drive"))
 
     // Networking (now decoupled)
     implementation(project(":core:network"))
