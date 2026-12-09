@@ -39,7 +39,13 @@ data class Msg(
     val id: Long, val conv: String, val sender: String, val senderName: String, val kind: String, val body: String,
     val replyTo: ReplyRef?, val edited: Boolean, val deleted: Boolean, val created: Long, val reactions: List<Reaction>,
     val file: ChatFile? = null,
+    /** The first link's page: comes a moment after the message, as an update. */
+    val preview: LinkPreview? = null,
 )
+/** A link's page, for a card under the message. */
+data class LinkPreview(val url: String, val title: String, val description: String, val image: String?, val site: String)
+/** A message found by search, with where it is and a piece of it around the match. */
+data class SearchHit(val msg: Msg, val convName: String, val convKind: String, val snippet: String)
 /** A file in a message: in the sender's devh Drive, deleted after 7 days unless someone keeps it. */
 data class ChatFile(
     val name: String, val size: Long, val mime: String, val expires: Long, val expired: Boolean,
@@ -142,6 +148,13 @@ class ChatApi(val session: DevhSession) {
         convOf(JSONObject(call("POST", "/api/convs", JSONObject().put("name", name).put("members", JSONArray(members)))))
     suspend fun people(q: String): List<Person> = JSONArray(call("GET", "/api/people?q=${java.net.URLEncoder.encode(q, "UTF-8")}")).objects()
         .map { Person(it.optString("sub"), it.optString("email"), it.optString("name").ifBlank { it.optString("email") }) }
+    /** Messages in my conversations (or in [conv]) matching [q], newest first; [before] a hit's id for more. */
+    suspend fun search(q: String, conv: String? = null, before: Long? = null, limit: Int = 30): List<SearchHit> {
+        val path = "/api/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}&limit=$limit" + (conv?.let { "&conv=$it" } ?: "") + (before?.let { "&before=$it" } ?: "")
+        return JSONArray(call("GET", path)).objects().map {
+            SearchHit(msgOf(it), it.optString("conv_name"), it.optString("conv_kind"), it.optString("snippet").ifBlank { it.optString("body") })
+        }
+    }
     suspend fun leave(id: String, sub: String) { call("DELETE", "/api/convs/$id/members/$sub") }
     suspend fun mute(id: String, muted: Boolean) { call("PATCH", "/api/convs/$id/me", JSONObject().put("muted", muted)) }
 
@@ -167,6 +180,9 @@ class ChatApi(val session: DevhSession) {
                 ChatFile(f.optString("name"), f.optLong("size"), f.optString("mime"), time(f.optString("expires")), f.optBoolean("expired"),
                     f.optBoolean("kept"), f.str("kept_name"), f.str("url"), f.str("download"))
             },
+            preview = o.optJSONObject("preview")?.let { p ->
+                LinkPreview(p.optString("url"), p.optString("title"), p.optString("description"), p.str("image"), p.optString("site"))
+            }?.takeIf { it.url.isNotBlank() },
         )
     }
 }
