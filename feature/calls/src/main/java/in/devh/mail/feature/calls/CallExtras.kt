@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import `in`.devh.mail.ui.components.AvatarCircle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -75,6 +76,9 @@ fun CallOverlay(onOpenChat: (conv: String) -> Unit = {}) {
     val c = active
     if (c != null) {
         if (inPip || expanded) {
+            val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            LaunchedEffect(c) { focus.clearFocus(force = true); keyboard?.hide() }
             BackHandler(enabled = !inPip) { CallManager.expanded.value = false }
             CallScreen(c, inPip, onMinimize = { CallManager.expanded.value = false }) { CallManager.end(context) }
         } else MiniCallWindow(c)
@@ -122,8 +126,9 @@ private fun CallStarter() {
         pending?.let { go(it) }; pending = null
     }
     LaunchedEffect(req) {
-        val r = req ?: return@LaunchedEffect
-        CallManager.requests.value = null
+        if (req == null) return@LaunchedEffect
+        // claim it atomically: with two app windows open, only one may place the call
+        val r = CallManager.requests.getAndUpdate { null } ?: return@LaunchedEffect
         val need = buildList {
             if (!has(context, Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
             if (r.video && !has(context, Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
@@ -266,10 +271,14 @@ internal fun WaitingScreen(st: CallUiState, client: CallClient) {
 /** A direct call nobody has picked up yet: who you're calling and how it's going. */
 @Composable
 internal fun CallingScreen(st: CallUiState, client: CallClient, modifier: Modifier = Modifier) {
-    val callee = st.rings.flatMap { it.to }.firstOrNull()
-    val name = callee?.name ?: client.peerName ?: st.title
+    // only rings you placed: when you answered theirs, the ring lists you, not them
+    val mine = st.rings.filter { client.peerName == null || it.byName != client.peerName }
+    val answered = st.rings.size > mine.size
+    val callee = mine.flatMap { it.to }.firstOrNull()
+    val name = client.peerName ?: callee?.name ?: st.title
     val status = when {
         st.endReason.isNotBlank() -> st.endReason
+        answered -> "Connecting…"
         callee == null -> "Calling…"
         else -> ringStateText(callee.state)
     }
@@ -279,7 +288,7 @@ internal fun CallingScreen(st: CallUiState, client: CallClient, modifier: Modifi
             AvatarCircle(photoUrl = null, displayName = name, size = 112.dp, textStyle = MaterialTheme.typography.displaySmall)
         }
         Spacer(Modifier.height(20.dp))
-        Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
     }

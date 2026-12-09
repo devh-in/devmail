@@ -102,26 +102,34 @@ object CallManager {
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var watcher: Job? = null
+    private var watched: CallClient? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_HANGUP -> { CallManager.end(this); stopSelf(); return START_NOT_STICKY }
-            ACTION_MUTE -> CallManager.active.value?.toggleMic()
-            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
-        }
         val withCamera = intent?.getBooleanExtra(EXTRA_CAMERA, false) == true
         val projection = intent?.getBooleanExtra(EXTRA_PROJECTION, false) == true
         ensureChannel()
+        // always go foreground first: Android kills the app if a service started with
+        // startForegroundService() stops before calling startForeground()
         goForeground(notification(CallManager.active.value, ""), withCamera, projection)
+        when (intent?.action) {
+            ACTION_HANGUP -> { CallManager.end(this); stopSelf(); return START_NOT_STICKY }
+            ACTION_MUTE -> CallManager.active.value?.toggleMic()
+            // only if no newer start arrived meanwhile
+            ACTION_STOP -> { stopSelf(startId); return START_NOT_STICKY }
+        }
         if (projection) projectionReady = true
-        if (watcher == null) {
+        val client = CallManager.active.value
+        if (client == null) { stopSelf(startId); return START_NOT_STICKY }
+        if (client !== watched) {
+            // a new call reusing a still-running service: follow that one
+            watched = client
+            watcher?.cancel()
             watcher = scope.launch {
-                val client = CallManager.active.value ?: run { stopSelf(); return@launch }
                 client.state.collect { st ->
                     getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(client, st.title, st.local.mic, st.peers.size + 1))
-                    if (!st.phase.live) { CallManager.end(this@CallService); stopSelf() }
+                    if (!st.phase.live && CallManager.active.value === client) CallManager.end(this@CallService)
                 }
             }
         }
@@ -164,7 +172,7 @@ class CallService : Service() {
             .build()
     }
 
-    override fun onDestroy() { projectionReady = false; watcher?.cancel(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { running = false; projectionReady = false; watcher?.cancel(); scope.cancel(); super.onDestroy() }
 
     companion object {
         private const val CHANNEL = "devh_calls"
@@ -177,11 +185,20 @@ class CallService : Service() {
         const val EXTRA_CAMERA = "camera"
         const val EXTRA_PROJECTION = "projection"
 
+        @Volatile private var running = false
+
         fun start(context: Context, camera: Boolean, projection: Boolean = false) {
             val i = Intent(context, CallService::class.java).putExtra(EXTRA_CAMERA, camera).putExtra(EXTRA_PROJECTION, projection)
+            running = true
             androidx.core.content.ContextCompat.startForegroundService(context, i)
         }
 
-        fun stop(context: Context) { context.stopService(Intent(context, CallService::class.java)) }
+        /** Stops through the service itself, so a start still in flight finishes going foreground first. */
+        fun stop(context: Context) {
+            if (!running) return
+            running = false
+            runCatching { context.startService(Intent(context, CallService::class.java).setAction(ACTION_STOP)) }
+                .onFailure { context.stopService(Intent(context, CallService::class.java)) }
+        }
     }
 }

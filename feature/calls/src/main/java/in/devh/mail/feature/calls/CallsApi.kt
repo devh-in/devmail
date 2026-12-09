@@ -154,8 +154,14 @@ class CallsApi(val session: DevhSession) {
         }
         val room = j.optJSONObject("room") ?: JSONObject()
         val you = j.optJSONObject("you") ?: JSONObject()
-        return JoinInfo(room.optString("id"), room.optString("code", code), room.optString("title").ifBlank { "Call" },
-            you.optString("name"), you.optBoolean("host"), j.optInt("live"))
+        val peer = room.optJSONObject("peer")
+        val kind = room.optString("kind", "room")
+        val peerName = peer?.optString("name")?.takeIf { it.isNotBlank() }
+        // a one-to-one call is called after the other person
+        val title = if (kind == "direct" && peerName != null) peerName else room.optString("title").ifBlank { peerName ?: "Call" }
+        return JoinInfo(room.optString("id"), room.optString("code", code), title,
+            you.optString("name"), you.optBoolean("host"), j.optInt("live"),
+            kind = kind, chat = room.optString("chat").takeIf { it.isNotBlank() && it != "null" }, peerName = peerName)
     }
 
     /** People across devh to invite or call: by name or email. */

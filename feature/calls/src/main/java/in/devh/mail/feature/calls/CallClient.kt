@@ -117,6 +117,10 @@ class CallClient(
     val api: CallsApi get() = apiRef
     private val apiRef = api
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** A one-to-one call keeps the other person's name rather than the room's "A and B". */
+    private fun serverTitle(fromServer: String, current: String) =
+        if (isDirect && !peerName.isNullOrBlank()) peerName else fromServer.ifBlank { current }
+
     private val _state = MutableStateFlow(CallUiState(title = title, route = media.route, frontCamera = media.frontCamera))
     val state: StateFlow<CallUiState> = _state
     val egl: EglBase get() = media.egl
@@ -281,7 +285,7 @@ class CallClient(
             "welcome" -> onWelcome(m)
             "waiting" -> {
                 m.optString("key").takeIf { it.isNotBlank() }?.let { waitKey = it }
-                if (s.phase != Phase.In) _state.update { it.copy(phase = Phase.Waiting, title = m.optString("title").ifBlank { it.title }) }
+                if (s.phase != Phase.In) _state.update { it.copy(phase = Phase.Waiting, title = serverTitle(m.optString("title"), it.title)) }
             }
             "denied" -> end(Phase.Denied, "The host didn't let you in")
             "knock" -> m.optJSONObject("waiter")?.let { w ->
@@ -408,7 +412,7 @@ class CallClient(
         } else { teardownLinks(); sfuInfo.clear(); peers.forEach { p -> m.optJSONArray("peers")?.objects()?.firstOrNull { it.optString("id") == p.id }?.optJSONObject("sfu")?.let { sfuInfo[p.id] = it.optString("session") to it.optJSONArray("tracks").strings() } } }
         _state.update {
             it.copy(
-                phase = Phase.In, title = m.optString("title").ifBlank { it.title }, selfId = self, selfSeq = m.optInt("seq"),
+                phase = Phase.In, title = serverTitle(m.optString("title"), it.title), selfId = self, selfSeq = m.optInt("seq"),
                 isHost = you?.optBoolean("host") == true, mode = mode, online = true,
                 peers = peers.map { p -> old[p.id]?.takeIf { resumed }?.copy(name = p.name, host = p.host, media = p.media, hand = p.hand, away = p.away) ?: p },
                 chat = if (resumed) it.chat else (m.optJSONArray("chat")?.objects() ?: emptyList()).map { c -> chatOf(c, self) },
