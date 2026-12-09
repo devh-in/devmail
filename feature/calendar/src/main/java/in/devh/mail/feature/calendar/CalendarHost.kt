@@ -1,0 +1,533 @@
+package `in`.devh.mail.feature.calendar
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.text.format.DateFormat as AndroidDateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import `in`.devh.mail.feature.calls.DevhSession
+import kotlinx.coroutines.launch
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+private val COLORS = listOf(
+    "" to ("Teal" to Color(0xFF0D9488)), "blue" to ("Blue" to Color(0xFF3B82F6)), "purple" to ("Purple" to Color(0xFF8B5CF6)),
+    "orange" to ("Orange" to Color(0xFFF97316)), "red" to ("Red" to Color(0xFFEF4444)), "gray" to ("Gray" to Color(0xFF9CA3AF)),
+)
+private fun colorOf(id: String) = (COLORS.firstOrNull { it.first == id } ?: COLORS[0]).second.second
+private val REPEATS = listOf(null to "Doesn't repeat", "daily" to "Every day", "weekly" to "Every week", "monthly" to "Every month", "yearly" to "Every year")
+
+private val zone: ZoneId get() = ZoneId.systemDefault()
+private fun Instant.local(): LocalDateTime = LocalDateTime.ofInstant(this, zone)
+private fun LocalDate.startInstant(): Instant = atStartOfDay(zone).toInstant()
+
+/** Does the occurrence touch this local day? */
+private fun Occ.onDay(d: LocalDate): Boolean = start < d.plusDays(1).startInstant() && end > d.startInstant()
+
+private val dayFmt: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+private fun timeText(context: android.content.Context, t: Instant): String =
+    DateTimeFormatter.ofPattern(if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", Locale.getDefault()).format(t.local())
+
+/** "Thu 10 Dec, 3:00 PM – 4:00 PM", "Thu 10 Dec" (all day), or a range over days. */
+private fun whenText(context: android.content.Context, start: Instant, end: Instant, allDay: Boolean, withZone: Boolean = false): String {
+    val a = start.local(); val b = end.local()
+    if (allDay) {
+        val last = b.toLocalDate().minusDays(1)
+        return if (last <= a.toLocalDate()) dayFmt.format(a) else "${dayFmt.format(a)} – ${dayFmt.format(last)}"
+    }
+    val z = if (withZone) " " + zone.getDisplayName(TextStyle.SHORT, Locale.getDefault()) else ""
+    return if (a.toLocalDate() == b.toLocalDate()) "${dayFmt.format(a)}, ${timeText(context, start)} – ${timeText(context, end)}$z"
+    else "${dayFmt.format(a)}, ${timeText(context, start)} – ${dayFmt.format(b)}, ${timeText(context, end)}$z"
+}
+
+private fun repeatText(o: Occ): String? {
+    val f = o.freq ?: return null
+    val unit = when (f) { "daily" -> "day"; "weekly" -> "week"; "monthly" -> "month"; else -> "year" }
+    val base = if (o.every <= 1) "Every $unit" else "Every ${o.every} ${unit}s"
+    return base + (o.until?.let { " until " + DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(it.local()) } ?: "")
+}
+
+private sealed interface CalRoute {
+    data object Month : CalRoute
+    data class Edit(val existing: Occ?, val day: LocalDate) : CalRoute
+}
+
+/**
+ * devh Calendar in the app: a month with the selected day's events, event details with replies
+ * (going / maybe / no), and creating or changing events with guests and repeats.
+ * [onOpenLink] opens an event's link (a devh Calls link joins the call in the app).
+ */
+@Composable
+fun CalendarHost(session: DevhSession, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CalendarContent(session, onBack, onOpenLink) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarContent(session: DevhSession, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
+    val api = remember(session) { CalApi(session) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var route by remember { mutableStateOf<CalRoute>(CalRoute.Month) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val ym = YearMonth.parse(month)
+    val sel = LocalDate.parse(selected)
+    var events by remember { mutableStateOf<List<Occ>?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    var open by remember { mutableStateOf<Occ?>(null) }
+    val snack = remember { SnackbarHostState() }
+
+    val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val gridStart = ym.atDay(1).let { d -> d.minusDays(((d.dayOfWeek.value - firstDow.value + 7) % 7).toLong()) }
+    LaunchedEffect(month, reload) {
+        err = null
+        runCatching { api.events(gridStart.startInstant(), gridStart.plusDays(42).startInstant()) }
+            .fold({ events = it }, { err = it.message ?: "Couldn't load the calendar" })
+    }
+
+    when (val r = route) {
+        is CalRoute.Edit -> {
+            BackHandler { route = CalRoute.Month }
+            Editor(api, r.existing, r.day, onClose = { route = CalRoute.Month }, onSaved = { msg ->
+                route = CalRoute.Month; reload++; scope.launch { snack.showSnackbar(msg) }
+            })
+            return
+        }
+        CalRoute.Month -> Unit
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                Column(Modifier.weight(1f)) {
+                    Text(ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + if (ym.year != Year.now().value) " ${ym.year}" else "",
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton({ month = YearMonth.now().toString(); selected = LocalDate.now().toString() }) { Text("Today") }
+                IconButton({ month = ym.minusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronLeft, "Previous month") }
+                IconButton({ month = ym.plusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronRight, "Next month") }
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton({ route = CalRoute.Edit(null, sel) }) { Icon(Icons.Rounded.Add, "New event") }
+        },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            MonthGrid(ym, gridStart, sel, events.orEmpty()) { d ->
+                selected = d.toString()
+                if (YearMonth.from(d) != ym) month = YearMonth.from(d).toString()
+            }
+            HorizontalDivider(Modifier.padding(top = 4.dp))
+            val day = events?.filter { it.onDay(sel) }?.sortedWith(compareBy({ !it.allDay }, { it.start }))
+            Text(
+                when (sel) { LocalDate.now() -> "Today"; LocalDate.now().plusDays(1) -> "Tomorrow"; else -> DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(sel) },
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+            )
+            when {
+                err != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(err!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    TextButton({ reload++ }) { Text("Try again") }
+                }
+                day == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                day.isEmpty() -> Text("Nothing planned", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp)) {
+                    items(day, key = { it.id + it.start }) { e -> EventRow(e) { open = e } }
+                }
+            }
+        }
+    }
+
+    open?.let { e ->
+        Details(api, e, onDismiss = { open = null }, onOpenLink = onOpenLink,
+            onEdit = { open = null; route = CalRoute.Edit(e, e.start.local().toLocalDate()) },
+            onChanged = { msg -> open = null; reload++; scope.launch { snack.showSnackbar(msg) } })
+    }
+}
+
+@Composable
+private fun MonthGrid(ym: YearMonth, gridStart: LocalDate, sel: LocalDate, events: List<Occ>, onPick: (LocalDate) -> Unit) {
+    val today = LocalDate.now()
+    Column(Modifier.padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            (0 until 7).forEach { i ->
+                Text(gridStart.plusDays(i.toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), Modifier.weight(1f),
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // Only as many weeks as the month needs.
+        val weeks = ((ChronoUnit.DAYS.between(gridStart, ym.atEndOfMonth()) / 7) + 1).toInt()
+        (0 until weeks).forEach { w ->
+            Row(Modifier.fillMaxWidth()) {
+                (0 until 7).forEach { i ->
+                    val d = gridStart.plusDays((w * 7 + i).toLong())
+                    val inMonth = YearMonth.from(d) == ym
+                    val dots = events.filter { it.onDay(d) }.take(3)
+                    val isSel = d == sel
+                    Column(
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .clickable { onPick(d) }.padding(top = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(24.dp).clip(CircleShape).background(if (d == today) MaterialTheme.colorScheme.primary else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                d.dayOfMonth.toString(), fontSize = 13.sp,
+                                fontWeight = if (d == today || isSel) FontWeight.Bold else FontWeight.Normal,
+                                color = when {
+                                    d == today -> MaterialTheme.colorScheme.onPrimary
+                                    isSel -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    inMonth -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
+                                }
+                            )
+                        }
+                        Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            dots.forEach { Box(Modifier.size(5.dp).clip(CircleShape).background(colorOf(it.color).copy(alpha = if (inMonth) 1f else .4f))) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventRow(e: Occ, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val declined = e.myStatus == "no"
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(4.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(colorOf(e.color)))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(e.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (declined) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+            val t = if (e.allDay) "All day" else "${timeText(context, e.start)} – ${timeText(context, e.end)}"
+            Text(listOfNotNull(t, e.location.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        when {
+            e.myStatus == "needs" -> Badge(containerColor = MaterialTheme.colorScheme.tertiary) { Text("Reply", Modifier.padding(horizontal = 4.dp)) }
+            e.repeats -> Icon(Icons.Rounded.Repeat, "Repeats", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (String) -> Unit, onEdit: () -> Unit, onChanged: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var status by remember(e.id) { mutableStateOf(e.myStatus) }
+    var deleting by remember { mutableStateOf(false) }
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = 8.dp).size(14.dp).clip(RoundedCornerShape(4.dp)).background(colorOf(e.color)))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(e.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(whenText(context, e.start, e.end, e.allDay), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    repeatText(e)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                if (e.editable) {
+                    IconButton(onEdit) { Icon(Icons.Rounded.Edit, "Edit") }
+                    IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, "Delete") }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (e.url.isNotBlank()) {
+                val call = e.url.contains("calls.devh.in")
+                if (call) Button({ onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Join call")
+                } else Info(Icons.Rounded.Link, e.url, Modifier.clickable { onOpenLink(e.url) }, link = true)
+            }
+            if (e.location.isNotBlank()) Info(Icons.Rounded.Place, e.location)
+            if (!e.mine) Info(Icons.Rounded.Person, "Organized by " + e.ownerName.ifBlank { e.ownerEmail })
+            if (e.description.isNotBlank()) Info(Icons.Rounded.Notes, e.description)
+            if (e.guests.isNotEmpty()) {
+                Text("${e.guests.size} guest${if (e.guests.size == 1) "" else "s"}" + " · " +
+                    listOf("yes" to "going", "maybe" to "maybe", "no" to "no", "needs" to "awaiting").mapNotNull { (k, l) -> e.guests.count { it.status == k }.takeIf { it > 0 }?.let { "$it $l" } }.joinToString(", "),
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                e.guests.forEach { g ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val (icon, tint) = when (g.status) {
+                            "yes" -> Icons.Rounded.CheckCircle to Color(0xFF16A34A)
+                            "no" -> Icons.Rounded.Cancel to MaterialTheme.colorScheme.error
+                            "maybe" -> Icons.Rounded.Help to Color(0xFFF59E0B)
+                            else -> Icons.Rounded.Schedule to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Icon(icon, g.status, Modifier.size(18.dp), tint = tint)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(g.name.ifBlank { g.email }, style = MaterialTheme.typography.bodyMedium)
+                            if (g.name.isNotBlank()) Text(g.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            if (!e.mine && status != null) {
+                Text("Going?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("yes" to "Yes", "maybe" to "Maybe", "no" to "No").forEach { (k, l) ->
+                        FilterChip(selected = status == k, enabled = !busy, label = { Text(l) }, onClick = {
+                            busy = true; err = null
+                            scope.launch {
+                                runCatching { api.rsvp(e.id, k) }.fold({ status = k }, { err = it.message })
+                                busy = false
+                            }
+                        })
+                    }
+                }
+            }
+            if (e.source != null && e.mine) Text("Managed by devh ${e.source}: change it there.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+            err?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+            Spacer(Modifier.navigationBarsPadding())
+        }
+    }
+
+    if (deleting) {
+        var notify by remember { mutableStateOf(e.guests.isNotEmpty()) }
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(if (e.repeats) "Delete repeating event" else "Delete event?") },
+            text = {
+                Column {
+                    Text(if (e.repeats) "Delete only this time, or every time?" else "\"${e.title}\" will be removed.")
+                    if (e.guests.isNotEmpty()) Row(Modifier.padding(top = 8.dp).clickable { notify = !notify }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(notify, { notify = it }); Text("Email the guests")
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    if (e.repeats) TextButton({
+                        deleting = false
+                        scope.launch { runCatching { api.delete(e.id, e.start, notify, whenText(context, e.start, e.end, e.allDay, true)) }.fold({ onChanged("Deleted that time") }, { err = it.message }) }
+                    }) { Text("This one") }
+                    TextButton({
+                        deleting = false
+                        scope.launch { runCatching { api.delete(e.id, null, notify, whenText(context, e.first, e.first.plusMillis(e.end.toEpochMilli() - e.start.toEpochMilli()), e.allDay, true)) }.fold({ onChanged("Deleted") }, { err = it.message }) }
+                    }) { Text(if (e.repeats) "Every time" else "Delete", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun Info(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier, link: Boolean = false) {
+    Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium,
+            color = if (link) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+// ── editor ──────────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> Unit, onSaved: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // A repeat is edited as a whole, from its first time.
+    val len = existing?.let { Duration.between(it.start, it.end) }
+    val s0 = existing?.first?.local() ?: run {
+        val now = LocalDateTime.now()
+        val hour = if (day == now.toLocalDate()) (now.hour + 1).coerceAtMost(23) else 9
+        day.atTime(hour, 0)
+    }
+    val e0 = existing?.let { (it.first + len!!).local() } ?: s0.plusHours(1)
+    var title by remember { mutableStateOf(existing?.title.orEmpty()) }
+    var allDay by remember { mutableStateOf(existing?.allDay ?: false) }
+    var sDate by remember { mutableStateOf(s0.toLocalDate()) }
+    var sTime by remember { mutableStateOf(s0.toLocalTime()) }
+    var eDate by remember { mutableStateOf(if (existing?.allDay == true) e0.toLocalDate().minusDays(1) else e0.toLocalDate()) }
+    var eTime by remember { mutableStateOf(e0.toLocalTime()) }
+    var freq by remember { mutableStateOf(existing?.freq) }
+    var location by remember { mutableStateOf(existing?.location.orEmpty()) }
+    var url by remember { mutableStateOf(existing?.url.orEmpty()) }
+    var description by remember { mutableStateOf(existing?.description.orEmpty()) }
+    var color by remember { mutableStateOf(existing?.color.orEmpty()) }
+    val guests = remember { mutableStateListOf<Pair<String, String>>().apply { existing?.guests?.forEach { add(it.email to it.name) } } }
+    var guest by remember { mutableStateOf("") }
+    var notify by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var repeatMenu by remember { mutableStateOf(false) }
+    var members by remember { mutableStateOf<List<OrgPerson>>(emptyList()) }
+    LaunchedEffect(Unit) { runCatching { api.members() }.onSuccess { members = it } }
+
+    fun addGuest(email: String, name: String = "") {
+        val e = email.trim().lowercase()
+        if (e.isEmpty()) return
+        if (!Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(e)) { err = "That isn't an email address"; return }
+        if (guests.none { it.first == e }) guests.add(e to name.ifBlank { members.firstOrNull { it.email.equals(e, true) }?.name.orEmpty() })
+        guest = ""; err = null
+    }
+    fun pickDate(d: LocalDate, set: (LocalDate) -> Unit) =
+        DatePickerDialog(context, { _, y, m, dd -> set(LocalDate.of(y, m + 1, dd)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+    fun pickTime(t: LocalTime, set: (LocalTime) -> Unit) =
+        TimePickerDialog(context, { _, h, m -> set(LocalTime.of(h, m)) }, t.hour, t.minute, AndroidDateFormat.is24HourFormat(context)).show()
+
+    fun save() {
+        if (guest.isNotBlank()) addGuest(guest)
+        val start = if (allDay) sDate.startInstant() else sDate.atTime(sTime).atZone(zone).toInstant()
+        val end = if (allDay) eDate.plusDays(1).startInstant() else eDate.atTime(eTime).atZone(zone).toInstant()
+        if (title.isBlank()) { err = "Give the event a title"; return }
+        if (end <= start) { err = "The end has to be after the start"; return }
+        saving = true; err = null
+        val input = EventInput(
+            title.trim(), description, location, url.trim(), start, end, allDay, zone.id, freq, existing?.every ?: 1,
+            existing?.until.takeIf { freq != null }, color, guests.toList(),
+            notify && (guests.isNotEmpty() || existing?.guests?.isNotEmpty() == true), whenText(context, start, end, allDay, true),
+        )
+        scope.launch {
+            runCatching { api.save(existing?.id, input) }.fold(
+                { (_, n) -> onSaved(if (n > 0) "Saved. Invitations sent to $n ${if (n == 1) "person" else "people"}." else "Saved") },
+                { err = it.message ?: "Couldn't save" })
+            saving = false
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClose) { Icon(Icons.Rounded.Close, "Cancel") }
+                Text(if (existing == null) "New event" else "Edit event", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Button(::save, enabled = !saving, modifier = Modifier.padding(end = 8.dp)) { Text(if (saving) "Saving…" else "Save") }
+            }
+        }
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = { Text("Title") }, singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge, shape = RoundedCornerShape(14.dp))
+            err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { allDay = !allDay }, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("All day", Modifier.weight(1f).padding(start = 12.dp))
+                Switch(allDay, { allDay = it })
+            }
+            val fmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())
+            @Composable fun WhenRow(label: String, d: LocalDate, t: LocalTime, setD: (LocalDate) -> Unit, setT: (LocalTime) -> Unit) {
+                Row(Modifier.fillMaxWidth().padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ pickDate(d, setD) }, Modifier.weight(1f)) { Text(fmt.format(d), Modifier.fillMaxWidth()) }
+                    if (!allDay) TextButton({ pickTime(t, setT) }) {
+                        Text(DateTimeFormatter.ofPattern(if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", Locale.getDefault()).format(t))
+                    }
+                }
+            }
+            WhenRow("Starts", sDate, sTime, { d ->
+                // Keep the length when the start moves.
+                val shift = ChronoUnit.DAYS.between(sDate, d); sDate = d; eDate = eDate.plusDays(shift)
+            }, { t ->
+                val mins = ChronoUnit.MINUTES.between(sDate.atTime(sTime), eDate.atTime(eTime))
+                sTime = t; val ne = sDate.atTime(t).plusMinutes(mins); eDate = ne.toLocalDate(); eTime = ne.toLocalTime()
+            })
+            WhenRow("Ends", eDate, eTime, { eDate = it }, { eTime = it })
+            Box(Modifier.padding(start = 36.dp)) {
+                TextButton({ repeatMenu = true }) {
+                    Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                    Text(REPEATS.first { it.first == freq }.second)
+                }
+                DropdownMenu(repeatMenu, { repeatMenu = false }) {
+                    REPEATS.forEach { (k, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { freq = k; repeatMenu = false }) }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Field(Icons.Rounded.Place, location, { location = it }, "Location")
+            Field(Icons.Rounded.Link, url, { url = it }, "Link (a devh Calls link joins in the app)")
+            Field(Icons.Rounded.Notes, description, { description = it }, "Description", single = false)
+            Row(Modifier.fillMaxWidth().padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                COLORS.forEach { (id, v) ->
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape).background(v.second)
+                            .then(if (color == id) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                            .clickable { color = id }
+                    )
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Group, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(guest, { guest = it }, Modifier.weight(1f).padding(start = 12.dp), placeholder = { Text("Add guests by email") }, singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { addGuest(guest) }),
+                    trailingIcon = { if (guest.isNotBlank()) IconButton({ addGuest(guest) }) { Icon(Icons.Rounded.Add, "Add") } })
+            }
+            val q = guest.trim().lowercase()
+            if (q.isNotEmpty()) members.filter { m -> guests.none { it.first.equals(m.email, true) } && (m.email.lowercase().contains(q) || m.name.lowercase().contains(q)) }.take(5).forEach { m ->
+                ListItem(headlineContent = { Text(m.name) }, supportingContent = { Text(m.email) }, modifier = Modifier.padding(start = 24.dp).clickable { addGuest(m.email, m.name) })
+            }
+            FlowRow(Modifier.padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                guests.forEach { g ->
+                    InputChip(selected = false, onClick = { guests.remove(g) }, label = { Text(g.second.ifBlank { g.first }) },
+                        trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(16.dp)) })
+                }
+            }
+            if (guests.isNotEmpty() || existing?.guests?.isNotEmpty() == true) Row(Modifier.padding(start = 24.dp).clickable { notify = !notify }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(notify, { notify = it }); Text("Email invitations from my mailbox")
+            }
+            Spacer(Modifier.height(80.dp))
+        }
+    }
+}
+
+@Composable
+private fun Field(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, onChange: (String) -> Unit, hint: String, single: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = if (single) Alignment.CenterVertically else Alignment.Top) {
+        Icon(icon, null, Modifier.padding(top = if (single) 0.dp else 16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(value, onChange, Modifier.weight(1f).padding(start = 12.dp), placeholder = { Text(hint) }, singleLine = single,
+            minLines = if (single) 1 else 3, shape = RoundedCornerShape(14.dp))
+    }
+}

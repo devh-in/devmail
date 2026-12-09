@@ -75,6 +75,7 @@ data class InboxNavActions(
     val onCalls: () -> Unit = {},
     val onChat: () -> Unit = {},
     val onDocs: () -> Unit = {},
+    val onCalendar: () -> Unit = {},
     val onJoinMeeting: (String) -> Unit = {}
 )
 
@@ -254,6 +255,7 @@ fun InboxScreen(
                             onMeet = { navActions.onCalls() },
                             onChat = { navActions.onChat() },
                             onDocs = { navActions.onDocs() },
+                            onCalendar = { navActions.onCalendar() },
                             onSettings = { navActions.onSettings() },
                             onProfile = { activeModal = ModalType.PROFILE },
                             onRefresh = { viewModel.refresh() },
@@ -908,7 +910,8 @@ fun InboxScreen(
                     onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) },
                     onCalls = { activeModal = null; navActions.onCalls() },
                     onChat = { activeModal = null; navActions.onChat() },
-                    onDocs = { activeModal = null; navActions.onDocs() }
+                    onDocs = { activeModal = null; navActions.onDocs() },
+                    onCalendar = { activeModal = null; navActions.onCalendar() }
                 ),
                 unifiedInboxEnabled = unifiedInboxEnabled
             )

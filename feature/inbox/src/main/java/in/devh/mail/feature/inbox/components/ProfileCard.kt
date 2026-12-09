@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Settings
@@ -61,6 +62,7 @@ internal data class ProfileCardCallbacks(
     val onCalls: () -> Unit = {},
     val onChat: () -> Unit = {},
     val onDocs: () -> Unit = {},
+    val onCalendar: () -> Unit = {},
 )
 
 /** Account popup: every account listed in one tap-to-switch list, then the app shortcuts. */
@@ -126,6 +128,7 @@ internal fun ProfileCard(
             MenuRow(Icons.AutoMirrored.Rounded.Chat, "Chat", callbacks.onChat)
             MenuRow(Icons.Rounded.Call, "Calls", callbacks.onCalls)
             MenuRow(Icons.Rounded.Description, "Docs", callbacks.onDocs)
+            MenuRow(Icons.Rounded.CalendarMonth, "Calendar", callbacks.onCalendar)
             MenuRow(Icons.Rounded.Settings, "Settings", callbacks.onSettings)
             Divider()
             MenuRow(Icons.AutoMirrored.Rounded.Logout, "Sign out", { confirmSignOut = true }, danger = true)
@@ -294,6 +297,7 @@ private fun DesignProfileCard(
         action("chat", onClick = cb.onChat)
         action("meet", onClick = cb.onCalls)
         action("docs", onClick = cb.onDocs)
+        action("calendar", onClick = cb.onCalendar)
         action("settings", onClick = cb.onSettings)
         Box(Modifier.padding(horizontal = if (shell) 0.dp else 22.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(if (shell) t.line else k.onSurfaceDim.copy(alpha = .25f)))
         action("sign out", danger = true, onClick = onSignOut)
