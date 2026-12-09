@@ -2389,11 +2389,9 @@ private fun forceDarkHtml(html: String, appBg: Int, appFg: Int): String {
         val r = mapText(v); if (r != null) m.groupValues[1] + r + m.groupValues[3] else m.value
     }
     // :where() keeps the specificity at zero, so the mail's own link colours (A:link { color: #0088FF }, button classes) still win.
-    // Images with transparent, dark artwork (logos) get a light plate; spacer pixels are left alone.
     val css = "<style>html { background: ${hex(surface)} !important; color-scheme: dark; } " +
         "body { color: ${hex(fg)}; } :where(a) { color: #8AB4F8; } :where(a:visited) { color: #C58AF9; } " +
         "img { filter: brightness(0.88); } " +
-        "img:not([height=\"1\"]):not([width=\"1\"]) { background-color: rgba(255,255,255,0.92); border-radius: 4px; color: #222; } " +
         "blockquote { border-left-color: #666 !important; }</style>"
     val head = out.indexOf("</head>", ignoreCase = true)
     return if (head >= 0) out.substring(0, head) + css + out.substring(head) else css + out
