@@ -256,19 +256,28 @@ private fun AddMemberDialog(api: CallsApi, existing: Set<String>, onDismiss: () 
     var query by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { people = runCatching { api.orgMembers() }.getOrDefault(emptyList()) }
+    // Anyone on devh, by name or email (not only your organization).
+    LaunchedEffect(query) {
+        if (people != null) kotlinx.coroutines.delay(250)
+        people = runCatching { api.people(query.trim()) }.recoverCatching { api.orgMembers() }.getOrDefault(emptyList())
+    }
     `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add people") },
         text = {
             Column {
-                TabRow(tab) { Tab(tab == 0, { tab = 0 }, text = { Text("Colleague") }); Tab(tab == 1, { tab = 1 }, text = { Text("Guest") }) }
+                TabRow(tab) { Tab(tab == 0, { tab = 0 }, text = { Text("On devh") }); Tab(tab == 1, { tab = 1 }, text = { Text("Guest") }) }
                 Spacer(Modifier.height(8.dp))
                 if (tab == 0) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    val shown = people.orEmpty().filter { it.sub !in existing && (query.isBlank() || it.name.contains(query, true) || it.email.contains(query, true)) }
+                    OutlinedTextField(query, { query = it }, label = { Text("Name or email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val shown = people.orEmpty().filter { it.sub !in existing }
                     LazyColumn(Modifier.heightIn(max = 280.dp)) {
                         if (people == null) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                        if (people != null && shown.isEmpty()) item {
+                            if (query.contains("@")) ListItem(headlineContent = { Text("Invite ${query.trim()}") }, supportingContent = { Text("By email, with a personal link") },
+                                modifier = Modifier.clickable { onAdd { id -> api.addExternalMember(id, query.trim().substringBefore("@"), query.trim()) } })
+                            else Text("Nobody found. Type an email address to invite someone new.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+                        }
                         items(shown, key = { it.sub }) { p ->
                             ListItem(headlineContent = { Text(p.name) }, supportingContent = { Text(p.email) },
                                 modifier = Modifier.clickable { onAdd { id -> api.addInternalMember(id, p.sub, invite = true) } })

@@ -35,8 +35,8 @@ android {
         applicationId = "in.devh.mail"
         minSdk = 26
         targetSdk = 37
-        versionCode = 100
-        versionName = "2.0.0"
+        versionCode = 102
+        versionName = "2.0.2"
         buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en") }
@@ -153,6 +153,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:attachment"))
     implementation(project(":feature:calls"))
+    implementation(project(":feature:chat"))
     implementation(project(":feature:docs"))
 
     // Networking (now decoupled)

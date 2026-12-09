@@ -146,6 +146,12 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: ()
         }
     }
 
+    if (st.phase == Phase.Waiting) {
+        Box(Modifier.fillMaxSize().background(`in`.devh.mail.ui.design.rememberDK()?.t?.bg ?: MaterialTheme.colorScheme.surfaceContainerLowest).statusBarsPadding().navigationBarsPadding()) {
+            WaitingScreen(st, client)
+        }
+        return
+    }
     if (st.phase != Phase.In && st.phase != Phase.Connecting) {
         val dk = `in`.devh.mail.ui.design.rememberDK()
         if (dk != null) {
@@ -209,7 +215,11 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: ()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TopBar(st, elapsed, onPeople = { sheet = "people" }, onFlip = { client.flipCamera() }, onMinimize = onMinimize)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
-                Stage(tiles, screens, st, client)
+                if (client.isDirect && st.peers.isEmpty() && !st.hadPeer) CallingScreen(st, client) else Stage(tiles, screens, st, client)
+                Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    KnockBanner(st, client, onMore = { sheet = "people" })
+                    if (!client.isDirect) RingingStrip(st, client)
+                }
                 if (st.notice.isNotEmpty()) {
                     Surface(shape = if (`in`.devh.mail.ui.design.rememberDK()?.sharp == true) androidx.compose.ui.graphics.RectangleShape else CircleShape, color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
                         Text(st.notice, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -226,6 +236,7 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: ()
                 st, client, toggleCam,
                 onChat = { sheet = "chat"; client.readChat() },
                 onMore = { sheet = "more" },
+                onAudio = { sheet = "audio" },
                 onLeave = { client.leave() }
             )
         }
@@ -233,7 +244,9 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: ()
 
     when (sheet) {
         "chat" -> ChatSheet(st, client) { sheet = null }
-        "people" -> PeopleSheet(st, client) { sheet = null }
+        "people" -> PeopleSheet(st, client, onAdd = { sheet = "add" }) { sheet = null }
+        "add" -> AddPeopleSheet(st, client) { sheet = null }
+        "audio" -> AudioSheet(st, client) { sheet = null }
         "more" -> MoreSheet(st, client, onShare = {
             sheet = null
             if (st.local.screen) client.stopScreenShare()
@@ -255,7 +268,7 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
         val shell = dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
         val f = dk.family
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            DText(if (shell) "[<]" else "‹ Mail", 14f, dk.fg, Modifier.press(onMinimize, "Back to mail, keep the call running").padding(end = 10.dp, top = 10.dp, bottom = 10.dp), weight = 700, family = f)
+            DText(if (shell) "[<]" else "‹ Back", 14f, dk.fg, Modifier.press(onMinimize, "Minimize, keep the call running").padding(end = 10.dp, top = 10.dp, bottom = 10.dp), weight = 700, family = f)
             Column(Modifier.weight(1f)) {
                 DText(if (shell) "~/call/${st.title.ifBlank { "call" }.lowercase().replace(' ', '-')}" else st.title.ifBlank { "Call" }, if (shell) 15f else 20f, dk.fg, weight = 800, family = f, ls = if (shell) 0f else -0.02f, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -270,7 +283,7 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onMinimize) { Icon(Icons.Rounded.ArrowBack, "Back to mail, keep the call running", tint = MaterialTheme.colorScheme.onSurface) }
+        IconButton(onMinimize) { Icon(Icons.Rounded.KeyboardArrowDown, "Minimize, keep the call running", tint = MaterialTheme.colorScheme.onSurface) }
         Column(Modifier.weight(1f)) {
             Text(st.title.ifBlank { "Call" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -435,8 +448,8 @@ private fun CtlButton(icon: androidx.compose.ui.graphics.vector.ImageVector, des
 }
 
 @Composable
-private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onChat: () -> Unit, onMore: () -> Unit, onLeave: () -> Unit) {
-    val routeIcon = when (st.route) {
+private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onChat: () -> Unit, onMore: () -> Unit, onAudio: () -> Unit, onLeave: () -> Unit) {
+    val routeIcon = if (st.deaf) Icons.Rounded.HeadsetOff else when (st.route) {
         AudioRoute.Speaker -> Icons.AutoMirrored.Rounded.VolumeUp
         AudioRoute.Earpiece -> Icons.Rounded.Phone
         AudioRoute.Bluetooth -> Icons.Rounded.Bluetooth
@@ -444,7 +457,7 @@ private fun Controls(st: CallUiState, client: CallClient, onCam: () -> Unit, onC
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         CtlButton(if (st.local.mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, "Microphone", st.local.mic) { client.toggleMic() }
         CtlButton(if (st.local.cam) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, "Camera", st.local.cam) { onCam() }
-        CtlButton(routeIcon, "Audio output ${st.route}") { client.cycleRoute() }
+        CtlButton(routeIcon, if (st.deaf) "Audio disconnected" else "Audio output ${st.route}", on = !st.deaf) { onAudio() }
         CtlButton(Icons.Rounded.Chat, "Chat", badge = st.unread) { onChat() }
         CtlButton(Icons.Rounded.MoreVert, "More", on = !st.hand && !st.local.screen) { onMore() }
         CtlButton(Icons.Rounded.CallEnd, "Leave", danger = true) { onLeave() }
@@ -567,11 +580,12 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit) {
+private fun PeopleSheet(st: CallUiState, client: CallClient, onAdd: () -> Unit, onDismiss: () -> Unit) {
     val dk = `in`.devh.mail.ui.design.rememberDK()
     if (dk != null) {
         `in`.devh.mail.ui.design.DesignSheet(dk, onDismiss, "People (${st.peers.size + 1})") {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                item { PeopleExtras(st, client, onAdd) }
                 if (st.isHost && st.peers.any { it.media.mic }) item { DText(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) "[mute all]" else "Mute all", 14f, dk.t.acc, Modifier.press({ client.muteAll() }).padding(vertical = 8.dp), weight = 800, family = dk.family) }
                 item { PersonRow("You", st.local.mic, st.hand, st.isHost, onMute = null, onKick = null, onRole = null, onLower = null) }
                 items(st.peers.sortedBy { it.seq }, key = { it.id }) { p ->
@@ -595,6 +609,7 @@ private fun PeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -> Un
                     if (st.isHost && st.peers.any { it.media.mic }) TextButton(onClick = { client.muteAll() }) { Text("Mute all") }
                 }
             }
+            item { PeopleExtras(st, client, onAdd) }
             item { PersonRow("You", st.local.mic, st.hand, st.isHost, onMute = null, onKick = null, onRole = null, onLower = null) }
             items(st.peers.sortedBy { it.seq }, key = { it.id }) { p ->
                 PersonRow(

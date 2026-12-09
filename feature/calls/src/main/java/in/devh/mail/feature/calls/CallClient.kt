@@ -50,7 +50,13 @@ data class Peer(
 data class ChatMsg(val id: String, val from: String, val name: String, val text: String, val mine: Boolean)
 data class Reaction(val key: Int, val peer: String, val emoji: String)
 
-enum class Phase { Connecting, In, Left, Kicked, Replaced, Error }
+enum class Phase { Connecting, Waiting, In, Left, Kicked, Replaced, Denied, Error }
+
+/** Still in (or getting into) the call. */
+val Phase.live get() = this == Phase.Connecting || this == Phase.Waiting || this == Phase.In
+
+/** Someone asking to be let in (hosts see these). */
+data class Waiter(val id: String, val name: String, val email: String, val guest: Boolean)
 
 data class CallUiState(
     val phase: Phase = Phase.Connecting,
@@ -75,6 +81,16 @@ data class CallUiState(
     val netQ: Int = 3,
     val frontCamera: Boolean = true,
     val connectError: String = "",
+    /** Hosts: people asking to be let in. */
+    val waiting: List<Waiter> = emptyList(),
+    /** Rings that are calling people into this room. */
+    val rings: List<RingInfo> = emptyList(),
+    /** "Disconnect audio": hear nothing and send nothing, while staying in the call. */
+    val deaf: Boolean = false,
+    /** Why a call ended by itself ("No answer", "Declined", ...). */
+    val endReason: String = "",
+    /** At least one other person has been in the call. */
+    val hadPeer: Boolean = false,
 )
 
 /**
@@ -84,13 +100,27 @@ data class CallUiState(
  */
 class CallClient(
     private val app: Context,
-    private val api: CallsApi,
+    api: CallsApi,
     val media: LocalMedia,
-    private val code: String,
+    val code: String,
     private val asGuest: Boolean = false,
     title: String = "",
+    /** The room's id, for ringing people (from join info). */
+    var roomId: String = "",
+    /** A one-to-one call from a chat: hangs up when the other person leaves, and when nobody answers. */
+    val isDirect: Boolean = false,
+    /** The chat conversation this call belongs to, if any. */
+    val chatConv: String? = null,
+    /** Who the call is with (direct calls), for the "Calling…" screen. */
+    val peerName: String? = null,
 ) {
+    val api: CallsApi get() = apiRef
+    private val apiRef = api
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** A one-to-one call keeps the other person's name rather than the room's "A and B". */
+    private fun serverTitle(fromServer: String, current: String) =
+        if (isDirect && !peerName.isNullOrBlank()) peerName else fromServer.ifBlank { current }
+
     private val _state = MutableStateFlow(CallUiState(title = title, route = media.route, frontCamera = media.frontCamera))
     val state: StateFlow<CallUiState> = _state
     val egl: EglBase get() = media.egl
@@ -115,6 +145,9 @@ class CallClient(
     private var turnReply: CompletableDeferred<List<PeerConnection.IceServer>>? = null
     private val audioTrackOwner = ConcurrentHashMap<String, String>() // remote audio track id -> peer id
     private val speakHold = HashMap<String, Int>()
+    private val remoteAudio = java.util.Collections.newSetFromMap(java.util.WeakHashMap<AudioTrack, Boolean>())
+    private var waitKey: String? = null
+    private var autoEnd: Job? = null
     private val prevStats = HashMap<PeerConnection, Triple<Double, Double, Double>>()
     private var statTick = 0
 
@@ -163,7 +196,7 @@ class CallClient(
 
     private suspend fun connect() {
         if (closed || ws != null) return
-        val url = "wss://calls.devh.in/ws/${java.net.URLEncoder.encode(code, "UTF-8")}?as=${if (asGuest) "guest" else "user"}&client=$clientId"
+        val url = "wss://calls.devh.in/ws/${java.net.URLEncoder.encode(code, "UTF-8")}?as=${if (asGuest) "guest" else "user"}&client=$clientId" + (waitKey?.let { "&key=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
         val req = Request.Builder().url(url).apply { if (asGuest) header("X-Devh-Client", "android") }.build()
         lastSeen = System.currentTimeMillis() // the 12 s dead-socket timer must not fire before the first frame
         val socket = try {
@@ -250,10 +283,28 @@ class CallClient(
     private suspend fun onHub(m: JSONObject) {
         when (m.optString("type")) {
             "welcome" -> onWelcome(m)
+            "waiting" -> {
+                m.optString("key").takeIf { it.isNotBlank() }?.let { waitKey = it }
+                if (s.phase != Phase.In) _state.update { it.copy(phase = Phase.Waiting, title = serverTitle(m.optString("title"), it.title)) }
+            }
+            "denied" -> end(Phase.Denied, "The host didn't let you in")
+            "knock" -> m.optJSONObject("waiter")?.let { w ->
+                val x = waiterOf(w)
+                _state.update { st -> st.copy(waiting = st.waiting.filter { it.id != x.id } + x) }
+                notice("${x.name} wants to join")
+            }
+            "knock-gone" -> { val id = m.optString("id"); _state.update { st -> st.copy(waiting = st.waiting.filter { it.id != id }) } }
+            "knocks" -> _state.update { it.copy(waiting = (m.optJSONArray("waiting")?.objects() ?: emptyList()).map(::waiterOf)) }
+            "admitted" -> { val by = m.optString("by"); if (by.isNotBlank()) notice("$by let ${m.optString("name", "someone")} in") }
+            "rings" -> {
+                _state.update { it.copy(rings = (m.optJSONArray("rings")?.objects() ?: emptyList()).map { CallsApi.ringOf(it) }) }
+                checkAutoEnd()
+            }
             "peer-joined" -> {
                 val p = parsePeer(m.getJSONObject("peer"))
-                _state.update { st -> st.copy(peers = st.peers.filter { it.id != p.id } + p) }
+                _state.update { st -> st.copy(peers = st.peers.filter { it.id != p.id } + p, hadPeer = true) }
                 notice("${p.name} joined")
+                checkAutoEnd()
             }
             "peer-left" -> {
                 val id = m.optString("peer")
@@ -264,6 +315,7 @@ class CallClient(
                 audioTrackOwner.values.removeAll { it == id }
                 _state.update { st -> st.copy(peers = st.peers.filter { it.id != id }) }
                 name?.let { notice("$it left") }
+                checkAutoEnd()
             }
             "peer-status" -> updatePeer(m.optString("peer")) { it.copy(away = m.optBoolean("away")) }
             "peer-update" -> {
@@ -360,13 +412,16 @@ class CallClient(
         } else { teardownLinks(); sfuInfo.clear(); peers.forEach { p -> m.optJSONArray("peers")?.objects()?.firstOrNull { it.optString("id") == p.id }?.optJSONObject("sfu")?.let { sfuInfo[p.id] = it.optString("session") to it.optJSONArray("tracks").strings() } } }
         _state.update {
             it.copy(
-                phase = Phase.In, title = m.optString("title").ifBlank { it.title }, selfId = self, selfSeq = m.optInt("seq"),
+                phase = Phase.In, title = serverTitle(m.optString("title"), it.title), selfId = self, selfSeq = m.optInt("seq"),
                 isHost = you?.optBoolean("host") == true, mode = mode, online = true,
                 peers = peers.map { p -> old[p.id]?.takeIf { resumed }?.copy(name = p.name, host = p.host, media = p.media, hand = p.hand, away = p.away) ?: p },
                 chat = if (resumed) it.chat else (m.optJSONArray("chat")?.objects() ?: emptyList()).map { c -> chatOf(c, self) },
-                recordingBy = m.optString("recording").takeIf { r -> r.isNotBlank() && r != "null" }
+                recordingBy = m.optString("recording").takeIf { r -> r.isNotBlank() && r != "null" },
+                waiting = (m.optJSONArray("waiting")?.objects() ?: emptyList()).map(::waiterOf),
+                hadPeer = it.hadPeer || peers.isNotEmpty(),
             )
         }
+        checkAutoEnd()
         sendMedia()
         if (s.hand) send(JSONObject().put("type", "hand").put("up", true))
         buildLinks()
@@ -382,6 +437,31 @@ class CallClient(
             link = DirectLink(from, offerer = false).also { direct[from] = it }
         }
         link?.onSignal(data)
+    }
+
+    private fun waiterOf(o: JSONObject) = Waiter(o.optString("id"), o.optString("name").ifBlank { "Guest" }, o.optString("email"), o.optBoolean("guest"))
+
+    /**
+     * One-to-one calls end by themselves, like a phone call: when the other person hangs up,
+     * and when everybody rung declined or didn't answer before anyone joined.
+     */
+    private fun checkAutoEnd() {
+        if (!isDirect || closed) return
+        val st = s
+        val reason = when {
+            st.phase != Phase.In -> null
+            st.peers.isEmpty() && st.hadPeer -> "Call ended"
+            st.peers.isEmpty() && !st.hadPeer && st.rings.isNotEmpty() && st.rings.all { r -> r.to.isNotEmpty() && r.to.all { it.state in DONE_STATES } } ->
+                if (st.rings.flatMap { it.to }.any { it.state == "declined" }) "Declined" else "No answer"
+            else -> null
+        }
+        autoEnd?.cancel()
+        if (reason == null) return
+        autoEnd = scope.launch {
+            delay(if (reason == "Call ended") 900 else 2500)
+            _state.update { it.copy(endReason = reason) }
+            leave()
+        }
     }
 
     private fun updatePeer(id: String, f: (Peer) -> Peer) = _state.update { st -> st.copy(peers = st.peers.map { if (it.id == id) f(it) else it }) }
@@ -422,6 +502,7 @@ class CallClient(
 
     fun flipCamera() = media.flipCamera { front -> _state.update { it.copy(frontCamera = front) } }
 
+    fun setRoute(r: AudioRoute) { media.setRoute(r); _state.update { it.copy(route = r) }; media.refreshProximity() }
     fun cycleRoute() { val r = media.cycleRoute(); _state.update { it.copy(route = r) } }
 
     fun startScreenShare(permission: android.content.Intent) {
@@ -455,6 +536,30 @@ class CallClient(
     fun muteOther(id: String) = send(JSONObject().put("type", "mute").put("peer", id))
     fun lowerHand(id: String) = send(JSONObject().put("type", "lower").put("peer", id))
     fun setHost(id: String, host: Boolean) = send(JSONObject().put("type", "role").put("peer", id).put("host", host))
+    fun admit(id: String) = send(JSONObject().put("type", "admit").put("peer", id))
+    fun deny(id: String) = send(JSONObject().put("type", "deny").put("peer", id))
+
+    /** Hear nothing and send nothing; [setDeaf] false brings the mic back as it was. */
+    private var micBeforeDeaf = false
+    fun setDeaf(on: Boolean) {
+        if (on == s.deaf) return
+        if (on) { micBeforeDeaf = s.local.mic; if (s.local.mic) setMic(false) } else if (micBeforeDeaf) setMic(true)
+        _state.update { it.copy(deaf = on) }
+        synchronized(remoteAudio) { remoteAudio.forEach { t -> runCatching { t.setEnabled(!on) } } }
+    }
+
+    private fun hearTrack(t: AudioTrack) {
+        synchronized(remoteAudio) { remoteAudio += t }
+        if (s.deaf) runCatching { t.setEnabled(false) }
+    }
+
+    /** Ring people (subs or emails) into this call. */
+    suspend fun ring(who: List<String>, video: Boolean = s.local.cam) {
+        if (roomId.isEmpty()) roomId = apiRef.joinInfo(code).roomId
+        apiRef.ring(roomId, who, video)
+    }
+    suspend fun cancelRing(id: String) = apiRef.cancelRing(id)
+
     fun muteAll() { s.peers.filter { it.media.mic }.forEach { muteOther(it.id) } }
 
     // ── links ──────────────────────────────────────────────────────────────
@@ -545,7 +650,8 @@ class CallClient(
 
         private fun bind(list: List<RtpTransceiver>) {
             tx = SLOTS.zip(list).toMap()
-            (list[0].receiver.track() as? AudioTrack)?.let { audioTrackOwner[it.id()] = peer }
+            (list[0].receiver.track() as? AudioTrack)?.let { audioTrackOwner[it.id()] = peer; hearTrack(it) }
+            (list.getOrNull(3)?.receiver?.track() as? AudioTrack)?.let { hearTrack(it) }
             setRemote(peer, list[1].receiver.track() as? VideoTrack, list[2].receiver.track() as? VideoTrack, if (live()) "direct" else "connecting")
             syncSenders()
         }
@@ -744,7 +850,7 @@ class CallClient(
                     val slot = t.optString("trackName").substringAfterLast('-')
                     entry.mids[slot] = mid
                     when (val tr = trx.receiver.track()) {
-                        is AudioTrack -> if (slot == "mic") audioTrackOwner[tr.id()] = peerId
+                        is AudioTrack -> { hearTrack(tr); if (slot == "mic") audioTrackOwner[tr.id()] = peerId }
                         is VideoTrack -> if (slot == "cam") setRemote(peerId, cam = tr, link = "sfu") else if (slot == "screen") setRemote(peerId, screen = tr, link = "sfu")
                         else -> {}
                     }
@@ -909,3 +1015,5 @@ private suspend fun PeerConnection.setLocalAwait(d: SessionDescription) = suspen
 private suspend fun PeerConnection.setRemoteAwait(d: SessionDescription) = suspendCoroutine<Unit> { k ->
     setRemoteDescription(SdpAwait({ k.resume(Unit) }, { k.resumeWithException(Exception(it)) }), d)
 }
+
+private val DONE_STATES = setOf("declined", "missed", "cancelled")

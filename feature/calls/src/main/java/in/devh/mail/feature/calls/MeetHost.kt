@@ -117,17 +117,16 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
         } else route = Route.Lobby(code, "")
     }
 
-    // An active call always owns the screen.
-    activeCall?.let { c ->
-        BackHandler { onBack() } // minimise: the call keeps running, the in-call bar brings you back
-        `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreen(c, inPip, onMinimize = onBack) { CallManager.end(context); route = Route.Home } }
-        return
-    }
+    // The call itself is drawn by CallOverlay at the app's root, over every screen.
+    var before by remember { mutableStateOf<Route>(Route.Home) }
+    LaunchedEffect(route) { if (route !is Route.Lobby) before = route }
+    var newMeeting by remember { mutableStateOf(false) }
+    if (newMeeting) NewMeetingSheet(api, onDismiss = { newMeeting = false }, onStart = { code, title -> newMeeting = false; route = Route.Lobby(code, title) }, onOpenRoom = { id -> newMeeting = false; route = Route.Room(id) })
 
     BackHandler(enabled = route != Route.Home) { route = if (route is Route.Lobby && (route as Route.Lobby).guestPin == null) Route.Home else Route.Home }
 
     when (val r = route) {
-        is Route.Lobby -> LobbyScreen(api, r, onBack = { route = Route.Home })
+        is Route.Lobby -> LobbyScreen(api, r, onBack = { route = before }, onJoined = { route = before })
         is Route.Room -> RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) })
         Route.Home -> if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && (user == null || authError != null)) {
             val k = `in`.devh.mail.ui.design.rememberDK()!!
@@ -136,7 +135,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
                 else `in`.devh.mail.ui.design.DesignLoading(k, "Connecting")
             }
         } else if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
-            DesignMeetHomeHost(api, reload, user, session, onBack, onRoom = { route = Route.Room(it.id) }, onJoin = { code, title -> route = Route.Lobby(code, title) }, onSignOut = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } }, onOrg = { session.setActiveOrg(it); reload++ })
+            DesignMeetHomeHost(api, reload, user, session, onBack, onRoom = { route = Route.Room(it.id) }, onJoin = { code, title -> route = Route.Lobby(code, title) }, onNew = { newMeeting = true }, onSignOut = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } }, onOrg = { session.setActiveOrg(it); reload++ })
         } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
@@ -173,6 +172,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
                         api, reload,
                         onOpenRoom = { route = Route.Room(it.id) },
                         onJoin = { code, title -> route = Route.Lobby(code, title) },
+                        onNew = { newMeeting = true },
                         onError = { toast = it }
                     )
                 }
@@ -191,7 +191,7 @@ private fun OrgPicker(user: DevhUser, active: String, onPick: (String) -> Unit) 
 }
 
 @Composable
-private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) -> Unit, onJoin: (String, String) -> Unit, onError: (String) -> Unit) {
+private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) -> Unit, onJoin: (String, String) -> Unit, onNew: () -> Unit, onError: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var rooms by remember { mutableStateOf<List<RoomSummary>?>(null) }
     var code by remember { mutableStateOf("") }
@@ -215,15 +215,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                     Text("Instant rooms for your team, no install needed.", style = MaterialTheme.typography.bodyMedium, color = ink.onInk.copy(alpha = 0.66f))
                     Spacer(Modifier.height(18.dp))
                     Button(
-                        onClick = {
-                            creating = true
-                            scope.launch {
-                                runCatching { api.createRoom("Meeting", access = "invited") }
-                                    .onSuccess { onJoin(it.code, it.title); rooms = listOf(it) + (rooms ?: emptyList()) }
-                                    .onFailure { onError(it.message ?: "Couldn't create the meeting") }
-                                creating = false
-                            }
-                        },
+                        onClick = onNew,
                         enabled = !creating, shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ink.highlight, contentColor = ink.onHighlight),
                         modifier = Modifier.fillMaxWidth().height(56.dp)
@@ -289,7 +281,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
 // ── lobby ───────────────────────────────────────────────────────────────────
 
 @Composable
-private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
+private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, onJoined: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<JoinInfo?>(null) }
@@ -317,16 +309,16 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
 
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { g ->
         if (g[Manifest.permission.RECORD_AUDIO] == false) mic = false
-        if (g[Manifest.permission.CAMERA] == false) camDenied = true else startPreview()
+        if (g[Manifest.permission.CAMERA] == false) camDenied = true else if (g[Manifest.permission.CAMERA] == true) startPreview()
     }
     LaunchedEffect(Unit) {
         val need = buildList {
+            // The camera stays off until you turn it on: only ask for it then.
             if (!has(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
-            if (!has(Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
             if (android.os.Build.VERSION.SDK_INT >= 31 && !has(Manifest.permission.BLUETOOTH_CONNECT)) add(Manifest.permission.BLUETOOTH_CONNECT)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (need.isEmpty()) startPreview() else perms.launch(need.toTypedArray())
+        if (need.isNotEmpty()) perms.launch(need.toTypedArray())
     }
 
     val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
@@ -340,9 +332,12 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
     val dk = `in`.devh.mail.ui.design.rememberDK()
     val doJoin = {
         joining = true
-        val client = CallClient(context.applicationContext, api, media, route.code, asGuest = route.guestPin != null, title = info?.title ?: route.title)
+        val i = info
+        val client = CallClient(context.applicationContext, api, media, route.code, asGuest = route.guestPin != null, title = i?.title ?: route.title,
+            roomId = i?.roomId.orEmpty(), isDirect = i?.kind == "direct", chatConv = i?.chat, peerName = i?.peerName)
         handedOver = true
         CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
+        onJoined()
     }
     if (dk != null) {
         val kk = dk
@@ -403,12 +398,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit) {
             LobbyButton(when (routeNow) { AudioRoute.Speaker -> Icons.AutoMirrored.Rounded.VolumeUp; AudioRoute.Earpiece -> Icons.Rounded.Phone; AudioRoute.Bluetooth -> Icons.Rounded.Bluetooth }, true) { routeNow = media.cycleRoute() }
         }
         Button(
-            onClick = {
-                joining = true
-                val client = CallClient(context.applicationContext, api, media, route.code, asGuest = route.guestPin != null, title = info?.title ?: route.title)
-                handedOver = true
-                CallManager.begin(context.applicationContext, client, micOn = mic && has(Manifest.permission.RECORD_AUDIO), camOn = cam)
-            },
+            onClick = doJoin,
             enabled = info != null && !joining && error == null,
             shape = if (ds == `in`.devh.mail.ui.design.DesignStyle.SHELL) RoundedCornerShape(0.dp) else RoundedCornerShape(50),
             colors = when (ds) {
@@ -438,7 +428,7 @@ private fun LobbyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, o
 @Composable
 private fun DesignMeetHomeHost(
     api: CallsApi, reload: Int, user: DevhUser?, session: DevhSession, onBack: () -> Unit,
-    onRoom: (RoomSummary) -> Unit, onJoin: (String, String) -> Unit, onSignOut: () -> Unit, onOrg: (String) -> Unit,
+    onRoom: (RoomSummary) -> Unit, onJoin: (String, String) -> Unit, onNew: () -> Unit, onSignOut: () -> Unit, onOrg: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var rooms by remember { mutableStateOf<List<RoomSummary>?>(null) }
@@ -454,15 +444,7 @@ private fun DesignMeetHomeHost(
         `in`.devh.mail.ui.design.LocalDesignStyle.current,
         MeetHomeModel(
             rooms = rooms, loadError = loadError, creating = creating,
-            onNew = {
-                creating = true
-                scope.launch {
-                    runCatching { api.createRoom("Meeting", access = "invited") }
-                        .onSuccess { onJoin(it.code, it.title); rooms = listOf(it) + (rooms ?: emptyList()) }
-                        .onFailure { loadError = it.message ?: "Couldn't create the meeting" }
-                    creating = false
-                }
-            },
+            onNew = onNew,
             onJoinCode = { raw -> val m = CALL_LINK.find(raw); onJoin(m?.groupValues?.get(2) ?: raw.trim().lowercase().replace(" ", ""), "") },
             onOpenRoom = onRoom, onJoinRoom = { onJoin(it.code, it.title) }, onBack = onBack,
             org = { if (user != null && user.orgs.size > 1) OrgPicker(user, session.activeOrg ?: user.orgs.first().id, onOrg) },

@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
 
     private fun handleCallLink(i: android.content.Intent?) {
+        handleCallIntent(i)
         val url = i?.data?.toString()
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
             `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
@@ -55,6 +56,28 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url)) {
             `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = url
         }
+    }
+
+    /** Answering a ring, calling back from a missed call, or opening a chat from a notification. */
+    private fun handleCallIntent(i: android.content.Intent?) {
+        val P = `in`.devh.mail.push.IncomingCalls
+        val calls = `in`.devh.mail.feature.calls.CallManager
+        i?.getStringExtra(P.EXTRA_TAG)?.let { `in`.devh.mail.push.PushNotifications.dismiss(this, it) }
+        when (i?.action) {
+            P.ACTION_ANSWER -> {
+                val code = i.getStringExtra(P.EXTRA_CODE) ?: return
+                calls.request(`in`.devh.mail.feature.calls.JoinRequest(code = code, title = i.getStringExtra(P.EXTRA_TITLE).orEmpty(),
+                    video = i.getBooleanExtra(P.EXTRA_VIDEO, false), account = i.getStringExtra(P.EXTRA_ACCOUNT), ring = i.getStringExtra(P.EXTRA_RING)))
+            }
+            P.ACTION_CALL_CHAT -> {
+                val conv = i.getStringExtra(P.EXTRA_CONV) ?: return
+                calls.request(`in`.devh.mail.feature.calls.JoinRequest(code = "", video = i.getBooleanExtra(P.EXTRA_VIDEO, false), account = i.getStringExtra(P.EXTRA_ACCOUNT), chatConv = conv))
+            }
+            P.ACTION_OPEN_CHAT -> i.getStringExtra(P.EXTRA_CONV)?.let { `in`.devh.mail.feature.chat.ChatState.pendingOpen.value = it }
+            else -> return
+        }
+        // handled: don't run it again after a configuration change
+        i.action = null
     }
 
     /** Notification tap: open the thread it names (see [MailDeepLinks]). */

@@ -74,6 +74,9 @@ sealed class Screen(val route: String) {
     object Calls        : Screen("calls?url={url}") {
         fun createRoute(url: String? = null): String = if (url == null) "calls" else "calls?url=${Uri.encode(url)}"
     }
+    object Chat         : Screen("chat?conv={conv}") {
+        fun createRoute(conv: String? = null): String = if (conv == null) "chat" else "chat?conv=${Uri.encode(conv)}"
+    }
     object Docs         : Screen("docs?url={url}") {
         fun createRoute(url: String? = null): String = if (url == null) "docs" else "docs?url=${Uri.encode(url)}"
     }
@@ -215,6 +218,16 @@ fun NavGraph(
     onContentReady: () -> Unit = {}
 ) {
     val navController = rememberNavController()
+    val appContext = LocalContext.current.applicationContext
+    // Calls and chat find the devh session of an account by its mail address (null: the active account).
+    remember {
+        `in`.devh.mail.feature.calls.CallManager.sessions = `in`.devh.mail.feature.calls.DevhSessions { email ->
+            val accounts = authManager.getAccounts()
+            val acc = accounts.firstOrNull { email != null && it.email.equals(email, ignoreCase = true) } ?: authManager.currentUser ?: accounts.firstOrNull()
+            acc?.let { devhSessionOf(appContext, it) }
+        }
+        true
+    }
     val pendingCallLink by `in`.devh.mail.feature.calls.CallDeepLinks.pending.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var isLoading by remember { mutableStateOf(true) }
@@ -224,6 +237,14 @@ fun NavGraph(
         val l = pendingCallLink
         if (l != null && isAuthenticated && !isLoading) {
             navController.navigate(Screen.Calls.createRoute(l)) { launchSingleTop = true }
+        }
+    }
+    val pendingChat by `in`.devh.mail.feature.chat.ChatState.pendingOpen.collectAsState()
+    LaunchedEffect(pendingChat, isAuthenticated, isLoading) {
+        val conv = pendingChat
+        if (conv != null && isAuthenticated && !isLoading && navController.currentDestination?.route?.startsWith("chat") != true) {
+            `in`.devh.mail.feature.chat.ChatState.pendingOpen.value = null
+            navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true }
         }
     }
     val pendingDocsLink by `in`.devh.mail.feature.docs.DocsDeepLinks.pending.collectAsState()
@@ -278,8 +299,6 @@ fun NavGraph(
 
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
         val backEntry by navController.currentBackStackEntryAsState()
-        val onMeet = backEntry?.destination?.route?.startsWith("calls") == true
-        if (!onMeet) `in`.devh.mail.feature.calls.InCallBar(onReturn = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } })
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -357,6 +376,7 @@ fun NavGraph(
                                 meetingPeek = meetingPeek,
                                 navActions = InboxNavActions(
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
+                                    onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                                     onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
@@ -456,7 +476,8 @@ fun NavGraph(
                         meetingPeek  = meetingPeek,
                         navActions = InboxNavActions(
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
-                                    onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
+                            onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
+                            onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
@@ -597,6 +618,21 @@ fun NavGraph(
                 }
             }
             composable(
+                route = Screen.Chat.route,
+                arguments = listOf(navArgument("conv") { type = NavType.StringType; nullable = true; defaultValue = null })
+            ) { entry ->
+                val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val acc = account
+                if (acc != null) {
+                    val session = remember(acc.id) { devhSessionOf(appContext, acc) }
+                    `in`.devh.mail.feature.chat.ChatHost(
+                        session = session, account = acc.email, startConv = entry.arguments?.getString("conv"),
+                        onBack = { navController.popBackStack() },
+                        onMeet = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } }
+                    )
+                }
+            }
+            composable(
                 route = Screen.Docs.route,
                 arguments = listOf(
                     navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }
@@ -685,8 +721,16 @@ fun NavGraph(
             }
         }
         }
+        // The call, over every screen: full screen, or a small window while you use the app.
+        `in`.devh.mail.feature.calls.CallOverlay(onOpenChat = { conv -> navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true } })
     }
 }
+
+private fun devhSessionOf(context: android.content.Context, acc: `in`.devh.mail.core.data.auth.UserProfile) =
+    `in`.devh.mail.feature.calls.DevhSession.of(context, acc.id) {
+        val pw = `in`.devh.mail.security.SecurityUtil.decryptString(acc.refreshToken)
+        if (pw.isNullOrEmpty()) null else acc.email to pw
+    }
 
 /**
  * Reads display name, size and mime type for a shared content URI.

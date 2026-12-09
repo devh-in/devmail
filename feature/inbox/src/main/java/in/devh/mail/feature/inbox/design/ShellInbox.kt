@@ -122,6 +122,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                                 when (q.drop(1).lowercase()) {
                                     "c", "compose", "w" -> actions.onCompose()
                                     "m", "meet" -> actions.onMeet()
+                                    "t", "chat", "talk" -> actions.onChat()
                                     "d", "docs" -> actions.onDocs()
                                     "f", "folders" -> folders = true
                                     "s", "settings", "set" -> actions.onSettings()
@@ -141,7 +142,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 ShellKey(":c compose", Modifier.weight(1f), t, actions.onCompose)
                 Box(Modifier.weight(1f)) {
                     ShellKey(":f folders", Modifier.fillMaxWidth(), t) { folders = true }
-                    FolderMenu(folders, { folders = false }, model, actions, listOf("docs" to actions.onDocs, "settings" to actions.onSettings))
+                    FolderMenu(folders, { folders = false }, model, actions, listOf("chat" to actions.onChat, "docs" to actions.onDocs, "settings" to actions.onSettings))
                 }
                 ShellKey(":m meet", Modifier.weight(1f), t, actions.onMeet)
             }

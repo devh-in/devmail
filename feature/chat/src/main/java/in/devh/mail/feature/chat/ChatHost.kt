@@ -1,0 +1,512 @@
+package `in`.devh.mail.feature.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import `in`.devh.mail.feature.calls.CallManager
+import `in`.devh.mail.feature.calls.DevhSession
+import `in`.devh.mail.feature.calls.JoinRequest
+import `in`.devh.mail.ui.components.AvatarCircle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+
+private val QUICK = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
+
+private sealed interface ChatRoute {
+    data object List : ChatRoute
+    data class Open(val id: String) : ChatRoute
+}
+
+/**
+ * devh Chat in the app: conversations with calls mixed in, one-to-one and group calls,
+ * and a Calls tab. [startConv] opens a conversation straight away (from a notification).
+ */
+@Composable
+fun ChatHost(session: DevhSession, account: String, startConv: String?, onBack: () -> Unit, onMeet: () -> Unit) {
+    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
+    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
+    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
+    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ChatHostContent(session, account, startConv, onBack, onMeet) }
+    }
+}
+
+@Composable
+private fun ChatHostContent(session: DevhSession, account: String, startConv: String?, onBack: () -> Unit, onMeet: () -> Unit) {
+    val store = remember(session) { ChatStore.of(session) }
+    DisposableEffect(store) { store.acquire(); onDispose { store.release() } }
+    var route by remember { mutableStateOf<ChatRoute>(ChatRoute.List) }
+    val pending by ChatState.pendingOpen.collectAsState()
+    LaunchedEffect(startConv) { startConv?.let { route = ChatRoute.Open(it) } }
+    LaunchedEffect(pending) { pending?.let { route = ChatRoute.Open(it); ChatState.pendingOpen.value = null } }
+    val call = { conv: String, video: Boolean -> CallManager.request(JoinRequest(code = "", video = video, account = account, chatConv = conv)) }
+    when (val r = route) {
+        ChatRoute.List -> ConvList(store, onBack, onOpen = { route = ChatRoute.Open(it) }, onCall = call, onMeet = onMeet)
+        is ChatRoute.Open -> {
+            BackHandler { route = ChatRoute.List }
+            ConversationScreen(store, r.id, account, onBack = { route = ChatRoute.List }, onCall = { v -> call(r.id, v) })
+        }
+    }
+}
+
+// ── list ────────────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> Unit, onCall: (String, Boolean) -> Unit, onMeet: () -> Unit) {
+    val convs by store.convs.collectAsState()
+    val online by store.online.collectAsState()
+    val connected by store.connected.collectAsState()
+    val error by store.error.collectAsState()
+    var tab by remember { mutableIntStateOf(0) }
+    var newChat by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }
+    val me = store.me
+    Scaffold(
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    Text("Chat", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (!connected) Text("Connecting…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+                    IconButton(onMeet) { Icon(Icons.Rounded.VideoCall, "Meetings") }
+                }
+                TabRow(tab, containerColor = Color.Transparent) {
+                    Tab(tab == 0, { tab = 0 }, text = { Text("Chats") })
+                    Tab(tab == 1, { tab = 1 }, text = { Text("Calls") })
+                }
+            }
+        },
+        floatingActionButton = {
+            if (tab == 0) ExtendedFloatingActionButton(onClick = { newChat = true }, icon = { Icon(Icons.Rounded.Edit, null) }, text = { Text("New chat") })
+            else ExtendedFloatingActionButton(onClick = { newChat = true }, icon = { Icon(Icons.Rounded.AddIcCall, null) }, text = { Text("New call") })
+        }
+    ) { pad ->
+        val list = convs
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), singleLine = true,
+                placeholder = { Text("Search") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(28.dp))
+            error?.let { if (list == null) Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            if (list == null) { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Column }
+            val shown = list.filter { q.isBlank() || it.title(me).contains(q, true) || it.members.any { m -> m.email.contains(q, true) } }
+            if (tab == 0) {
+                if (shown.isEmpty()) Text(if (q.isBlank()) "No conversations yet. Start one with New chat." else "Nothing matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    items(shown, key = { it.id }) { c -> ConvRow(c, me, online, onClick = { onOpen(c.id) }) }
+                }
+            } else {
+                // Calls: recent calls first, then everyone you can call.
+                val recent = shown.filter { it.last?.kind == "call" }
+                val rest = shown.filter { it.last?.kind != "call" && it.kind != "thread" }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    item {
+                        ListItem(
+                            headlineContent = { Text("Meetings") }, supportingContent = { Text("Rooms, scheduled meetings and meeting links") },
+                            leadingContent = { Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Groups, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) } },
+                            modifier = Modifier.clickable(onClick = onMeet)
+                        )
+                    }
+                    if (recent.isNotEmpty()) item { Header("Recent") }
+                    items(recent, key = { "r" + it.id }) { c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }) }
+                    if (rest.isNotEmpty()) item { Header("Call someone") }
+                    items(rest, key = { "c" + it.id }) { c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }) }
+                }
+            }
+        }
+    }
+    if (newChat) NewChatSheet(store, onDismiss = { newChat = false }, onOpen = { newChat = false; onOpen(it) })
+}
+
+@Composable private fun Header(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+
+@Composable
+private fun Avatar(c: Conv, me: String, online: Set<String>, size: Int = 48) {
+    Box {
+        if (c.kind == "dm") AvatarCircle(photoUrl = null, displayName = c.title(me), size = size.dp, textStyle = MaterialTheme.typography.titleMedium)
+        else Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp).clip(CircleShape).background(Color(0xFF2FB463)))
+    }
+}
+
+@Composable
+private fun ConvRow(c: Conv, me: String, online: Set<String>, onClick: () -> Unit) {
+    val unread = c.unread > 0
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(c, me, online)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.title(me), style = MaterialTheme.typography.titleMedium, fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(whenShort(c.last?.created ?: c.lastAt), style = MaterialTheme.typography.labelSmall, color = if (unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val missed = c.last?.kind == "call" && c.last.body.contains("\"missed\"")
+                if (c.muted) Icon(Icons.Rounded.NotificationsOff, "Muted", Modifier.size(14.dp).padding(end = 2.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(previewOf(c, me), style = MaterialTheme.typography.bodyMedium, color = if (missed && c.last?.sender != me) MaterialTheme.colorScheme.error else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (unread) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${c.unread}") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallRow(c: Conv, me: String, online: Set<String>, onOpen: () -> Unit, onCall: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(c, me, online, 44)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(c.title(me), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val l = c.last
+            if (l?.kind == "call") {
+                val missed = l.body.contains("\"missed\"") && l.sender != me
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (l.sender == me) Icons.Rounded.CallMade else if (missed) Icons.Rounded.CallMissed else Icons.Rounded.CallReceived, null, Modifier.size(14.dp), tint = if (missed) MaterialTheme.colorScheme.error else Color(0xFF2FB463))
+                    Spacer(Modifier.width(4.dp))
+                    Text(previewOf(c, me).removePrefix("📞 ") + " · " + whenShort(l.created), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            } else Text(if (c.kind == "dm") c.other(me)?.email.orEmpty() else "${c.members.size} people", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        IconButton({ onCall(false) }) { Icon(Icons.Rounded.Call, "Voice call", tint = MaterialTheme.colorScheme.primary) }
+        IconButton({ onCall(true) }) { Icon(Icons.Rounded.Videocam, "Video call", tint = MaterialTheme.colorScheme.primary) }
+    }
+}
+
+internal fun whenShort(ms: Long): String {
+    if (ms <= 0) return ""
+    val now = Calendar.getInstance(); val t = Calendar.getInstance().apply { timeInMillis = ms }
+    val sameDay = now.get(Calendar.YEAR) == t.get(Calendar.YEAR) && now.get(Calendar.DAY_OF_YEAR) == t.get(Calendar.DAY_OF_YEAR)
+    return when {
+        sameDay -> DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
+        System.currentTimeMillis() - ms < 6 * 86_400_000L -> java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(Date(ms))
+        else -> DateFormat.getDateInstance(DateFormat.SHORT).format(Date(ms))
+    }
+}
+
+// ── new chat ────────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var q by remember { mutableStateOf("") }
+    var people by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var group by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var name by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(q) { delay(200); people = runCatching { store.api.people(q.trim()) }.getOrDefault(emptyList()).filter { it.sub != store.me } }
+    fun open(block: suspend () -> Conv) {
+        busy = true; error = null
+        scope.launch {
+            runCatching { block() }.fold({ store.upsertConv(it); onOpen(it.id) }, { error = it.message })
+            busy = false
+        }
+    }
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).heightIn(min = 400.dp, max = 640.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (group) "New group" else "New chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton({ group = !group; picked = emptyList() }) { Text(if (group) "One person" else "New group") }
+            }
+            if (group) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Group name") }, shape = RoundedCornerShape(14.dp))
+                if (picked.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                    items(picked, key = { it.sub }) { p -> InputChip(true, { picked = picked - p }, label = { Text(p.name.substringBefore(' ')) }, trailingIcon = { Icon(Icons.Rounded.Close, null, Modifier.size(16.dp)) }) }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Name or email") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(14.dp))
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+            LazyColumn(Modifier.weight(1f).padding(top = 6.dp)) {
+                val email = q.trim()
+                if (email.contains("@") && people.none { it.email.equals(email, true) }) item {
+                    ListItem(headlineContent = { Text(email) }, supportingContent = { Text("Anyone with a devh account") }, leadingContent = { Icon(Icons.Rounded.AlternateEmail, null) },
+                        modifier = Modifier.clickable(enabled = !busy) { if (group) picked = picked + Person(email, email, email) else open { store.api.dm(email) } })
+                }
+                items(people, key = { it.sub }) { p ->
+                    val on = picked.any { it.sub == p.sub }
+                    ListItem(
+                        headlineContent = { Text(p.name) }, supportingContent = { Text(p.email) },
+                        leadingContent = { AvatarCircle(photoUrl = null, displayName = p.name, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall) },
+                        trailingContent = { if (group) Checkbox(on, null) },
+                        modifier = Modifier.clickable(enabled = !busy) { if (group) picked = if (on) picked.filter { it.sub != p.sub } else picked + p else open { store.api.dm(p.sub) } }
+                    )
+                }
+            }
+            if (group) Button({ open { store.api.createGroup(name.trim(), picked.map { it.email.ifBlank { it.sub } }) } },
+                enabled = !busy && name.isNotBlank() && picked.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("Create group") }
+            Spacer(Modifier.navigationBarsPadding())
+        }
+    }
+}
+
+// ── conversation ────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun ConversationScreen(store: ChatStore, convId: String, account: String, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
+    val convs by store.convs.collectAsState()
+    val all by store.messages.collectAsState()
+    val more by store.more.collectAsState()
+    val typing by store.typing.collectAsState()
+    val online by store.online.collectAsState()
+    val active by CallManager.active.collectAsState()
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val me = store.me
+    var conv by remember(convId) { mutableStateOf(convs?.firstOrNull { it.id == convId }) }
+    LaunchedEffect(convs) { convs?.firstOrNull { it.id == convId }?.let { conv = it } }
+    LaunchedEffect(convId) {
+        if (conv == null) runCatching { store.api.conv(convId) }.onSuccess { conv = it; store.upsertConv(it) }
+        store.load(convId)
+    }
+    DisposableEffect(convId) { ChatState.openConv.value = convId; onDispose { if (ChatState.openConv.value == convId) ChatState.openConv.value = null } }
+    val msgs = all[convId]
+    LaunchedEffect(msgs?.lastOrNull()?.id) { store.markRead(convId) }
+
+    var text by remember(convId) { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<Msg?>(null) }
+    var editing by remember { mutableStateOf<Msg?>(null) }
+    var menuFor by remember { mutableStateOf<Msg?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
+    LaunchedEffect(msgs?.size) { if (!msgs.isNullOrEmpty() && list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+    // older messages when the top is reached (the list is reversed)
+    val atTop by remember { derivedStateOf { val info = list.layoutInfo; info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2 } }
+    LaunchedEffect(atTop) { if (atTop && more[convId] == true) store.loadOlder(convId) }
+
+    val c = conv
+    val title = c?.title(me) ?: "Chat"
+    val who = (typing[convId] ?: emptyMap()).filterKeys { it != me }.values.filter { it.until > System.currentTimeMillis() }
+    val sub = when {
+        who.isNotEmpty() -> if (c?.kind == "dm") "typing…" else "${who.joinToString(", ") { it.name.substringBefore(' ') }} typing…"
+        c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else c.other(me)?.email.orEmpty()
+        c != null -> c.members.joinToString(", ") { if (it.sub == me) "You" else it.name.substringBefore(' ') }
+        else -> ""
+    }
+    val liveCall = msgs?.lastOrNull { it.kind == "call" }?.call()?.takeIf { it.state == "live" || it.state == "ringing" }
+    val inThisCall = active?.chatConv == convId
+
+    Scaffold(
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                if (c != null) Avatar(c, me, online, 40)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = if (who.isNotEmpty() || sub == "Online") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (c?.kind != "thread") {
+                    IconButton({ onCall(false) }, enabled = !inThisCall) { Icon(Icons.Rounded.Call, "Voice call") }
+                    IconButton({ onCall(true) }, enabled = !inThisCall) { Icon(Icons.Rounded.Videocam, "Video call") }
+                }
+            }
+        },
+        bottomBar = {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+                if (liveCall != null && !inThisCall) Surface(color = Color(0xFF2FB463), contentColor = Color.White, modifier = Modifier.fillMaxWidth().clickable { onCall(liveCall.video) }) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (liveCall.video) Icons.Rounded.Videocam else Icons.Rounded.Call, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(if (liveCall.state == "ringing" && liveCall.bySub != me) "${liveCall.byName.substringBefore(' ')} is calling" else "Call in progress", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Text("Join", fontWeight = FontWeight.Bold)
+                    }
+                }
+                (replyTo ?: editing)?.let { m ->
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (editing != null) Icons.Rounded.Edit else Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Text(if (editing != null) "Editing" else "Replying to ${m.senderName}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(m.body, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton({ replyTo = null; if (editing != null) { editing = null; text = "" } }) { Icon(Icons.Rounded.Close, "Cancel") }
+                    }
+                }
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
+                    OutlinedTextField(text, { text = it; if (it.isNotBlank()) store.typing(convId) }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 6, shape = RoundedCornerShape(24.dp))
+                    Spacer(Modifier.width(6.dp))
+                    FilledIconButton(
+                        onClick = {
+                            val t = text.trim(); if (t.isEmpty()) return@FilledIconButton
+                            sending = true; err = null
+                            val ed = editing; val rt = replyTo
+                            scope.launch {
+                                runCatching { if (ed != null) store.api.edit(ed.id, t) else store.send(convId, t, rt?.id) }
+                                    .fold({ text = ""; replyTo = null; editing = null }, { err = it.message ?: "Couldn't send" })
+                                sending = false
+                            }
+                        },
+                        enabled = text.isNotBlank() && !sending, modifier = Modifier.size(52.dp)
+                    ) { Icon(if (editing != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, "Send") }
+                }
+            }
+        }
+    ) { pad ->
+        if (msgs == null) { Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Scaffold }
+        val rev = remember(msgs) { msgs.asReversed() }
+        val readUpTo = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
+        LazyColumn(Modifier.fillMaxSize().padding(pad), state = list, reverseLayout = true, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+            items(rev.size, key = { rev[it].id }) { i ->
+                val m = rev[i]
+                val prev = rev.getOrNull(i + 1)
+                val newDay = prev == null || !sameDay(prev.created, m.created)
+                val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
+                Column {
+                    if (newDay) DayChip(m.created)
+                    if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
+                    else if (m.kind == "text") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id,
+                        onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me)
+                    else SystemLine(m)
+                }
+            }
+            if (more[convId] == true) item { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) } }
+        }
+    }
+
+    menuFor?.let { m ->
+        `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = { menuFor = null }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    QUICK.forEach { e -> TextButton({ scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null }) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
+                }
+                ListItem(headlineContent = { Text("Reply") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.Reply, null) }, modifier = Modifier.clickable { replyTo = m; editing = null; menuFor = null })
+                ListItem(headlineContent = { Text("Copy") }, leadingContent = { Icon(Icons.Rounded.ContentCopy, null) }, modifier = Modifier.clickable { clipboard.setText(AnnotatedString(m.body)); menuFor = null })
+                if (m.sender == me && !m.deleted) {
+                    ListItem(headlineContent = { Text("Edit") }, leadingContent = { Icon(Icons.Rounded.Edit, null) }, modifier = Modifier.clickable { editing = m; replyTo = null; text = m.body; menuFor = null })
+                    ListItem(headlineContent = { Text("Delete", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                        modifier = Modifier.clickable { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null })
+                }
+                Spacer(Modifier.navigationBarsPadding())
+            }
+        }
+    }
+}
+
+/** Join the call a message is about: answer its ring if it's ringing for me. */
+private fun joinCall(cb: CallBody, account: String, conv: String, me: String) {
+    CallManager.request(JoinRequest(code = cb.code, video = cb.video, account = account, ring = cb.ring.takeIf { cb.state == "ringing" && cb.bySub != me }))
+}
+
+private fun sameDay(a: Long, b: Long): Boolean {
+    val x = Calendar.getInstance().apply { timeInMillis = a }; val y = Calendar.getInstance().apply { timeInMillis = b }
+    return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)
+}
+
+@Composable
+private fun DayChip(ms: Long) {
+    val now = System.currentTimeMillis()
+    val label = when {
+        sameDay(ms, now) -> "Today"
+        sameDay(ms, now - 86_400_000L) -> "Yesterday"
+        else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+    }
+    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+    }
+}
+
+@Composable
+private fun SystemLine(m: Msg) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(m.body, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit) {
+    val bg = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fg = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        if (showName) Text(m.senderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp))
+        Surface(
+            shape = RoundedCornerShape(18.dp), color = bg, contentColor = fg,
+            modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = {}, onLongClick = onLong, onDoubleClick = { onReact("❤️") })
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                m.replyTo?.let { r ->
+                    Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)).background(fg.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Text(r.senderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(if (r.deleted) "Message deleted" else r.body, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (m.deleted) Text("Message deleted", style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.6f))
+                else Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    if (m.edited && !m.deleted) Text("edited · ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
+                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)), style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
+                    if (seen) { Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.DoneAll, "Seen", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary) }
+                }
+            }
+        }
+        if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 2.dp, start = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            m.reactions.forEach { r ->
+                val minee = me in r.subs
+                Surface(shape = CircleShape, color = if (minee) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.clip(CircleShape).clickable { onReact(r.emoji) }) {
+                    Text("${r.emoji} ${r.subs.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+/** A call in the conversation: how it went, and Join (while on) or Call back. */
+@Composable
+private fun CallEntry(m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) -> Unit, onCallBack: (Boolean) -> Unit) {
+    val cb = m.call() ?: return SystemLine(m.copy(body = "Call"))
+    val mine = cb.bySub == me
+    val missed = cb.state == "missed" && !mine
+    val on = cb.state == "live" || cb.state == "ringing"
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Surface(shape = RoundedCornerShape(18.dp), color = if (missed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)) {
+            Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(if (missed) MaterialTheme.colorScheme.error else if (on) Color(0xFF2FB463) else MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                    Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(callText(cb, mine), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)) + if (!cb.direct && !mine) " · ${cb.byName}" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when {
+                    on && !inCall -> Button({ onJoin(cb) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2FB463), contentColor = Color.White), contentPadding = PaddingValues(horizontal = 14.dp)) { Text(if (cb.state == "ringing" && !mine) "Answer" else "Join") }
+                    !on -> TextButton({ onCallBack(cb.video) }) { Text(if (mine) "Call again" else "Call back") }
+                }
+            }
+        }
+    }
+}

@@ -24,7 +24,7 @@ fun InCallBar(onReturn: () -> Unit, modifier: Modifier = Modifier) {
     val client by CallManager.active.collectAsState()
     val c = client ?: return
     val st by c.state.collectAsState()
-    if (st.phase != Phase.In && st.phase != Phase.Connecting) return
+    if (!st.phase.live) return
     val context = LocalContext.current
     var elapsed by remember { mutableStateOf("0:00") }
     LaunchedEffect(st.startedAt) {

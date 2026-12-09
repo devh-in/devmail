@@ -77,6 +77,7 @@ internal class DesignInboxActions(
     val onMeet: () -> Unit,
     val onDocs: () -> Unit,
     val onSettings: () -> Unit,
+    val onChat: () -> Unit = {},
     val onProfile: () -> Unit,
     val onRefresh: () -> Unit,
     val onLoadMore: () -> Unit,

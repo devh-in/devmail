@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
@@ -58,6 +59,7 @@ internal data class ProfileCardCallbacks(
     val onToggleUnified: (Boolean) -> Unit = {},
     val onSwitchAccount: (String) -> Unit = {},
     val onCalls: () -> Unit = {},
+    val onChat: () -> Unit = {},
     val onDocs: () -> Unit = {},
 )
 
@@ -121,6 +123,7 @@ internal fun ProfileCard(
             if (accounts.size > 1) {
                 UnifiedRow(unifiedInboxEnabled, callbacks.onToggleUnified)
             }
+            MenuRow(Icons.AutoMirrored.Rounded.Chat, "Chat", callbacks.onChat)
             MenuRow(Icons.Rounded.Call, "Calls", callbacks.onCalls)
             MenuRow(Icons.Rounded.Description, "Docs", callbacks.onDocs)
             MenuRow(Icons.Rounded.Settings, "Settings", callbacks.onSettings)
@@ -288,6 +291,7 @@ private fun DesignProfileCard(
                 }
             }
         }
+        action("chat", onClick = cb.onChat)
         action("meet", onClick = cb.onCalls)
         action("docs", onClick = cb.onDocs)
         action("settings", onClick = cb.onSettings)

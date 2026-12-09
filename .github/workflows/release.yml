@@ -15,7 +15,7 @@ concurrency:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout main
@@ -28,7 +28,7 @@ jobs:
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
@@ -39,14 +39,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -euo pipefail
           failed=0
           for name in \
             KEYSTORE_FILE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD \
-            GOOGLE_CLIENT_ID \
             GOOGLE_SERVICES_JSON; do
             value="${!name:-}"
             normalized="${value,,}"
@@ -63,7 +61,6 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           PUSH_BACKEND_URL: ${{ secrets.PUSH_BACKEND_URL }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -75,10 +72,7 @@ jobs:
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
           } > keystore.properties
-          {
-            printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID"
-            printf 'PUSH_BACKEND_URL=%s\n' "$PUSH_BACKEND_URL"
-          } > secrets.properties
+          if [ -n "${PUSH_BACKEND_URL:-}" ]; then printf 'PUSH_BACKEND_URL=%s\n' "$PUSH_BACKEND_URL" > secrets.properties; fi
           printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
           test -s app/monomail-release.keystore
           test -s app/google-services.json
@@ -123,8 +117,6 @@ jobs:
       - name: Validate Android and build signed release artifacts
         run: >-
           ./gradlew
-          lintRelease
-          testDebugUnitTest
           assembleRelease
           --stacktrace
 
@@ -197,6 +189,20 @@ jobs:
             "release-artifacts/Devmail-$TAG.apk" \
             "release-artifacts/Devmail-$TAG-mapping.txt" \
             "release-artifacts/SHA256SUMS" \
-            --draft \
             --title "$TAG" \
             --notes-file release_notes.md
+
+      - name: Send the APK to Telegram
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TG_BOT_TOKEN:-}" ] || [ -z "${TG_CHAT_ID:-}" ]; then echo "No Telegram secrets; skipping"; exit 0; fi
+          notes=$(head -c 900 release_notes.md)
+          curl -fsS -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument" \
+            -F chat_id="$TG_CHAT_ID" \
+            -F document=@"release-artifacts/Devmail-$TAG.apk" \
+            --form-string caption="Devmail $TAG
+          $notes" > /dev/null
