@@ -2356,7 +2356,14 @@ private fun forceDarkHtml(html: String, appBg: Int, appFg: Int): String {
     }
     fun mapText(v: String): String? {
         val c = parseCssRgb(v) ?: return null
-        return if (rgbLum(c) < 0.5f) hex(fg) else null
+        val l = rgbLum(c)
+        val mx = maxOf(c[0], c[1], c[2]); val mn = minOf(c[0], c[1], c[2])
+        val sat = if (mx == 0) 0f else (mx - mn).toFloat() / mx
+        return when {
+            sat < 0.3f && l < 0.5f -> hex(fg)                                   // greys and near-black text
+            sat >= 0.3f && l < 0.4f -> hex(IntArray(3) { (c[it] + (255 - c[it]) * 0.55f).toInt() }) // dark accents / links: lighten, keep the hue
+            else -> null                                                          // light text and mid-tone brand colours stay
+        }
     }
     var out = html
     // CSS declarations (inline styles and <style> blocks)
@@ -2381,9 +2388,13 @@ private fun forceDarkHtml(html: String, appBg: Int, appFg: Int): String {
         val v = m.groupValues[2].let { if (it.matches(Regex("[0-9a-fA-F]{6}"))) "#$it" else it }
         val r = mapText(v); if (r != null) m.groupValues[1] + r + m.groupValues[3] else m.value
     }
+    // :where() keeps the specificity at zero, so the mail's own link colours (A:link { color: #0088FF }, button classes) still win.
+    // Images with transparent, dark artwork (logos) get a light plate; spacer pixels are left alone.
     val css = "<style>html { background: ${hex(surface)} !important; color-scheme: dark; } " +
-        "body { color: ${hex(fg)}; } a { color: #8AB4F8; } a:visited { color: #C58AF9; } " +
-        "img { filter: brightness(0.88); } blockquote { border-left-color: #666 !important; }</style>"
+        "body { color: ${hex(fg)}; } :where(a) { color: #8AB4F8; } :where(a:visited) { color: #C58AF9; } " +
+        "img { filter: brightness(0.88); } " +
+        "img:not([height=\"1\"]):not([width=\"1\"]) { background-color: rgba(255,255,255,0.92); border-radius: 4px; color: #222; } " +
+        "blockquote { border-left-color: #666 !important; }</style>"
     val head = out.indexOf("</head>", ignoreCase = true)
     return if (head >= 0) out.substring(0, head) + css + out.substring(head) else css + out
 }
