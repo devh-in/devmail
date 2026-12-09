@@ -6,8 +6,8 @@ Thanks for considering contributing. Keep it simple — this is a solo project a
 
 ```bash
 # Fork the repo, then:
-git clone https://github.com/YOUR_USERNAME/monomail.git
-cd monomail
+git clone https://github.com/YOUR_USERNAME/devmail.git
+cd devmail
 ./gradlew assembleDebug   # builds without Google Client ID
 ```
 
@@ -45,4 +45,4 @@ Types: `fix`, `feat`, `refactor`, `chore`, `docs`, `test`, `style`. Keep `scope`
 
 ## Questions
 
-Open a [Discussion](https://github.com/shrivatsav-org/monomail/discussions) for questions or ideas before writing code. Avoids wasted effort.
+Open a [Discussion](https://github.com/devh-in/devmail/discussions) for questions or ideas before writing code. Avoids wasted effort.
