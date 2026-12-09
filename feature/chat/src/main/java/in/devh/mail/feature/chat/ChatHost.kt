@@ -700,7 +700,9 @@ private fun fileMeta(context: android.content.Context, uri: android.net.Uri): Pa
 }
 
 private fun openUrl(context: android.content.Context, url: String) {
-    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // devh links (another chat, a call, a doc, an event…) open in the app; the rest in the browser.
+    if (url.startsWith("https://") && ".devh.in/" in url && "/api/" !in url) `in`.devh.mail.ui.design.DevhLinks.open(context, url)
+    else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 internal fun fileSize(n: Long): String = when {

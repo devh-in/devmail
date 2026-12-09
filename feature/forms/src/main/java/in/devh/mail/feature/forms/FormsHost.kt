@@ -71,7 +71,8 @@ private fun fullTime(t: Instant?): String =
     t?.let { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Locale.getDefault()).format(it.atZone(ZoneId.systemDefault())) } ?: ""
 
 private fun openUrl(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // Forms opens the web app on purpose (to edit, or to fill): the browser, not back into this app.
+    runCatching { check(`in`.devh.mail.ui.design.DevhLinks.openInBrowser(context, url)) }
         .onFailure { Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show() }
 }
 

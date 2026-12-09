@@ -155,18 +155,18 @@ private fun mimeFor(n: DNode): String = n.mime.ifBlank { null }
  * images; share with people of the organization or by a public link.
  */
 @Composable
-fun DriveHost(session: DevhSession, onBack: () -> Unit) {
+fun DriveHost(session: DevhSession, onBack: () -> Unit, startFolder: String? = null) {
     val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
     val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
     val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
     `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DriveContent(session, onBack) }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DriveContent(session, onBack, startFolder) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DriveContent(session: DevhSession, onBack: () -> Unit) {
+private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: String? = null) {
     val api = remember(session) { DriveApi(session) }
     val context = LocalContext.current
     val loader = remember(api) {
@@ -261,6 +261,20 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit) {
                 .onSuccess { if (download === d) { download = null; act(n, file, after) } }
                 .onFailure { if (download === d) download = null; if (it !is CancellationException) say(it.message ?: "Download failed") }
         }
+    }
+
+    // A drive.devh.in/folder/{id} link: show that folder with its path.
+    LaunchedEffect(startFolder) {
+        val id = startFolder ?: return@LaunchedEffect
+        runCatching { api.detail(id) }.onSuccess { d ->
+            if (!d.node.isFolder) return@onSuccess
+            searching = false; query = ""
+            tabName = (if (d.node.mine) Tab.MINE else Tab.SHARED).name
+            listing = null
+            stack.clear()
+            stack.addAll(d.path.filter { it.id != d.node.id })
+            stack.add(Crumb(d.node.id, d.node.name))
+        }.onFailure { say(it.message ?: "Couldn't open that folder") }
     }
 
     fun open(n: DNode) {

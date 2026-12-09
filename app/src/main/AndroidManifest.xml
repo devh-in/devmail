@@ -52,6 +52,36 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="docs.devh.in" android:pathPrefix="/p/" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="chat.devh.in" android:pathPrefix="/c/" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="cal.devh.in" android:path="/" />
+                <data android:scheme="https" android:host="cal.devh.in" android:path="/invitations" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="forms.devh.in" android:path="/forms" />
+                <data android:scheme="https" android:host="forms.devh.in" android:pathPrefix="/forms/" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="drive.devh.in" android:path="/" />
+                <data android:scheme="https" android:host="drive.devh.in" android:pathPrefix="/folder/" />
+                <data android:scheme="https" android:host="drive.devh.in" android:path="/recent" />
+                <data android:scheme="https" android:host="drive.devh.in" android:path="/shared" />
+                <data android:scheme="https" android:host="drive.devh.in" android:path="/trash" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

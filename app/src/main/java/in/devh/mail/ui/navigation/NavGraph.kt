@@ -77,7 +77,9 @@ sealed class Screen(val route: String) {
     object Chat         : Screen("chat?conv={conv}") {
         fun createRoute(conv: String? = null): String = if (conv == null) "chat" else "chat?conv=${Uri.encode(conv)}"
     }
-    object Drive        : Screen("drive")
+    object Drive        : Screen("drive?folder={folder}") {
+        fun createRoute(folder: String? = null): String = if (folder.isNullOrEmpty()) "drive" else "drive?folder=$folder"
+    }
     object Forms        : Screen("forms?form={form}") {
         fun createRoute(form: String? = null): String = if (form == null) "forms" else "forms?form=$form"
     }
@@ -266,7 +268,7 @@ fun NavGraph(
         if (f != null && isAuthenticated && !isLoading) {
             `in`.devh.mail.feature.forms.FormsDeepLinks.pending.value = null
             navController.popBackStack(Screen.Forms.route, inclusive = true)
-            navController.navigate(Screen.Forms.createRoute(f)) { launchSingleTop = true }
+            navController.navigate(Screen.Forms.createRoute(f.ifEmpty { null })) { launchSingleTop = true }
         }
     }
     val pendingCalEvent by `in`.devh.mail.feature.calendar.CalDeepLinks.pending.collectAsState()
@@ -276,7 +278,16 @@ fun NavGraph(
             `in`.devh.mail.feature.calendar.CalDeepLinks.pending.value = null
             // A Calendar already open keeps its arguments: replace it so the event opens.
             navController.popBackStack(Screen.Calendar.route, inclusive = true)
-            navController.navigate(Screen.Calendar.createRoute(ev)) { launchSingleTop = true }
+            navController.navigate(Screen.Calendar.createRoute(ev.ifEmpty { null })) { launchSingleTop = true }
+        }
+    }
+    val pendingDrive by `in`.devh.mail.feature.drive.DriveDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingDrive, isAuthenticated, isLoading) {
+        val f = pendingDrive
+        if (f != null && isAuthenticated && !isLoading) {
+            `in`.devh.mail.feature.drive.DriveDeepLinks.pending.value = null
+            navController.popBackStack(Screen.Drive.route, inclusive = true)
+            navController.navigate(Screen.Drive.createRoute(f)) { launchSingleTop = true }
         }
     }
     val pendingDocsLink by `in`.devh.mail.feature.docs.DocsDeepLinks.pending.collectAsState()
@@ -670,12 +681,15 @@ fun NavGraph(
                     )
                 }
             }
-            composable(Screen.Drive.route) {
+            composable(
+                Screen.Drive.route,
+                arguments = listOf(navArgument("folder") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
                 val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
                 val acc = account
                 if (acc != null) {
                     val session = remember(acc.id) { devhSessionOf(appContext, acc) }
-                    `in`.devh.mail.feature.drive.DriveHost(session = session, onBack = { navController.popBackStack() })
+                    `in`.devh.mail.feature.drive.DriveHost(session = session, onBack = { navController.popBackStack() }, startFolder = entry.arguments?.getString("folder"))
                 }
             }
             composable(
@@ -704,7 +718,7 @@ fun NavGraph(
                         onBack = { navController.popBackStack() },
                         onOpenLink = { url ->
                             if (url.contains("calls.devh.in")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
-                            else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            else `in`.devh.mail.ui.design.DevhLinks.open(ctx, url)
                         }
                     )
                 }

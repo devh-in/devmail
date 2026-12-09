@@ -27,6 +27,12 @@ object ChatState {
 data class SharedFile(val path: String, val name: String, val mime: String, val size: Long)
 data class ChatShare(val text: String, val files: List<SharedFile>)
 
+/** chat.devh.in conversation links: https://chat.devh.in/c/{id}. */
+object ChatLinks {
+    private val CONV = Regex("""^https://chat\.devh\.in/c/([0-9a-fA-F-]{36})""")
+    fun convOf(url: String?): String? = url?.let { CONV.find(it)?.groupValues?.get(1) }
+}
+
 data class Typing(val name: String, val until: Long)
 
 /**

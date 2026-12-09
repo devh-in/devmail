@@ -53,11 +53,17 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
             `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
         }
-        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.forms.FormsDeepLinks.formOf(url)?.let {
+        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.forms.FormsDeepLinks.targetOf(url)?.let {
             `in`.devh.mail.feature.forms.FormsDeepLinks.pending.value = it
         }
-        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.calendar.CalDeepLinks.eventOf(url)?.let {
+        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.calendar.CalDeepLinks.targetOf(url)?.let {
             `in`.devh.mail.feature.calendar.CalDeepLinks.pending.value = it
+        }
+        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.drive.DriveDeepLinks.targetOf(url)?.let {
+            `in`.devh.mail.feature.drive.DriveDeepLinks.pending.value = it
+        }
+        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.chat.ChatLinks.convOf(url)?.let {
+            `in`.devh.mail.feature.chat.ChatState.pendingOpen.value = it
         }
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url)) {
             `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = url

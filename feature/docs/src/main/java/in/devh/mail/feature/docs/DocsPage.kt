@@ -158,7 +158,7 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText(m.title, "# ${text!!.title}\n\n${text!!.markdown}")); note = "Copied as Markdown"
             },
-            onOpenWeb = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$DOCS_BASE/p/$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+            onOpenWeb = { `in`.devh.mail.ui.design.DevhLinks.openInBrowser(context, "$DOCS_BASE/p/$id") },
             onNew = { scope.launch { runCatching { api.create(id) }.fold({ onOpen(it) }, ::fail) } })
     }
     note?.let { n -> NoteBar(p, n) { note = null } }

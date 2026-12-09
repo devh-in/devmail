@@ -1450,6 +1450,8 @@ internal fun linkDestinationLabel(uri: Uri): String = when (uri.scheme?.lowercas
 
 private fun openExternalLink(context: Context, uri: Uri) {
     if (!isSupportedExternalLink(uri)) return
+    // devh links (calls, chat, docs, events, forms, drive folders) open in the app.
+    if (uri.scheme == "https" && uri.host?.endsWith(".devh.in") == true) { `in`.devh.mail.ui.design.DevhLinks.open(context, uri.toString()); return }
     try {
         context.startActivity(
             android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
