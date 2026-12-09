@@ -16,8 +16,13 @@ Source: `devh-in/docs` (README, `server/src/*`, `web/src/*`). Reached through th
 - [x] Comments: read and post
 - [x] Trash (30 days): move to trash, restore, delete forever
 - [x] Copy as Markdown, open in the web app
-- [x] Docs route accepts a `docs.devh.in/p/<id>` link (no Android intent filter or mail-link hook yet)
+- [x] Docs links (`https://docs.devh.in/p/<id>`) open in the app: Android App Links intent filter, also routed from mail
 - [x] Entry points in all four designs (Material profile menu, Shell `:d docs`, Deck and Day menus)
-- [ ] Live co-editing, cursors and avatars (Yjs websocket `/ws/docs/{id}`): the app polls every 20 s and saves whole-page replacements
-- [ ] Slash menu, bubble toolbar, smooth caret, syntax highlighting, image paste/upload
-- [ ] Restore a version, slug and publish/passcode settings, @mentions, org admin stats and audit log
+- [x] Formatting toolbar (bold, italic, strike, code, link, H1/H2, lists, to-do, quote), slash menu (`/` at line start: headings, lists, to-do, quote, code, divider, table, image, mention)
+- [x] Syntax highlighting in code blocks (view and editor) and Markdown highlighting in the editor
+- [x] Image upload from the phone (`POST /images`) and pictures shown in pages
+- [x] @mentions: people search, `@Name` in the text, mention notification sent on save
+- [x] Publish settings: off / web link / passcode, inherit from parent, short address (slug)
+- [x] Admin screens for org admins: usage per person, audit log with paging
+- [ ] Live co-editing, cursors and avatars (Yjs websocket `/ws/docs/{id}`): needs a Yjs CRDT on Android; the app still polls every 20 s and saves whole-page replacements
+- [ ] Restore a version: the server only stores Yjs state per version (no Markdown), so restoring needs the same Yjs support; the list is shown, restore is done on the web

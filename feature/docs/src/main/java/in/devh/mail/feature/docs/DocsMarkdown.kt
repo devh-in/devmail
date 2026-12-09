@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 
 /** A block of a page, parsed from the Markdown the Docs server hands out. */
 internal sealed interface Block {
@@ -18,6 +19,7 @@ internal sealed interface Block {
     data class Todo(val done: Boolean, val text: String, val depth: Int) : Block
     data class Quote(val text: String) : Block
     data class Code(val lang: String, val text: String) : Block
+    data class Image(val alt: String, val src: String) : Block
     data class Table(val rows: List<List<String>>) : Block
     data object Rule : Block
 }
@@ -57,6 +59,11 @@ internal fun parseBlocks(md: String): List<Block> {
                 flush()
                 val n = trimmed.takeWhile { it.isDigit() }
                 out += Block.Numbered(n.toInt(), trimmed.drop(n.length + 2), depth)
+            }
+            Regex("""^!\[([^\]]*)]\(([^)\s]+)[^)]*\)$""").matches(trimmed) -> {
+                flush()
+                val m = Regex("""^!\[([^\]]*)]\(([^)\s]+)""").find(trimmed)!!
+                out += Block.Image(m.groupValues[1], m.groupValues[2])
             }
             trimmed.startsWith(">") -> { flush(); out += Block.Quote(trimmed.removePrefix(">").trim()) }
             trimmed.startsWith("|") -> {

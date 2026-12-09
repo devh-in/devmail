@@ -34,12 +34,16 @@ data class Person(val sub: String, val email: String, val name: String)
 data class Crumb(val id: String, val title: String, val icon: String)
 data class PageMeta(
     val id: String, val parent: String?, val title: String, val icon: String, val owner: Person, val linkAccess: String,
-    val updated: String, val words: Int, val role: String, val starred: Boolean, val path: List<Crumb>
+    val updated: String, val words: Int, val role: String, val starred: Boolean, val path: List<Crumb>, val slug: String? = null
 ) { val canEdit get() = role == "edit" || role == "owner"; val isOwner get() = role == "owner" }
 data class PageText(val title: String, val markdown: String)
 data class Pages(val mine: List<PageItem>, val linked: List<PageItem>)
 data class Sharee(val person: Person, val role: String, val guest: Boolean, val inheritedFrom: String?)
-data class AccessInfo(val owner: Person, val linkAccess: String, val people: List<Sharee>)
+data class AccessInfo(val owner: Person, val linkAccess: String, val people: List<Sharee>, val publicAccess: String?, val publicFrom: String?)
+data class AdminPerson(val sub: String, val email: String, val pages: Int, val words: Long, val lastEdit: String?)
+data class AdminStats(val pages: Int, val people: List<AdminPerson>)
+data class AuditItem(val id: Long, val actor: String, val actorEmail: String?, val action: String, val target: String?, val data: String?, val at: String)
+data class AuditPage(val items: List<AuditItem>, val next: Long?)
 data class Version(val id: Long, val title: String, val by: String?, val at: String)
 data class TrashItem(val id: String, val title: String, val icon: String, val trashed: String)
 data class Comment(val id: Long, val sender: String, val senderName: String, val kind: String, val body: String, val created: String, val deleted: Boolean)
@@ -108,7 +112,8 @@ class DocsApi(val session: DevhSession) {
             j.getString("id"), j.optString("parent").takeIf { it.isNotEmpty() && !j.isNull("parent") }, j.optString("title"), j.optString("icon"),
             person(j.getJSONObject("owner")), j.optString("link_access", "none"), j.optString("updated"), j.optInt("words"),
             j.optString("role", "view"), j.optBoolean("starred"),
-            j.optJSONArray("path")?.map { Crumb(it.optString("id"), it.optString("title"), it.optString("icon")) }.orEmpty()
+            j.optJSONArray("path")?.map { Crumb(it.optString("id"), it.optString("title"), it.optString("icon")) }.orEmpty(),
+            j.optString("slug").takeIf { it.isNotEmpty() && !j.isNull("slug") }
         )
     }
 
@@ -140,7 +145,9 @@ class DocsApi(val session: DevhSession) {
             person(j.getJSONObject("owner")), j.optString("link_access", "none"),
             j.optJSONArray("people")?.map {
                 Sharee(person(it), it.optString("role", "view"), it.optBoolean("guest"), it.optJSONObject("from")?.optString("title"))
-            }.orEmpty()
+            }.orEmpty(),
+            j.optJSONObject("public")?.optString("access")?.takeIf { it.isNotEmpty() },
+            j.optJSONObject("public")?.optJSONObject("from")?.optString("title")
         )
     }
 
@@ -164,4 +171,51 @@ class DocsApi(val session: DevhSession) {
         o.optLong("id"), o.optString("sender"), o.optString("sender_name"), o.optString("kind", "text"),
         o.optString("body"), o.optString("created"), o.optBoolean("deleted")
     )
+
+    /** Owner-only publishing: [fields] may hold slug, inherit, public_access (inherit/off/web/passcode) and passcode. */
+    suspend fun patch(id: String, fields: JSONObject) { call("PATCH", "/api/docs/${enc(id)}", fields) }
+
+    suspend fun people(q: String): List<Person> =
+        JSONArray(call("GET", "/api/people?q=${enc(q)}")).map(::person)
+
+    /** Tells the server someone was @-mentioned so they get a notification. */
+    suspend fun mention(id: String, sub: String) { call("POST", "/api/docs/${enc(id)}/mentions", JSONObject().put("sub", sub)) }
+
+    /** Uploads a picture into the page's owner Drive; returns the page-relative address to put in Markdown. */
+    suspend fun uploadImage(id: String, bytes: ByteArray, mime: String, name: String): String = withContext(Dispatchers.IO) {
+        val rb = Request.Builder().url("$DOCS_BASE/api/docs/${enc(id)}/images")
+            .header("X-File-Name", name.filter { it.code in 32..126 && it != '/' && it != '\\' }.ifBlank { "image" })
+            .post(bytes.toRequestBody(mime.toMediaType()))
+        http.newCall(rb.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw DocsApiException(r.code, runCatching { JSONObject(text).optString("error") }.getOrDefault("").ifBlank { "http_${r.code}" })
+            JSONObject(text).getString("src")
+        }
+    }
+
+    /** A picture inside a page, fetched with the sign-in (page images are not public). */
+    suspend fun image(url: String): ByteArray = withContext(Dispatchers.IO) {
+        val full = if (url.startsWith("/")) DOCS_BASE + url else url
+        if (!full.startsWith("$DOCS_BASE/")) throw DocsApiException(400, "not_a_docs_image")
+        http.newCall(Request.Builder().url(full).get().build()).execute().use { r ->
+            if (!r.isSuccessful) throw DocsApiException(r.code, "http_${r.code}")
+            r.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
+    suspend fun adminStats(): AdminStats {
+        val j = JSONObject(call("GET", "/api/admin/stats"))
+        return AdminStats(j.optInt("pages"), j.optJSONArray("people")?.map {
+            AdminPerson(it.optString("sub"), it.optString("email"), it.optInt("pages"), it.optLong("words"), it.optString("last_edit").takeIf { s -> s.isNotEmpty() && !it.isNull("last_edit") })
+        }.orEmpty())
+    }
+
+    suspend fun adminAudit(before: Long? = null): AuditPage {
+        val j = JSONObject(call("GET", "/api/admin/audit?limit=50" + (before?.let { "&before=$it" } ?: "")))
+        return AuditPage(j.optJSONArray("items")?.map {
+            AuditItem(it.optLong("id"), it.optString("actor"), it.optString("actor_email").takeIf { s -> s.isNotEmpty() && !it.isNull("actor_email") },
+                it.optString("action"), it.optString("target").takeIf { s -> s.isNotEmpty() && !it.isNull("target") },
+                it.optJSONObject("data")?.toString(), it.optString("at"))
+        }.orEmpty(), if (j.isNull("next")) null else j.optLong("next"))
+    }
 }

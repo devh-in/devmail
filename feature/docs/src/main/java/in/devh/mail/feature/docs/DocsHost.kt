@@ -43,14 +43,17 @@ private fun DocsHostContent(accountKey: String, credentials: DevhCredentials, st
     var authError by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<String?>(startLink?.let { PAGE_LINK.find(it)?.groupValues?.get(1) }) }
+    LaunchedEffect(startLink) { startLink?.let { PAGE_LINK.find(it)?.groupValues?.get(1) }?.let { open = it } }
+    var isAdmin by remember { mutableStateOf(false) }
+    var admin by remember { mutableStateOf(false) }
 
     LaunchedEffect(session, reload) {
         authError = null; ready = false
-        runCatching { session.me() }.fold({ ready = true }, { authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
+        runCatching { session.me() }.fold({ ready = true; isAdmin = it.kind != "user" }, { authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
     }
 
     val id = open
-    BackHandler(enabled = id != null) { open = null }
+    BackHandler(enabled = id != null && !admin) { open = null }
     when {
         authError != null -> Column(Modifier.fillMaxSize().background(p.bg)) {
             Header(p, "Docs", onBack)
@@ -66,8 +69,9 @@ private fun DocsHostContent(accountKey: String, credentials: DevhCredentials, st
             val k = p.k
             if (k != null) DesignLoading(k, "Connecting") else CircularProgressIndicator()
         }
+        admin -> AdminScreen(api, p, onBack = { admin = false })
         id != null -> PageScreen(api, p, id, onBack = { open = null }, onOpen = { open = it })
-        else -> HomeScreen(api, p, onBack, onOpen = { open = it })
+        else -> HomeScreen(api, p, onBack, onOpen = { open = it }, onAdmin = if (isAdmin) ({ admin = true }) else null)
     }
 }
 
@@ -76,7 +80,7 @@ internal fun Text2(p: Pal, text: String, size: Float, weight: Int = 400, dim: Bo
     Txt(p, text, size, weight, dim, lh = 1.4f)
 
 @Composable
-private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String) -> Unit) {
+private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String) -> Unit, onAdmin: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     var pages by remember { mutableStateOf<Pages?>(null) }
     var trash by remember { mutableStateOf<List<TrashItem>?>(null) }
@@ -103,7 +107,7 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
 
     val shell = p.k?.style == DesignStyle.SHELL
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding()) {
-        Header(p, "Docs", onBack)
+        Header(p, "Docs", onBack) { if (onAdmin != null) Action(p, "Admin", onAdmin) }
         // search
         val dimSearch = p.dim.copy(alpha = if (shell) .55f else 1f)
         Row(

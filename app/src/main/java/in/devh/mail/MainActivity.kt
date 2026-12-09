@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
             `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
         }
+        if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url)) {
+            `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = url
+        }
     }
 
     /** Notification tap: open the thread it names (see [MailDeepLinks]). */

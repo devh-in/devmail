@@ -226,6 +226,14 @@ fun NavGraph(
             navController.navigate(Screen.Calls.createRoute(l)) { launchSingleTop = true }
         }
     }
+    val pendingDocsLink by `in`.devh.mail.feature.docs.DocsDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingDocsLink, isAuthenticated, isLoading) {
+        val l = pendingDocsLink
+        if (l != null && isAuthenticated && !isLoading) {
+            `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = null
+            navController.navigate(Screen.Docs.createRoute(l)) { launchSingleTop = true }
+        }
+    }
     val pendingMailLink by `in`.devh.mail.core.data.push.MailDeepLinks.pending.collectAsState()
     LaunchedEffect(pendingMailLink, isAuthenticated, isLoading) {
         val link = pendingMailLink

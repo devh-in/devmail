@@ -19,13 +19,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.design.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
@@ -36,11 +40,31 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
     var error by remember(id) { mutableStateOf<String?>(null) }
     var editing by remember(id) { mutableStateOf(false) }
     var draftTitle by remember(id) { mutableStateOf("") }
-    var draftBody by remember(id) { mutableStateOf("") }
+    var draftBody by remember(id) { mutableStateOf(TextFieldValue("")) }
+    val mentioned = remember(id) { mutableStateMapOf<String, Person>() }
+    var picking by remember(id) { mutableStateOf(false) }
+    var uploading by remember(id) { mutableStateOf(false) }
     var saving by remember(id) { mutableStateOf(false) }
     var dialog by remember(id) { mutableStateOf<String?>(null) }
     var tick by remember(id) { mutableIntStateOf(0) }
     var note by remember(id) { mutableStateOf<String?>(null) }
+
+    val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            uploading = true
+            scope.launch {
+                runCatching {
+                    val cr = context.contentResolver
+                    val mime = cr.getType(uri)?.takeIf { it.startsWith("image/") } ?: error("That isn't a picture")
+                    val bytes = withContext(Dispatchers.IO) { cr.openInputStream(uri)?.use { it.readBytes() } } ?: error("Couldn't read the picture")
+                    if (bytes.size > 15 shl 20) error("Pictures can be up to 15 MB")
+                    val name = withContext(Dispatchers.IO) { cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } ?: "image"
+                    name to api.uploadImage(id, bytes, mime, name)
+                }.fold({ (name, src) -> draftBody = draftBody.insert("\n![${name.substringBeforeLast('.')}]($src)\n") }, { note = it.message })
+                uploading = false
+            }
+        }
+    }
 
     LaunchedEffect(id, tick) {
         runCatching { meta = api.meta(id); text = api.markdown(id); error = null }.onFailure { error = it.message }
@@ -60,11 +84,15 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
             if (m != null && editing) Action(p, if (saving) "Saving…" else "Save", {
                 saving = true
                 scope.launch {
-                    runCatching { api.saveContent(id, draftTitle.trim(), draftBody) }.fold({ editing = false; tick++ }, ::fail)
+                    runCatching {
+                        val md = draftBody.text.replace("]($DOCS_BASE/api/docs/", "](/api/docs/")
+                        api.saveContent(id, draftTitle.trim(), md)
+                        mentioned.values.filter { md.contains("@" + it.name) }.forEach { runCatching { api.mention(id, it.sub) } }
+                    }.fold({ editing = false; mentioned.clear(); tick++ }, ::fail)
                     saving = false
                 }
             }, primary = true, enabled = !saving)
-            else if (m != null && m.canEdit) Action(p, "Edit", { draftTitle = text?.title ?: m.title; draftBody = text?.markdown.orEmpty(); editing = true }, primary = true)
+            else if (m != null && m.canEdit) Action(p, "Edit", { draftTitle = text?.title ?: m.title; draftBody = TextFieldValue(text?.markdown.orEmpty()); editing = true }, primary = true)
         }
         if (error != null && m == null) {
             val k = p.k
@@ -83,18 +111,35 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
             if (editing) {
                 Editor(p, draftTitle, { draftTitle = it }, "Untitled", 28f, 700, single = true)
                 Spacer(Modifier.height(12.dp))
-                Editor(p, draftBody, { draftBody = it }, "Write in Markdown. # heading, - list, [] to-do, > quote, ``` code", 15f, 400, single = false, mono = true, modifier = Modifier.heightIn(min = 320.dp))
+                MarkdownEditor(p, draftBody, { draftBody = it }, "Write in Markdown. Type / for blocks, @ to mention someone.", Modifier.heightIn(min = 320.dp))
                 Spacer(Modifier.height(10.dp))
-                Txt(p, "Saving replaces the page text. Tables and mentions made on the web are kept as Markdown.", 12f, dim = true, lh = 1.4f)
+                Txt(p, "Saving replaces the page text. Tables and mentions made on the web are kept as Markdown. Changes from other people appear after you save.", 12f, dim = true, lh = 1.4f)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (m.icon.isNotBlank()) Txt(p, m.icon, 34f)
                     Txt(p, m.title.ifBlank { "Untitled" }, if (p.k?.style == DesignStyle.DECK) 36f else 30f, 700, modifier = Modifier.weight(1f), lh = 1.1f, ls = -0.03f)
                 }
                 Txt(p, listOfNotNull(m.owner.name, "edited ${ago(m.updated)}", "${m.words} words", if (!m.canEdit) "view only" else null).joinToString(" · "), 13f, dim = true, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-                Body(p, text!!.markdown)
+                Body(p, text!!.markdown, api)
             }
             Spacer(Modifier.height(24.dp))
+        }
+        if (editing) {
+            val sq = draftBody.slashQuery()
+            val mq = draftBody.mentionQuery()
+            if (sq != null) SlashMenu(p, sq.second) { c ->
+                draftBody = draftBody.runSlash(sq.first, c)
+                when (c) { SlashCmd.IMAGE -> pickImage.launch("image/*"); SlashCmd.MENTION -> { draftBody = draftBody.insert("@"); picking = true }; else -> {} }
+            }
+            else if (mq != null || picking) MentionBar(api, p, mq?.second.orEmpty()) { who ->
+                val st = mq?.first ?: draftBody.selection.start
+                val en = draftBody.selection.start
+                val ins = "@${who.name} "
+                draftBody = TextFieldValue(draftBody.text.substring(0, st) + ins + draftBody.text.substring(en), TextRange(st + ins.length))
+                mentioned[who.sub] = who; picking = false
+            }
+            if (uploading) Txt(p, "Uploading picture…", 12.5f, dim = true, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            FormatBar(p, draftBody, { draftBody = it }, onImage = { if (!uploading) pickImage.launch("image/*") }, onMention = { draftBody = draftBody.let { v -> if (v.mentionQuery() == null) v.insert("@") else v }; picking = true })
         }
         if (!editing) Toolbar(p, m, onStar = { scope.launch { runCatching { api.star(id, !m.starred) }.fold({ tick++ }, ::fail) } }, onDialog = { dialog = it },
             onCopy = {
@@ -108,6 +153,7 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
 
     when (dialog) {
         "share" -> if (m != null) ShareDialog(api, p, m, onClose = { dialog = null; tick++ })
+        "publish" -> if (m != null) PublishDialog(api, p, m, onClose = { dialog = null; tick++ })
         "history" -> HistoryDialog(api, p, id) { dialog = null }
         "comments" -> CommentsDialog(api, p, id) { dialog = null }
         "icon" -> if (m != null) IconDialog(p, m.icon, { dialog = null }) { ic -> dialog = null; scope.launch { runCatching { api.setIcon(id, ic) }.fold({ tick++ }, ::fail) } }
@@ -152,6 +198,7 @@ private fun Toolbar(p: Pal, m: PageMeta, onStar: () -> Unit, onDialog: (String) 
         Action(p, if (m.starred) "Starred" else "Star", onStar)
         Action(p, "Comments", { onDialog("comments") })
         Action(p, "Share", { onDialog("share") })
+        if (m.isOwner) Action(p, "Publish", { onDialog("publish") })
         Action(p, "History", { onDialog("history") })
         if (m.canEdit) Action(p, "Sub-page", onNew)
         if (m.isOwner) Action(p, "Icon", { onDialog("icon") })
@@ -162,7 +209,7 @@ private fun Toolbar(p: Pal, m: PageMeta, onStar: () -> Unit, onDialog: (String) 
 }
 
 @Composable
-private fun Body(p: Pal, md: String) {
+private fun Body(p: Pal, md: String, api: DocsApi) {
     val blocks = remember(md) { parseBlocks(md) }
     val link = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.primary else p.action.let { if (p.k.style == DesignStyle.DECK) p.k.t.ink else it }
     val codeBg = p.fg.copy(alpha = .10f)
@@ -181,8 +228,10 @@ private fun Body(p: Pal, md: String) {
                 }
                 is Block.Quote -> Row(Modifier.height(IntrinsicSize.Min)) { Box(Modifier.width(3.dp).fillMaxHeight().background(p.action)); Spacer(Modifier.width(12.dp)); Txt2(p, ann(b.text), 15.5f, 400, dim = true) }
                 is Block.Code -> Box(Modifier.fillMaxWidth().then(if (p.k?.style == DesignStyle.SHELL) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(p.surface)).horizontalScroll(rememberScrollState()).padding(14.dp)) {
-                    DText(b.text, 13f, p.fg, family = p.mono, lh = 1.45f)
+                    val hl = remember(b.text, b.lang, p.fg, p.bg) { highlightCode(b.text, b.lang, codeColors(p)) }
+                    androidx.compose.material3.Text(hl, color = p.fg, style = TextStyle(fontFamily = p.mono, fontSize = 13.sp, lineHeight = 19.sp))
                 }
+                is Block.Image -> PageImage(api, p, b)
                 is Block.Table -> Column(Modifier.horizontalScroll(rememberScrollState()).then(if (p.k?.style == DesignStyle.SHELL) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(p.surface))) {
                     b.rows.forEachIndexed { i, r -> Row { r.forEach { c -> DText(c, 13.5f, p.fg, Modifier.widthIn(min = 90.dp, max = 220.dp).padding(horizontal = 12.dp, vertical = 8.dp), weight = if (i == 0) 700 else 400, family = p.family) } } }
                 }
