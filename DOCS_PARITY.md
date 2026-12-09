@@ -26,3 +26,4 @@ Source: `devh-in/docs` (README, `server/src/*`, `web/src/*`). Reached through th
 - [x] Admin screens for org admins: usage per person, audit log with paging
 - [ ] Live co-editing, cursors and avatars (Yjs websocket `/ws/docs/{id}`): needs a Yjs CRDT on Android; the app still polls every 20 s and saves whole-page replacements
 - [ ] Restore a version: the server only stores Yjs state per version (no Markdown), so restoring needs the same Yjs support; the list is shown, restore is done on the web
+- [x] Editing lock: the app listens to the page's live room (awareness only) and stays read-only while anyone else has it open on the web

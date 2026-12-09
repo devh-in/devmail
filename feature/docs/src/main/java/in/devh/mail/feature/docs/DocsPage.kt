@@ -69,6 +69,17 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
     LaunchedEffect(id, tick) {
         runCatching { meta = api.meta(id); text = api.markdown(id); error = null }.onFailure { error = it.message }
     }
+    // Who else has the page open on the web. While anyone does, the app stays read-only so a whole-page save can't overwrite them.
+    var others by remember(id) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(id) {
+        val me = runCatching { api.session.me().sub }.getOrDefault("")
+        while (true) {
+            runCatching { api.presence(id, me).collect { others = it } }
+            others = emptyList()
+            kotlinx.coroutines.delay(4000)
+        }
+    }
+    val locked = others.isNotEmpty()
     // Edits from other people show up while reading.
     LaunchedEffect(id, editing) {
         while (!editing) { kotlinx.coroutines.delay(20_000); if (!editing) runCatching { text = api.markdown(id); meta = api.meta(id) } }
@@ -91,8 +102,8 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
                     }.fold({ editing = false; mentioned.clear(); tick++ }, ::fail)
                     saving = false
                 }
-            }, primary = true, enabled = !saving)
-            else if (m != null && m.canEdit) Action(p, "Edit", { draftTitle = text?.title ?: m.title; draftBody = TextFieldValue(text?.markdown.orEmpty()); editing = true }, primary = true)
+            }, primary = true, enabled = !saving && !locked)
+            else if (m != null && m.canEdit) Action(p, if (locked) "Locked" else "Edit", { draftTitle = text?.title ?: m.title; draftBody = TextFieldValue(text?.markdown.orEmpty()); editing = true }, primary = !locked, enabled = !locked)
         }
         if (error != null && m == null) {
             val k = p.k
@@ -104,6 +115,7 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
         }
         if (m == null || text == null) { val k = p.k; if (k != null) DesignLoading(k, "Opening") else Box(Modifier.fillMaxSize(), Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }; return@Column }
 
+        if (locked) Txt(p, others.joinToString(", ").let { n -> if (editing) "$n opened this page. Saving is paused so their changes aren't overwritten." else "$n has this page open. Editing in the app is off until they leave." }, 13f, 600, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), lh = 1.4f)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             if (m.path.size > 1 && !editing) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 m.path.dropLast(1).forEach { c -> DText((c.icon.ifBlank { "" } + " " + c.title.ifBlank { "Untitled" }).trim() + (if (shell) " /" else " ›"), 13f, p.dim, Modifier.press({ onOpen(c.id) }).padding(vertical = 4.dp), family = p.family, maxLines = 1) }

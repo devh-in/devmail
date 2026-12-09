@@ -73,7 +73,7 @@ internal fun Header(p: Pal, title: String, onBack: (() -> Unit)?, trailing: @Com
     if (k != null) DesignHeader(k, title, onBack, trailing)
     else Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
-            androidx.compose.material3.IconButton(onClick = onBack) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            androidx.compose.material3.IconButton(onClick = onBack) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onBackground) }
             Spacer(Modifier.width(4.dp))
         }
         `in`.devh.mail.ui.components.OverprintText(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))

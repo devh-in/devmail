@@ -4,7 +4,14 @@ import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import okhttp3.Authenticator
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -217,5 +224,46 @@ class DocsApi(val session: DevhSession) {
                 it.optString("action"), it.optString("target").takeIf { s -> s.isNotEmpty() && !it.isNull("target") },
                 it.optJSONObject("data")?.toString(), it.optString("at"))
         }.orEmpty(), if (j.isNull("next")) null else j.optLong("next"))
+    }
+
+    /**
+     * Who else has the page open right now, by listening to the live-editing room's awareness messages only.
+     * Never sends anything, so the app doesn't show up as a participant. Emits the names of people other than [meSub];
+     * completes when the connection drops (the caller reconnects).
+     */
+    fun presence(id: String, meSub: String): Flow<List<String>> = callbackFlow {
+        val users = HashMap<Long, Pair<String, String>>() // awareness client id -> (sub, name)
+        val ws = http.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+            .newWebSocket(Request.Builder().url("$DOCS_BASE/ws/docs/${enc(id)}").build(), object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    if (parseAwareness(bytes.toByteArray(), users)) {
+                        trySend(users.values.filter { it.first != meSub }.map { it.second.ifBlank { it.first } }.distinct())
+                    }
+                }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { close() }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { close(t) }
+            })
+        awaitClose { ws.cancel() }
+    }
+
+    /** y-protocols message: varuint type (1 = awareness), then a byte array holding count and (client, clock, json) entries. */
+    private fun parseAwareness(b: ByteArray, users: MutableMap<Long, Pair<String, String>>): Boolean {
+        var i = 0
+        fun vu(): Long { var n = 0L; var sh = 0; while (true) { val x = b[i++].toInt() and 0xff; n = n or ((x and 0x7f).toLong() shl sh); if (x < 0x80) return n; sh += 7 } }
+        return runCatching {
+            if (vu() != 1L) return false
+            vu() // byte length of the update
+            val count = vu()
+            var changed = false
+            repeat(count.toInt()) {
+                val client = vu(); vu()
+                val len = vu().toInt()
+                val json = String(b, i, len, Charsets.UTF_8); i += len
+                val u = if (json == "null") null else JSONObject(json).optJSONObject("user")
+                if (u == null) { if (users.remove(client) != null) changed = true }
+                else { users[client] = u.optString("sub") to u.optString("name"); changed = true }
+            }
+            changed
+        }.getOrDefault(false)
     }
 }
