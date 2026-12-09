@@ -23,7 +23,7 @@ import org.json.JSONObject
  */
 object PushNotifications {
     private const val TAG = "PushNotifications"
-    private const val NOTIFICATION_ID = 0x504E // all push notifications share this id; the tag tells them apart
+    const val NOTIFICATION_ID = 0x504E // all push notifications share this id; the tag tells them apart
     private const val OTP_TIMEOUT_MS = 10 * 60 * 1000L
 
     /** One channel per category, so each can be muted on its own in system settings. */

@@ -34,7 +34,16 @@ data class Member(val id: String, val kind: String, val sub: String?, val email:
 data class Meeting(val id: String, val title: String, val startsAt: String, val durationMin: Int, val notes: String, val cancelled: Boolean)
 data class CallLog(val id: String, val started: String, val ended: String?, val peak: Int, val participants: List<String>)
 data class RoomDetail(val summary: RoomSummary, val url: String, val members: List<Member>, val meetings: List<Meeting>, val calls: List<CallLog>)
-data class JoinInfo(val roomId: String, val code: String, val title: String, val you: String, val host: Boolean, val live: Int)
+data class JoinInfo(
+    val roomId: String, val code: String, val title: String, val you: String, val host: Boolean, val live: Int,
+    /** "direct" (a two-person chat), "group" (a chat group) or "room" (a Meet room). */
+    val kind: String = "room", val chat: String? = null, val peerName: String? = null,
+)
+data class RingCallee(val sub: String, val name: String, val state: String)
+data class RingInfo(
+    val id: String, val roomId: String, val code: String, val title: String, val byName: String, val bySub: String,
+    val video: Boolean, val direct: Boolean, val chat: String?, val expires: Long, val to: List<RingCallee>,
+)
 data class OrgMember(val sub: String, val email: String, val name: String)
 
 /** In-memory guest cookie (room-scoped) for /j/ links. */
@@ -149,6 +158,17 @@ class CallsApi(val session: DevhSession) {
             you.optString("name"), you.optBoolean("host"), j.optInt("live"))
     }
 
+    /** People across devh to invite or call: by name or email. */
+    suspend fun people(q: String): List<OrgMember> = JSONArray(call("GET", "/api/people?q=${enc(q)}")).objects()
+        .map { OrgMember(it.optString("sub"), it.optString("email"), it.optString("name").ifBlank { it.optString("email") }) }
+
+    /** Ring people into a room's call (subs or email addresses). Hosts may ring people who aren't members yet. */
+    suspend fun ring(roomId: String, who: List<String>, video: Boolean) {
+        call("POST", "/api/rooms/${enc(roomId)}/ring", JSONObject().put("who", JSONArray(who)).put("video", video))
+    }
+    suspend fun cancelRing(id: String) { call("DELETE", "/api/rings/${enc(id)}") }
+    suspend fun answerRing(id: String, accept: Boolean) { call("POST", "/api/rings/${enc(id)}/answer", JSONObject().put("accept", accept)) }
+
     // Guests: the /j/{code}#{pin} link. Sets a room-scoped cookie that the websocket reuses.
     suspend fun guestEnter(code: String, pin: String): JoinInfo {
         call("POST", "/api/guest/${enc(code)}", JSONObject().put("pin", pin)) { header("X-Devh-Client", "android") }
@@ -164,6 +184,19 @@ class CallsApi(val session: DevhSession) {
     }
 
     // ── parsing ──
+    companion object {
+        fun ringOf(o: JSONObject): RingInfo {
+            val by = o.optJSONObject("by") ?: JSONObject()
+            return RingInfo(
+                o.optString("id"), o.optString("room"), o.optString("code"), o.optString("title"),
+                by.optString("name"), by.optString("sub"), o.optBoolean("video"), o.optBoolean("direct"),
+                o.optString("chat").takeIf { it.isNotBlank() && it != "null" },
+                runCatching { java.time.OffsetDateTime.parse(o.optString("expires")).toInstant().toEpochMilli() }.getOrDefault(0L),
+                (o.optJSONArray("to")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList())
+                    .map { RingCallee(it.optString("sub"), it.optString("name"), it.optString("state")) }
+            )
+        }
+    }
     private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }
 
     private fun summary(o: JSONObject): RoomSummary {

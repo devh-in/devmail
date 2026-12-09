@@ -1,0 +1,121 @@
+package `in`.devh.mail.feature.chat
+
+import `in`.devh.mail.feature.calls.CHAT_BASE
+import `in`.devh.mail.feature.calls.DevhSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.OffsetDateTime
+import java.util.concurrent.TimeUnit
+
+class ChatApiException(val status: Int, val code: String) : Exception(
+    when (code) {
+        "not_found" -> "Not found"
+        "calls_unavailable" -> "Calls are unavailable right now"
+        else -> code.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+)
+
+data class ChatMember(val sub: String, val email: String, val name: String, val role: String, val lastRead: Long)
+data class LastMsg(val id: Long, val sender: String, val senderName: String, val body: String, val created: Long, val deleted: Boolean, val kind: String)
+data class Conv(
+    val id: String, val kind: String, val name: String, val topic: String, val members: List<ChatMember>,
+    val last: LastMsg?, val lastAt: Long, val unread: Int, val lastRead: Long, val muted: Boolean, val role: String?, val link: String?,
+)
+data class Reaction(val emoji: String, val subs: List<String>, val names: List<String>)
+data class ReplyRef(val id: Long, val senderName: String, val body: String, val deleted: Boolean)
+data class Msg(
+    val id: Long, val conv: String, val sender: String, val senderName: String, val kind: String, val body: String,
+    val replyTo: ReplyRef?, val edited: Boolean, val deleted: Boolean, val created: Long, val reactions: List<Reaction>,
+)
+data class CallBody(val state: String, val video: Boolean, val direct: Boolean, val code: String, val ring: String?, val bySub: String, val byName: String, val seconds: Long)
+data class Person(val sub: String, val email: String, val name: String)
+
+internal fun time(s: String?): Long = s?.takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: 0L
+private fun JSONArray?.objects() = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+private fun JSONObject.str(k: String) = optString(k).takeIf { it.isNotEmpty() && it != "null" }
+
+fun Msg.call(): CallBody? = if (kind != "call") null else runCatching {
+    val o = JSONObject(body); val by = o.optJSONObject("by") ?: JSONObject()
+    CallBody(o.optString("state"), o.optBoolean("video"), o.optBoolean("direct"), o.optString("code"), o.str("ring"), by.optString("sub"), by.optString("name"), o.optLong("seconds"))
+}.getOrNull()
+
+/** devh Chat's REST API, with the account's devh token. */
+class ChatApi(val session: DevhSession) {
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer " + runBlocking { session.accessToken() }).build())
+        }
+        .authenticator(Authenticator { _, response ->
+            if (response.priorResponse != null) return@Authenticator null
+            val stale = response.request.header("Authorization")?.removePrefix("Bearer ")
+            val fresh = runCatching { runBlocking { session.refreshAfterUnauthorized(stale) } }.getOrNull() ?: return@Authenticator null
+            response.request.newBuilder().header("Authorization", "Bearer $fresh").build()
+        })
+        .build()
+
+    private suspend fun call(method: String, path: String, body: JSONObject? = null): String = withContext(Dispatchers.IO) {
+        val rb = Request.Builder().url(CHAT_BASE + path)
+        val json = "application/json".toMediaType()
+        when (method) {
+            "GET" -> rb.get()
+            "DELETE" -> rb.delete()
+            else -> rb.method(method, (body?.toString() ?: "{}").toRequestBody(json))
+        }
+        http.newCall(rb.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw ChatApiException(r.code, runCatching { JSONObject(text).optString("error") }.getOrDefault("").ifBlank { "http_${r.code}" })
+            text
+        }
+    }
+
+    suspend fun convs(): List<Conv> = JSONArray(call("GET", "/api/convs")).objects().map(::convOf)
+    suspend fun conv(id: String): Conv = convOf(JSONObject(call("GET", "/api/convs/$id")))
+    suspend fun messages(id: String, before: Long? = null, limit: Int = 50): Pair<List<Msg>, Boolean> {
+        val o = JSONObject(call("GET", "/api/convs/$id/messages?limit=$limit" + (before?.let { "&before=$it" } ?: "")))
+        return o.optJSONArray("messages").objects().map(::msgOf) to o.optBoolean("more")
+    }
+    suspend fun send(id: String, body: String, replyTo: Long?): Msg =
+        msgOf(JSONObject(call("POST", "/api/convs/$id/messages", JSONObject().put("body", body).apply { replyTo?.let { put("reply_to", it) } })))
+    suspend fun edit(mid: Long, body: String) { call("PATCH", "/api/messages/$mid", JSONObject().put("body", body)) }
+    suspend fun delete(mid: Long) { call("DELETE", "/api/messages/$mid") }
+    suspend fun react(mid: Long, emoji: String) { call("POST", "/api/messages/$mid/reactions", JSONObject().put("emoji", emoji)) }
+    suspend fun read(id: String, mid: Long) { call("POST", "/api/convs/$id/read", JSONObject().put("id", mid)) }
+    suspend fun dm(who: String): Conv = convOf(JSONObject(call("POST", "/api/dms", JSONObject().put("who", who))))
+    suspend fun createGroup(name: String, members: List<String>): Conv =
+        convOf(JSONObject(call("POST", "/api/convs", JSONObject().put("name", name).put("members", JSONArray(members)))))
+    suspend fun people(q: String): List<Person> = JSONArray(call("GET", "/api/people?q=${java.net.URLEncoder.encode(q, "UTF-8")}")).objects()
+        .map { Person(it.optString("sub"), it.optString("email"), it.optString("name").ifBlank { it.optString("email") }) }
+    suspend fun leave(id: String, sub: String) { call("DELETE", "/api/convs/$id/members/$sub") }
+    suspend fun mute(id: String, muted: Boolean) { call("PATCH", "/api/convs/$id/me", JSONObject().put("muted", muted)) }
+
+    companion object {
+        fun convOf(o: JSONObject) = Conv(
+            id = o.optString("id"), kind = o.optString("kind"), name = o.optString("name"), topic = o.optString("topic"),
+            members = o.optJSONArray("members").objects().map { ChatMember(it.optString("sub"), it.optString("email"), it.optString("name").ifBlank { it.optString("email") }, it.optString("role"), it.optLong("last_read")) },
+            last = o.optJSONObject("last")?.let { LastMsg(it.optLong("id"), it.optString("sender"), it.optString("sender_name"), it.optString("body"), time(it.optString("created")), it.optBoolean("deleted"), it.optString("kind", "text")) },
+            lastAt = time(o.optString("last_at")).takeIf { it > 0 } ?: time(o.optString("created")),
+            unread = o.optInt("unread"), lastRead = o.optLong("last_read"), muted = o.optBoolean("muted"),
+            role = o.str("role"), link = o.str("link"),
+        )
+        fun msgOf(o: JSONObject) = Msg(
+            id = o.optLong("id"), conv = o.optString("conv"), sender = o.optString("sender"), senderName = o.optString("sender_name"),
+            kind = o.optString("kind", "text"), body = o.optString("body"),
+            replyTo = o.optJSONObject("reply_to")?.let { ReplyRef(it.optLong("id"), it.optString("sender_name"), it.optString("body"), it.optBoolean("deleted")) },
+            edited = o.str("edited") != null, deleted = o.optBoolean("deleted"), created = time(o.optString("created")),
+            reactions = o.optJSONArray("reactions").objects().map { r ->
+                Reaction(r.optString("emoji"), r.optJSONArray("subs")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                    r.optJSONArray("names")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList())
+            },
+        )
+    }
+}

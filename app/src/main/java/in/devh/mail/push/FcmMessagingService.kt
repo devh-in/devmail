@@ -43,13 +43,18 @@ class FcmMessagingService : FirebaseMessagingService() {
 
         // dismiss="1": cancel the notification with this id, show nothing.
         if (data["dismiss"] == "1") {
-            data["id"]?.takeIf { it.isNotBlank() }?.let { PushNotifications.dismiss(applicationContext, it) }
+            data["id"]?.takeIf { it.isNotBlank() }?.let { IncomingCalls.stop(applicationContext, it) }
             return
         }
 
         when {
             // A sign-in code: show it now with a Copy button; it expires after 10 minutes.
             type == "mail.otp" -> PushNotifications.show(applicationContext, data)
+            // Someone is calling: ring like a phone call.
+            type == "call.ring" -> IncomingCalls.ring(applicationContext, data)
+            type == "call.missed" -> IncomingCalls.missed(applicationContext, data)
+            // Chat: skip it while that conversation is open on screen.
+            type == "chat.message" -> if (`in`.devh.mail.feature.chat.ChatState.openConv.value != data["conv"]) IncomingCalls.chat(applicationContext, data)
             // New mail or a reply: sync, and the sync posts our own mail notification
             // (with reply, archive and the rest), so it isn't shown twice.
             type.startsWith("mail.") || (type.isEmpty() && data["category"].let { it == null || it == "mail" }) -> syncAccounts(data["account"] ?: data["email"])

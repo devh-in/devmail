@@ -73,6 +73,7 @@ data class InboxNavActions(
     val onScheduledClick: () -> Unit = {},
     val onNavigateToImapSetup: (String?, String?) -> Unit = { _, _ -> },
     val onCalls: () -> Unit = {},
+    val onChat: () -> Unit = {},
     val onJoinMeeting: (String) -> Unit = {}
 )
 
@@ -250,6 +251,7 @@ fun InboxScreen(
                             onToggleAttachments = { viewModel.updateSearch(searchFilters.copy(hasAttachments = !searchFilters.hasAttachments)) },
                             onCompose = { navActions.onCompose() },
                             onMeet = { navActions.onCalls() },
+                            onChat = { navActions.onChat() },
                             onSettings = { navActions.onSettings() },
                             onProfile = { activeModal = ModalType.PROFILE },
                             onRefresh = { viewModel.refresh() },
@@ -902,7 +904,8 @@ fun InboxScreen(
                     onSettings = { activeModal = null; navActions.onSettings() },
                     onNavigateToImapSetup = navActions.onNavigateToImapSetup,
                     onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) },
-                    onCalls = { activeModal = null; navActions.onCalls() }
+                    onCalls = { activeModal = null; navActions.onCalls() },
+                    onChat = { activeModal = null; navActions.onChat() }
                 ),
                 unifiedInboxEnabled = unifiedInboxEnabled
             )
@@ -1274,6 +1277,7 @@ private fun BottomFabArea(
         },
         onMail = { viewModel.switchTab(InboxTab.INBOX) },
         onMeet = navActions.onCalls,
+        onChat = navActions.onChat,
         onSettings = navActions.onSettings,
         modifier = Modifier.fillMaxWidth()
     )

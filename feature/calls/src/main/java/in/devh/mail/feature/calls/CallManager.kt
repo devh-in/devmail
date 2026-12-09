@@ -26,15 +26,42 @@ object CallDeepLinks {
     fun isCallLink(url: String?) = url != null && Regex("""^https://calls\.devh\.in/[cj]/[A-Za-z0-9-]+""").containsMatchIn(url)
 }
 
+/** How a call ended, for the short "Call ended" screen. */
+data class CallEnded(val title: String, val message: String, val direct: Boolean, val chatConv: String?, val seconds: Long, val show: Boolean)
+
+/**
+ * A call to join without the lobby: answering a ring, or calling from a chat.
+ * [account] is the mail address of the account to use (null: the active one).
+ */
+data class JoinRequest(
+    val code: String, val title: String = "", val video: Boolean = false, val account: String? = null,
+    /** Answer this ring when joining. */
+    val ring: String? = null,
+    /** Place a call in this chat conversation (the server makes the room and rings people). */
+    val chatConv: String? = null,
+)
+
+/** Finds the devh session of the account with this mail address (null: the active account). */
+fun interface DevhSessions { suspend fun of(email: String?): DevhSession? }
+
 /** The one call in progress (if any) plus picture-in-picture state, shared by UI and service. */
 object CallManager {
     private val _active = MutableStateFlow<CallClient?>(null)
     val active: StateFlow<CallClient?> = _active
     val inPip = MutableStateFlow(false)
+    /** The call fills the screen (true) or floats in a small window over the app (false). */
+    val expanded = MutableStateFlow(false)
+    val ended = MutableStateFlow<CallEnded?>(null)
+    /** Calls waiting to be joined by the app's call host (asks for permissions first). */
+    val requests = MutableStateFlow<JoinRequest?>(null)
+    /** Set by the app: how to get a devh session for an account. */
+    @Volatile var sessions: DevhSessions? = null
 
     fun begin(context: Context, client: CallClient, micOn: Boolean, camOn: Boolean) {
-        _active.value?.leave()
+        _active.value?.let { end(context) }
+        ended.value = null
         _active.value = client
+        expanded.value = true
         client.start(micOn, camOn)
         CallService.start(context, camOn)
     }
@@ -42,11 +69,31 @@ object CallManager {
     fun end(context: Context) {
         val c = _active.value ?: return
         _active.value = null
-        c.leave()
+        val st = c.state.value
+        if (st.phase == Phase.In || st.phase == Phase.Connecting || st.phase == Phase.Waiting) c.leave()
+        val after = c.state.value
+        ended.value = CallEnded(
+            title = after.title.ifBlank { c.peerName ?: "Call" },
+            message = after.endReason.ifBlank {
+                when (after.phase) {
+                    Phase.Kicked -> "You were removed from the call"
+                    Phase.Replaced -> "You joined from another device"
+                    Phase.Denied, Phase.Error -> after.error.ifBlank { "Something went wrong" }
+                    else -> if (c.isDirect) "Call ended" else "You left the call"
+                }
+            },
+            direct = c.isDirect, chatConv = c.chatConv,
+            seconds = if (after.hadPeer) (System.currentTimeMillis() - after.startedAt) / 1000 else 0,
+            show = expanded.value || after.phase == Phase.Denied || after.phase == Phase.Error || after.phase == Phase.Kicked,
+        )
         c.media.release()
         CallService.stop(context)
         inPip.value = false
+        expanded.value = false
     }
+
+    /** Ask the app to join (or place) a call without the lobby. */
+    fun request(r: JoinRequest) { requests.value = r }
 
     val isInCall get() = _active.value != null
 }
@@ -74,7 +121,7 @@ class CallService : Service() {
                 val client = CallManager.active.value ?: run { stopSelf(); return@launch }
                 client.state.collect { st ->
                     getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(client, st.title, st.local.mic, st.peers.size + 1))
-                    if (st.phase != Phase.In && st.phase != Phase.Connecting) { CallManager.end(this@CallService); stopSelf() }
+                    if (!st.phase.live) { CallManager.end(this@CallService); stopSelf() }
                 }
             }
         }

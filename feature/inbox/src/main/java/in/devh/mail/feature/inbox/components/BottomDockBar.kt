@@ -46,6 +46,7 @@ internal fun MailNavigation(
     onMail: () -> Unit,
     onMeet: () -> Unit,
     onSettings: () -> Unit,
+    onChat: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -92,6 +93,7 @@ internal fun MailNavigation(
         }
         ShortNavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
             ShortNavigationBarItem(selected = true, onClick = onMail, icon = { Icon(Icons.Rounded.Mail, null) }, label = { Text("Mail") })
+            ShortNavigationBarItem(selected = false, onClick = onChat, icon = { Icon(Icons.Rounded.Chat, null) }, label = { Text("Chat") })
             ShortNavigationBarItem(selected = false, onClick = onMeet, icon = { Icon(Icons.Rounded.Videocam, null) }, label = { Text("Meet") })
             ShortNavigationBarItem(selected = false, onClick = onSettings, icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
         }

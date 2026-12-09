@@ -41,7 +41,7 @@ internal fun DayInbox(t: DesignTokens, model: DesignInboxModel, actions: DesignI
             }
             Box {
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, t.line, RoundedCornerShape(20.dp)).press({ more = true }, "Folders").padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { DText("${model.tabTitle} ▾", 14f, t.ink, family = f) }
-                FolderMenu(more, { more = false }, model, actions, listOf("Meet" to actions.onMeet, "Settings" to actions.onSettings, "Account" to actions.onProfile))
+                FolderMenu(more, { more = false }, model, actions, listOf("Chat" to actions.onChat, "Meet" to actions.onMeet, "Settings" to actions.onSettings, "Account" to actions.onProfile))
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

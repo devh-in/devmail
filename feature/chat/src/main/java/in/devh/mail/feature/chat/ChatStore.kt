@@ -1,0 +1,245 @@
+package `in`.devh.mail.feature.chat
+
+import `in`.devh.mail.feature.calls.DevhSession
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+
+/** App-wide chat state that other parts (push) look at. */
+object ChatState {
+    /** The conversation on screen right now: its pushes aren't shown. */
+    val openConv = MutableStateFlow<String?>(null)
+    /** A conversation to open (from a notification or a link). */
+    val pendingOpen = MutableStateFlow<String?>(null)
+    /** Unread conversations, for badges. */
+    val unread = MutableStateFlow(0)
+}
+
+data class Typing(val name: String, val until: Long)
+
+/**
+ * One account's chat: conversations, loaded messages, who's typing and online, kept live
+ * over devh Chat's websocket while anything is watching.
+ */
+class ChatStore private constructor(val api: ChatApi) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _convs = MutableStateFlow<List<Conv>?>(null)
+    val convs: StateFlow<List<Conv>?> = _convs
+    private val _messages = MutableStateFlow<Map<String, List<Msg>>>(emptyMap())
+    val messages: StateFlow<Map<String, List<Msg>>> = _messages
+    private val _more = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val more: StateFlow<Map<String, Boolean>> = _more
+    private val _typing = MutableStateFlow<Map<String, Map<String, Typing>>>(emptyMap())
+    val typing: StateFlow<Map<String, Map<String, Typing>>> = _typing
+    private val _online = MutableStateFlow<Set<String>>(emptySet())
+    val online: StateFlow<Set<String>> = _online
+    private val _connected = MutableStateFlow(false)
+    val connected: StateFlow<Boolean> = _connected
+    val error = MutableStateFlow<String?>(null)
+
+    var me: String = api.session.cachedUser?.sub.orEmpty(); private set
+    private var ws: WebSocket? = null
+    private var users = 0
+    private var retry = 1000L
+    private var lastTyping = 0L
+
+    // ── lifecycle ──
+
+    /** Something on screen wants live chat. Pair with [release]. */
+    @Synchronized fun acquire() {
+        users++
+        if (users == 1) { connect(); scope.launch { refresh() } }
+    }
+
+    @Synchronized fun release() {
+        users--
+        if (users <= 0) { users = 0; ws?.close(1000, null); ws = null; _connected.value = false }
+    }
+
+    suspend fun refresh() {
+        if (me.isEmpty()) me = runCatching { api.session.me().sub }.getOrDefault("")
+        runCatching { api.convs() }.fold({ setConvs(it); error.value = null }, { error.value = it.message })
+    }
+
+    private fun setConvs(list: List<Conv>) {
+        val sorted = list.filter { it.kind != "thread" || it.unread > 0 || it.last != null }.sortedByDescending { it.last?.created ?: it.lastAt }
+        _convs.value = sorted
+        ChatState.unread.value = sorted.count { it.unread > 0 && !it.muted }
+    }
+
+    private fun connect() {
+        if (ws != null) return
+        scope.launch {
+            val token = runCatching { api.session.accessToken() }.getOrNull() ?: run { later(); return@launch }
+            val req = Request.Builder().url("wss://chat.devh.in/ws").header("Authorization", "Bearer $token").build()
+            ws = api.http.newWebSocket(req, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) { retry = 1000; _connected.value = true; scope.launch { refresh() } }
+                override fun onMessage(webSocket: WebSocket, text: String) { runCatching { onEvent(JSONObject(text)) } }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { dropped(webSocket) }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { dropped(webSocket) }
+            })
+        }
+    }
+
+    private fun dropped(s: WebSocket) {
+        if (ws !== s) return
+        ws = null; _connected.value = false
+        later()
+    }
+
+    private fun later() {
+        if (users <= 0) return
+        scope.launch { delay(retry); retry = (retry * 2).coerceAtMost(20_000); if (users > 0) connect() }
+    }
+
+    // ── events ──
+
+    private fun onEvent(e: JSONObject) {
+        when (e.optString("type")) {
+            "hello" -> _online.value = e.optJSONArray("online")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
+            "presence" -> _online.update { if (e.optBoolean("online")) it + e.optString("sub") else it - e.optString("sub") }
+            "message" -> {
+                val m = ChatApi.msgOf(e.getJSONObject("message"))
+                upsert(m)
+                clearTyping(m.conv, m.sender)
+                val list = _convs.value ?: return
+                val c = list.firstOrNull { it.id == m.conv }
+                if (c == null) { scope.launch { refresh() }; return }
+                val mine = m.sender == me
+                val open = ChatState.openConv.value == m.conv
+                setConvs(list.map { if (it.id == m.conv) it.copy(last = m.toLast(), lastAt = m.created, unread = if (mine || open) it.unread else it.unread + if (m.countsUnread()) 1 else 0) else it })
+            }
+            "message.update" -> {
+                val m = ChatApi.msgOf(e.getJSONObject("message"))
+                upsert(m)
+                _convs.value?.let { list -> setConvs(list.map { if (it.id == m.conv && it.last?.id == m.id) it.copy(last = m.toLast()) else it }) }
+            }
+            "conv" -> {
+                val c = ChatApi.convOf(e.getJSONObject("conv"))
+                setConvs((_convs.value ?: emptyList()).filter { it.id != c.id } + c)
+            }
+            "conv.remove" -> setConvs((_convs.value ?: emptyList()).filter { it.id != e.optString("id") })
+            "read" -> {
+                val conv = e.optString("conv"); val sub = e.optString("sub"); val id = e.optLong("id")
+                _convs.value?.let { list ->
+                    setConvs(list.map { c ->
+                        if (c.id != conv) c
+                        else c.copy(
+                            members = c.members.map { if (it.sub == sub) it.copy(lastRead = maxOf(it.lastRead, id)) else it },
+                            unread = if (sub == me) 0 else c.unread, lastRead = if (sub == me) maxOf(c.lastRead, id) else c.lastRead,
+                        )
+                    })
+                }
+            }
+            "typing" -> {
+                val conv = e.optString("conv"); val sub = e.optString("sub")
+                _typing.update { t -> t + (conv to ((t[conv] ?: emptyMap()) + (sub to Typing(e.optString("name"), System.currentTimeMillis() + 4000)))) }
+                scope.launch { delay(4200); _typing.update { t -> t + (conv to (t[conv] ?: emptyMap()).filterValues { it.until > System.currentTimeMillis() }) } }
+            }
+        }
+    }
+
+    private fun clearTyping(conv: String, sub: String) = _typing.update { t -> t + (conv to ((t[conv] ?: emptyMap()) - sub)) }
+
+    private fun Msg.toLast() = LastMsg(id, sender, senderName, if (deleted) "" else body.take(160), created, deleted, kind)
+    private fun Msg.countsUnread() = kind == "text" || (kind == "call" && call()?.state == "missed")
+
+    private fun upsert(m: Msg) = _messages.update { all ->
+        val cur = all[m.conv] ?: return@update all
+        val next = if (cur.any { it.id == m.id }) cur.map { if (it.id == m.id) m else it } else (cur + m).sortedBy { it.id }
+        all + (m.conv to next)
+    }
+
+    // ── actions ──
+
+    suspend fun load(conv: String) {
+        runCatching { api.messages(conv) }.onSuccess { (list, more) ->
+            _messages.update { it + (conv to list.sortedBy { m -> m.id }) }
+            _more.update { it + (conv to more) }
+        }.onFailure { error.value = it.message }
+    }
+
+    suspend fun loadOlder(conv: String) {
+        val first = _messages.value[conv]?.firstOrNull()?.id ?: return
+        if (_more.value[conv] != true) return
+        runCatching { api.messages(conv, before = first) }.onSuccess { (list, more) ->
+            _messages.update { all -> all + (conv to (list + (all[conv] ?: emptyList())).distinctBy { it.id }.sortedBy { it.id }) }
+            _more.update { it + (conv to more) }
+        }
+    }
+
+    suspend fun send(conv: String, text: String, replyTo: Long?) {
+        val m = api.send(conv, text, replyTo)
+        upsert(m)
+        _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
+    }
+
+    fun markRead(conv: String) {
+        val last = _messages.value[conv]?.lastOrNull()?.id ?: return
+        val c = _convs.value?.firstOrNull { it.id == conv }
+        if (c != null && c.lastRead >= last && c.unread == 0) return
+        _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(unread = 0, lastRead = last) else it }) }
+        scope.launch { runCatching { api.read(conv, last) } }
+    }
+
+    fun typing(conv: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastTyping < 2500) return
+        lastTyping = now
+        ws?.send(JSONObject().put("type", "typing").put("conv", conv).toString())
+    }
+
+    fun upsertConv(c: Conv) = setConvs((_convs.value ?: emptyList()).filter { it.id != c.id } + c)
+
+    companion object {
+        private val stores = HashMap<String, ChatStore>()
+        @Synchronized fun of(session: DevhSession): ChatStore = stores.getOrPut(session.accountKey) { ChatStore(ChatApi(session)) }
+    }
+}
+
+/** What a conversation is called from where I stand: the other person in a DM. */
+fun Conv.title(me: String): String = when {
+    kind == "dm" -> members.firstOrNull { it.sub != me }?.name ?: name.ifBlank { "Direct message" }
+    else -> name.ifBlank { members.filter { it.sub != me }.joinToString(", ") { it.name.substringBefore(' ') }.ifBlank { "Group" } }
+}
+
+fun Conv.other(me: String): ChatMember? = if (kind == "dm") members.firstOrNull { it.sub != me } else null
+
+fun callText(c: CallBody, mine: Boolean): String {
+    val kind = if (c.video) "video call" else "voice call"
+    val Kind = if (c.video) "Video call" else "Voice call"
+    return when (c.state) {
+        "ringing" -> if (mine) "Calling… ($kind)" else "Incoming $kind"
+        "live" -> if (c.direct) "$Kind in progress" else "${c.byName.substringBefore(' ')} started a $kind"
+        "ended" -> Kind + if (c.seconds > 0) " · ${len(c.seconds)}" else ""
+        "missed" -> if (mine) "$Kind · no answer" else "Missed $kind"
+        "declined" -> if (mine) "$Kind · declined" else "You declined a $kind"
+        else -> Kind
+    }
+}
+
+fun len(s: Long) = when {
+    s < 60 -> "$s s"
+    s < 3600 -> "${(s + 30) / 60} min"
+    else -> "${s / 3600} h ${s % 3600 / 60} min"
+}
+
+/** The conversation list's one-line preview. */
+fun previewOf(c: Conv, me: String): String {
+    val l = c.last ?: return if (c.kind == "dm") "Say hi" else c.topic
+    if (l.deleted) return "Message deleted"
+    if (l.kind == "call") {
+        // the preview may be cut short: pick the fields out of the JSON text
+        fun f(k: String) = Regex("\"$k\"\\s*:\\s*\"?([^\",}]*)").find(l.body)?.groupValues?.get(1).orEmpty()
+        val cb = CallBody(f("state"), f("video") == "true", f("direct") == "true", f("code"), null, f("sub"), f("name"), f("seconds").toLongOrNull() ?: 0)
+        return "📞 " + callText(cb, cb.bySub == me || l.sender == me)
+    }
+    val who = when { l.sender == me -> "You: "; c.kind != "dm" -> "${l.senderName.substringBefore(' ')}: "; else -> "" }
+    return who + l.body.replace('\n', ' ')
+}

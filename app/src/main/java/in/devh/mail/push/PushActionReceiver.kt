@@ -44,6 +44,22 @@ class PushActionReceiver : BroadcastReceiver() {
                 copyCode(context, code)
                 PushNotifications.dismiss(context, tag)
             }
+            ACTION_REPLY -> {
+                val text = androidx.core.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
+                val conv = intent.getStringExtra(EXTRA_CONV)
+                if (text.isNullOrEmpty() || conv == null) return
+                val pending = goAsync()
+                val appContext = context.applicationContext
+                val call = Intent(intent).putExtra(EXTRA_URL, "https://chat.devh.in/api/convs/$conv/messages").putExtra(EXTRA_METHOD, "POST")
+                    .putExtra(EXTRA_BODY, JSONObject().put("body", text).toString())
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        val ok = call(call)
+                        PushNotifications.dismiss(appContext, tag)
+                        if (!ok) withContext(Dispatchers.Main) { Toast.makeText(appContext, "Couldn't send your reply", Toast.LENGTH_SHORT).show() }
+                    } finally { pending.finish() }
+                }
+            }
             ACTION_CALL -> {
                 val pending = goAsync()
                 val appContext = context.applicationContext
@@ -120,6 +136,9 @@ class PushActionReceiver : BroadcastReceiver() {
         private const val TAG = "PushAction"
         private const val ACTION_COPY = "in.devh.mail.push.COPY_CODE"
         private const val ACTION_CALL = "in.devh.mail.push.CALL"
+        private const val ACTION_REPLY = "in.devh.mail.push.REPLY"
+        private const val EXTRA_CONV = "conv"
+        const val KEY_REPLY = "reply"
         private const val EXTRA_TAG = "tag"
         private const val EXTRA_OTP = "otp"
         private const val EXTRA_ACCOUNT = "account"
@@ -145,6 +164,13 @@ class PushActionReceiver : BroadcastReceiver() {
                 .putExtra(EXTRA_TAG, tag)
                 .putExtra(EXTRA_OTP, otp)
             return PendingIntent.getBroadcast(context, "$tag/copy".hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+
+        /** Inline reply to a chat conversation. Mutable: the reply text is filled in by the system. */
+        fun replyIntent(context: Context, tag: String, account: String?, conv: String): PendingIntent {
+            val intent = Intent(context, PushActionReceiver::class.java).setAction(ACTION_REPLY)
+                .putExtra(EXTRA_TAG, tag).putExtra(EXTRA_ACCOUNT, account).putExtra(EXTRA_CONV, conv)
+            return PendingIntent.getBroadcast(context, "$tag/reply".hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
         }
 
         /** A background-call action; null when its url isn't an https devh.in address. */
