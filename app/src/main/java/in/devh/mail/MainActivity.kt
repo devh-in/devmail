@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
             `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
         }
+        if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.forms.FormsDeepLinks.formOf(url)?.let {
+            `in`.devh.mail.feature.forms.FormsDeepLinks.pending.value = it
+        }
         if (i?.action == android.content.Intent.ACTION_VIEW) `in`.devh.mail.feature.calendar.CalDeepLinks.eventOf(url)?.let {
             `in`.devh.mail.feature.calendar.CalDeepLinks.pending.value = it
         }

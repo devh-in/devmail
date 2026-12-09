@@ -77,6 +77,9 @@ sealed class Screen(val route: String) {
     object Chat         : Screen("chat?conv={conv}") {
         fun createRoute(conv: String? = null): String = if (conv == null) "chat" else "chat?conv=${Uri.encode(conv)}"
     }
+    object Forms        : Screen("forms?form={form}") {
+        fun createRoute(form: String? = null): String = if (form == null) "forms" else "forms?form=$form"
+    }
     object Calendar     : Screen("calendar?event={event}") {
         fun createRoute(event: String? = null): String = if (event == null) "calendar" else "calendar?event=$event"
     }
@@ -250,6 +253,14 @@ fun NavGraph(
             navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true }
         }
     }
+    val pendingForm by `in`.devh.mail.feature.forms.FormsDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingForm, isAuthenticated, isLoading) {
+        val f = pendingForm
+        if (f != null && isAuthenticated && !isLoading) {
+            `in`.devh.mail.feature.forms.FormsDeepLinks.pending.value = null
+            navController.navigate(Screen.Forms.createRoute(f)) { launchSingleTop = true }
+        }
+    }
     val pendingCalEvent by `in`.devh.mail.feature.calendar.CalDeepLinks.pending.collectAsState()
     LaunchedEffect(pendingCalEvent, isAuthenticated, isLoading) {
         val ev = pendingCalEvent
@@ -390,6 +401,7 @@ fun NavGraph(
                                     onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                                     onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
+                                    onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
@@ -491,6 +503,7 @@ fun NavGraph(
                             onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                             onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
+                                    onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
@@ -643,6 +656,17 @@ fun NavGraph(
                         onBack = { navController.popBackStack() },
                         onMeet = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } }
                     )
+                }
+            }
+            composable(
+                route = Screen.Forms.route,
+                arguments = listOf(navArgument("form") { type = NavType.StringType; nullable = true; defaultValue = null })
+            ) { entry ->
+                val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val acc = account
+                if (acc != null) {
+                    val session = remember(acc.id) { devhSessionOf(appContext, acc) }
+                    `in`.devh.mail.feature.forms.FormsHost(session = session, onBack = { navController.popBackStack() }, initialFormId = entry.arguments?.getString("form"))
                 }
             }
             composable(

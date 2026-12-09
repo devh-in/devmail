@@ -49,7 +49,7 @@ internal fun DeckInbox(t: DesignTokens, model: DesignInboxModel, actions: Design
             }
             Box {
                 Box(Modifier.size(46.dp).clip(CircleShape).border(2.dp, t.onBg, CircleShape).press({ more = true }, "Folders and account"), contentAlignment = Alignment.Center) { DText((model.accountEmail ?: "x").take(1).uppercase(), 16f, t.onBg, weight = 600, family = fam) }
-                FolderMenu(more, { more = false }, model, actions, listOf("Accounts" to actions.onProfile, "Chat" to actions.onChat, "Meet" to actions.onMeet, "Docs" to actions.onDocs, "Calendar" to actions.onCalendar, "Settings" to actions.onSettings, "Refresh" to actions.onRefresh))
+                FolderMenu(more, { more = false }, model, actions, listOf("Accounts" to actions.onProfile, "Chat" to actions.onChat, "Meet" to actions.onMeet, "Docs" to actions.onDocs, "Calendar" to actions.onCalendar, "Drive" to actions.onDrive, "Forms" to actions.onForms, "Settings" to actions.onSettings, "Refresh" to actions.onRefresh))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
