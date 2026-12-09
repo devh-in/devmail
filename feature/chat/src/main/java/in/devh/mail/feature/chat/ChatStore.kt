@@ -178,6 +178,17 @@ class ChatStore private constructor(val api: ChatApi) {
         }
     }
 
+    /** Loads older messages until [mid] is loaded (or there are no more); true when it is. */
+    suspend fun loadUntil(conv: String, mid: Long): Boolean {
+        repeat(40) {
+            val list = _messages.value[conv] ?: return false
+            if (list.any { it.id == mid }) return true
+            if (_more.value[conv] != true || (list.firstOrNull()?.id ?: 0) < mid) return false
+            loadOlder(conv)
+        }
+        return _messages.value[conv]?.any { it.id == mid } == true
+    }
+
     suspend fun send(conv: String, text: String, replyTo: Long?) {
         val m = api.send(conv, text, replyTo)
         upsert(m)

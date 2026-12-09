@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.design.*
 import java.text.DateFormat
 import java.util.Calendar
@@ -73,6 +74,7 @@ private fun ChatRow(p: Pal, onClick: () -> Unit, lead: @Composable () -> Unit, c
 internal fun DesignedConvList(
     p: Pal, convs: List<Conv>?, online: Set<String>, connected: Boolean, error: String?, me: String,
     onBack: () -> Unit, onOpen: (String) -> Unit, onCall: (String, Boolean) -> Unit, onMeet: () -> Unit, onNew: () -> Unit,
+    search: suspend (String) -> List<SearchHit>, onHit: (SearchHit) -> Unit,
 ) {
     val shell = p.shell()
     var tab by remember { mutableIntStateOf(0) }
@@ -97,9 +99,25 @@ internal fun DesignedConvList(
             Txt(p, error ?: "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp))
         } else {
             val shown = list.filter { q.isBlank() || it.title(me).contains(q, true) || it.members.any { m -> m.email.contains(q, true) } }
+            val hits = if (tab == 0) rememberMessageSearch(q, search) else emptyList()
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
                 if (tab == 0) {
-                    if (shown.isEmpty()) item { Txt(p, if (q.isBlank()) "No conversations yet. Start one." else "Nothing matches.", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
+                    if (shown.isEmpty() && hits.isNullOrEmpty()) item { Txt(p, if (q.isBlank()) "No conversations yet. Start one." else if (hits == null) "searching…" else "Nothing matches.", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
+                    if (!hits.isNullOrEmpty()) {
+                        item { SectionLabel(p, "Messages") }
+                        items(hits, key = { "m" + it.msg.id }) { h ->
+                            val m = h.msg
+                            ChatRow(p, { onHit(h) }, { DAvatar(p, Conv(m.conv, "dm", m.senderName, "", listOf(ChatMember(m.sender, "", m.senderName, "", 0)), null, 0, 0, 0, false, null, null), "", emptySet(), 42) }, {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Txt(p, (if (m.sender == me) "You" else m.senderName) + if (h.convKind != "dm" && h.convName.isNotBlank()) " · ${h.convName}" else "", if (shell) 14f else 15f, 600, maxLines = 1, modifier = Modifier.weight(1f))
+                                    Txt(p, whenShort(m.created), 12f, dim = true)
+                                }
+                                androidx.compose.material3.Text(highlight((if (m.kind == "file") "📎 " else "") + h.snippet, q, p.action.copy(alpha = .22f)), color = p.dim, fontSize = 13.sp, fontFamily = p.family,
+                                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            })
+                        }
+                        if (shown.isNotEmpty()) item { SectionLabel(p, "Conversations") }
+                    }
                     items(shown, key = { it.id }) { c ->
                         val unread = c.unread > 0
                         val missed = c.last?.kind == "call" && c.last.body.contains("\"missed\"") && c.last.sender != me
@@ -264,6 +282,7 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
             }
             if (m.deleted) DText("Message deleted", 14f, sub, family = p.family)
             else DText(m.body, if (shell) 14f else 15.5f, fg, family = p.family, lh = 1.35f)
+            if (!m.deleted) m.preview?.let { DLinkCard(p, it, fg, sub, onLong) }
             Row(Modifier.align(Alignment.End).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (m.edited && !m.deleted) DText("edited · ", 11f, sub, family = p.family)
                 DText(time(m.created), 11f, sub, family = p.family)
@@ -276,6 +295,29 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
                 val mod = if (shell) Modifier.border(1.dp, if (mine2) p.action else p.line) else Modifier.clip(p.pill).background(if (mine2) p.action.copy(alpha = .25f) else p.surface)
                 Box(mod.press({ onReact(r.emoji) }).padding(horizontal = 8.dp, vertical = 2.dp)) { DText("${r.emoji} ${r.subs.size}", 12.5f, p.fg, family = p.family) }
             }
+        }
+    }
+}
+
+/** The page a message links to, in the design's colours; tap opens it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DLinkCard(p: Pal, l: LinkPreview, fg: Color, sub: Color, onLong: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shell = p.shell()
+    Column(
+        Modifier.padding(top = 6.dp).widthIn(max = 276.dp)
+            .then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f)))
+            .combinedClickable(onClick = { openLink(context, l.url) }, onLongClick = onLong)
+    ) {
+        if (l.image != null && !shell) coil.compose.AsyncImage(
+            model = l.image, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.91f)
+        )
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            if (l.site.isNotBlank()) DText(if (shell) l.site.lowercase() else l.site, 11.5f, sub, family = p.family, maxLines = 1)
+            if (l.title.isNotBlank()) DText(l.title, 13.5f, fg, weight = 700, family = p.family, maxLines = 2)
+            if (l.description.isNotBlank()) DText(l.description, 12.5f, sub, family = p.family, maxLines = 3)
         }
     }
 }

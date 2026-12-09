@@ -45,7 +45,7 @@ private val QUICK = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 private sealed interface ChatRoute {
     data object List : ChatRoute
-    data class Open(val id: String) : ChatRoute
+    data class Open(val id: String, val focus: Long? = null) : ChatRoute
 }
 
 /**
@@ -72,10 +72,10 @@ private fun ChatHostContent(session: DevhSession, account: String, startConv: St
     LaunchedEffect(pending) { pending?.let { route = ChatRoute.Open(it); ChatState.pendingOpen.value = null } }
     val call = { conv: String, video: Boolean -> CallManager.request(JoinRequest(code = "", video = video, account = account, chatConv = conv)) }
     when (val r = route) {
-        ChatRoute.List -> ConvList(store, onBack, onOpen = { route = ChatRoute.Open(it) }, onCall = call, onMeet = onMeet)
+        ChatRoute.List -> ConvList(store, onBack, onOpen = { route = ChatRoute.Open(it) }, onOpenAt = { c, m -> route = ChatRoute.Open(c, m) }, onCall = call, onMeet = onMeet)
         is ChatRoute.Open -> {
             BackHandler { route = ChatRoute.List }
-            ConversationScreen(store, r.id, account, onBack = { route = ChatRoute.List }, onCall = { v -> call(r.id, v) })
+            ConversationScreen(store, r.id, account, r.focus, onBack = { route = ChatRoute.List }, onCall = { v -> call(r.id, v) })
         }
     }
 }
@@ -84,7 +84,7 @@ private fun ChatHostContent(session: DevhSession, account: String, startConv: St
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> Unit, onCall: (String, Boolean) -> Unit, onMeet: () -> Unit) {
+private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> Unit, onOpenAt: (String, Long) -> Unit, onCall: (String, Boolean) -> Unit, onMeet: () -> Unit) {
     val convs by store.convs.collectAsState()
     val online by store.online.collectAsState()
     val connected by store.connected.collectAsState()
@@ -95,7 +95,8 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
     val me = store.me
     val pal = rememberPal()
     if (pal.k != null) {
-        DesignedConvList(pal, convs, online, connected, error, me, onBack, onOpen, onCall, onMeet, onNew = { newChat = true })
+        DesignedConvList(pal, convs, online, connected, error, me, onBack, onOpen, onCall, onMeet, onNew = { newChat = true },
+            search = { store.api.search(it) }, onHit = { onOpenAt(it.msg.conv, it.msg.id) })
         if (newChat) NewChatSheet(store, onDismiss = { newChat = false }, onOpen = { newChat = false; onOpen(it) })
         return
     }
@@ -127,9 +128,15 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
             if (list == null) { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Column }
             val shown = list.filter { q.isBlank() || it.title(me).contains(q, true) || it.members.any { m -> m.email.contains(q, true) } }
             if (tab == 0) {
-                if (shown.isEmpty()) Text(if (q.isBlank()) "No conversations yet. Start one with New chat." else "Nothing matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+                val hits = rememberMessageSearch(q) { store.api.search(it) }
+                if (shown.isEmpty() && hits.isNullOrEmpty()) Text(if (q.isBlank()) "No conversations yet. Start one with New chat." else if (hits == null && q.trim().length >= 2) "Searching…" else "Nothing matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    if (!hits.isNullOrEmpty() && shown.isNotEmpty()) item { Header("Conversations") }
                     items(shown, key = { it.id }) { c -> ConvRow(c, me, online, onClick = { onOpen(c.id) }) }
+                    if (!hits.isNullOrEmpty()) {
+                        item { Header("Messages") }
+                        items(hits, key = { "m" + it.msg.id }) { h -> HitRow(h, q, me, onClick = { onOpenAt(h.msg.conv, h.msg.id) }) }
+                    }
                 }
             } else {
                 // Calls: recent calls first, then everyone you can call.
@@ -184,6 +191,51 @@ private fun ConvRow(c: Conv, me: String, online: Set<String>, onClick: () -> Uni
                 Text(previewOf(c, me), style = MaterialTheme.typography.bodyMedium, color = if (missed && c.last?.sender != me) MaterialTheme.colorScheme.error else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (unread) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${c.unread}") }
             }
+        }
+    }
+}
+
+/** Searches messages as [q] changes (from 2 characters, after a pause); null while searching. */
+@Composable
+internal fun rememberMessageSearch(q: String, search: suspend (String) -> List<SearchHit>): List<SearchHit>? {
+    var hits by remember { mutableStateOf<List<SearchHit>?>(emptyList()) }
+    LaunchedEffect(q) {
+        val t = q.trim()
+        if (t.length < 2) { hits = emptyList(); return@LaunchedEffect }
+        hits = null
+        delay(300)
+        hits = runCatching { search(t) }.getOrDefault(emptyList())
+    }
+    return hits
+}
+
+/** [text] with the words of [q] in bold and [mark]ed. */
+internal fun highlight(text: String, q: String, mark: Color): AnnotatedString {
+    val words = q.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        if (words.isEmpty()) return@buildAnnotatedString
+        val re = Regex(words.joinToString("|") { Regex.escape(it) }, RegexOption.IGNORE_CASE)
+        re.findAll(text).forEach { r ->
+            addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, background = mark), r.range.first, r.range.last + 1)
+        }
+    }
+}
+
+@Composable
+private fun HitRow(h: SearchHit, q: String, me: String, onClick: () -> Unit) {
+    val m = h.msg
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        AvatarCircle(photoUrl = null, displayName = m.senderName, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text((if (m.sender == me) "You" else m.senderName) + if (h.convKind != "dm" && h.convName.isNotBlank()) " · ${h.convName}" else if (m.sender == me && h.convName.isNotBlank()) " → ${h.convName}" else "",
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(whenShort(m.created), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(highlight((if (m.kind == "file") "📎 " else "") + h.snippet, q, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -295,7 +347,7 @@ private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (Strin
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationScreen(store: ChatStore, convId: String, account: String, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
+private fun ConversationScreen(store: ChatStore, convId: String, account: String, focus: Long?, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
     val convs by store.convs.collectAsState()
     val all by store.messages.collectAsState()
     val more by store.more.collectAsState()
@@ -343,7 +395,17 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
         }
     }
     val list = rememberLazyListState()
-    LaunchedEffect(msgs?.size) { if (!msgs.isNullOrEmpty() && list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+    // From search: load back to the message and scroll to it (once).
+    var focusDone by remember(convId, focus) { mutableStateOf(focus == null) }
+    LaunchedEffect(focus, msgs != null) {
+        if (focus == null || msgs == null || focusDone) return@LaunchedEffect
+        if (store.loadUntil(convId, focus)) {
+            val i = store.messages.value[convId]?.asReversed()?.indexOfFirst { it.id == focus } ?: -1
+            if (i >= 0) { delay(50); list.scrollToItem(i, -300) }
+        }
+        focusDone = true
+    }
+    LaunchedEffect(msgs?.size) { if (focusDone && !msgs.isNullOrEmpty() && list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
     // older messages when the top is reached (the list is reversed)
     val atTop by remember { derivedStateOf { val info = list.layoutInfo; info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2 } }
     LaunchedEffect(atTop) { if (atTop && more[convId] == true) store.loadOlder(convId) }
@@ -552,6 +614,7 @@ private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: 
                 else {
                     m.file?.let { FileBody(it, fg, onLong) }
                     if (m.body.isNotBlank()) Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                    m.preview?.let { LinkCard(it, fg, onLong) }
                 }
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     if (m.edited && !m.deleted) Text("edited · ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
@@ -632,6 +695,31 @@ private fun deletesIn(expires: Long): String {
         else -> "soon"
     }
 }
+
+/** The page a message links to: picture, site, title and description; tap opens it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LinkCard(p: LinkPreview, fg: Color, onLong: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier.padding(top = 6.dp).widthIn(max = 276.dp).clip(RoundedCornerShape(12.dp)).background(fg.copy(alpha = 0.08f))
+            .combinedClickable(onClick = { openUrl(context, p.url) }, onLongClick = onLong)
+    ) {
+        if (p.image != null) {
+            coil.compose.AsyncImage(
+                model = p.image, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.91f)
+            )
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            if (p.site.isNotBlank()) Text(p.site, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (p.title.isNotBlank()) Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (p.description.isNotBlank()) Text(p.description, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.75f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+internal fun openLink(context: android.content.Context, url: String) = openUrl(context, url)
 
 /** A file in a bubble: pictures show; anything else is a card that opens it. Then whether it will be deleted. */
 @OptIn(ExperimentalFoundationApi::class)
