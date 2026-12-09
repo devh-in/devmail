@@ -77,7 +77,9 @@ sealed class Screen(val route: String) {
     object Chat         : Screen("chat?conv={conv}") {
         fun createRoute(conv: String? = null): String = if (conv == null) "chat" else "chat?conv=${Uri.encode(conv)}"
     }
-    object Calendar     : Screen("calendar")
+    object Calendar     : Screen("calendar?event={event}") {
+        fun createRoute(event: String? = null): String = if (event == null) "calendar" else "calendar?event=$event"
+    }
     object Docs         : Screen("docs?url={url}") {
         fun createRoute(url: String? = null): String = if (url == null) "docs" else "docs?url=${Uri.encode(url)}"
     }
@@ -248,6 +250,14 @@ fun NavGraph(
             navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true }
         }
     }
+    val pendingCalEvent by `in`.devh.mail.feature.calendar.CalDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingCalEvent, isAuthenticated, isLoading) {
+        val ev = pendingCalEvent
+        if (ev != null && isAuthenticated && !isLoading) {
+            `in`.devh.mail.feature.calendar.CalDeepLinks.pending.value = null
+            navController.navigate(Screen.Calendar.createRoute(ev)) { launchSingleTop = true }
+        }
+    }
     val pendingDocsLink by `in`.devh.mail.feature.docs.DocsDeepLinks.pending.collectAsState()
     LaunchedEffect(pendingDocsLink, isAuthenticated, isLoading) {
         val l = pendingDocsLink
@@ -379,7 +389,7 @@ fun NavGraph(
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                                     onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                                     onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
-                                    onCalendar = { navController.navigate(Screen.Calendar.route) { launchSingleTop = true } },
+                                    onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
@@ -480,7 +490,7 @@ fun NavGraph(
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                             onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                             onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
-                                    onCalendar = { navController.navigate(Screen.Calendar.route) { launchSingleTop = true } },
+                                    onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
@@ -635,7 +645,10 @@ fun NavGraph(
                     )
                 }
             }
-            composable(Screen.Calendar.route) {
+            composable(
+                route = Screen.Calendar.route,
+                arguments = listOf(navArgument("event") { type = NavType.StringType; nullable = true; defaultValue = null })
+            ) { entry ->
                 val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
                 val acc = account
                 val ctx = LocalContext.current
@@ -643,6 +656,7 @@ fun NavGraph(
                     val session = remember(acc.id) { devhSessionOf(appContext, acc) }
                     `in`.devh.mail.feature.calendar.CalendarHost(
                         session = session,
+                        startEvent = entry.arguments?.getString("event"),
                         onBack = { navController.popBackStack() },
                         onOpenLink = { url ->
                             if (url.contains("calls.devh.in")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }

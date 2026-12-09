@@ -88,18 +88,18 @@ private sealed interface CalRoute {
  * [onOpenLink] opens an event's link (a devh Calls link joins the call in the app).
  */
 @Composable
-fun CalendarHost(session: DevhSession, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
+fun CalendarHost(session: DevhSession, startEvent: String? = null, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
     val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
     val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
     val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
     `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CalendarContent(session, onBack, onOpenLink) }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CalendarContent(session, startEvent, onBack, onOpenLink) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CalendarContent(session: DevhSession, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
+private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
     val api = remember(session) { CalApi(session) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -113,6 +113,15 @@ private fun CalendarContent(session: DevhSession, onBack: () -> Unit, onOpenLink
     var reload by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<Occ?>(null) }
     val snack = remember { SnackbarHostState() }
+    var settings by remember { mutableStateOf(false) }
+    // From a notification: show that event, on its day.
+    LaunchedEffect(startEvent) {
+        val id = startEvent ?: return@LaunchedEffect
+        runCatching { api.event(id) }.onSuccess { e ->
+            val d = e.start.local().toLocalDate()
+            month = YearMonth.from(d).toString(); selected = d.toString(); open = e
+        }.onFailure { snack.showSnackbar(it.message ?: "Couldn't open that event") }
+    }
 
     val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
     val gridStart = ym.atDay(1).let { d -> d.minusDays(((d.dayOfWeek.value - firstDow.value + 7) % 7).toLong()) }
@@ -145,6 +154,7 @@ private fun CalendarContent(session: DevhSession, onBack: () -> Unit, onOpenLink
                 TextButton({ month = YearMonth.now().toString(); selected = LocalDate.now().toString() }) { Text("Today") }
                 IconButton({ month = ym.minusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronLeft, "Previous month") }
                 IconButton({ month = ym.plusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronRight, "Next month") }
+                IconButton({ settings = true }) { Icon(Icons.Rounded.NotificationsActive, "Reminders") }
             }
         },
         floatingActionButton = {
@@ -176,6 +186,8 @@ private fun CalendarContent(session: DevhSession, onBack: () -> Unit, onOpenLink
             }
         }
     }
+
+    if (settings) ReminderSheet(api, onDismiss = { settings = false }, onSaved = { msg -> settings = false; scope.launch { snack.showSnackbar(msg) } })
 
     open?.let { e ->
         Details(api, e, onDismiss = { open = null }, onOpenLink = onOpenLink,
@@ -529,5 +541,49 @@ private fun Field(icon: androidx.compose.ui.graphics.vector.ImageVector, value: 
         Icon(icon, null, Modifier.padding(top = if (single) 0.dp else 16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(value, onChange, Modifier.weight(1f).padding(start = 12.dp), placeholder = { Text(hint) }, singleLine = single,
             minLines = if (single) 1 else 3, shape = RoundedCornerShape(14.dp))
+    }
+}
+
+private val LEAD_OPTIONS = listOf(0 to "None", 5 to "5 minutes before", 10 to "10 minutes before", 15 to "15 minutes before",
+    30 to "30 minutes before", 60 to "1 hour before", 120 to "2 hours before", 1440 to "1 day before")
+
+/** How long before events the phone is notified (sent by the server, so every device gets it). */
+@Composable
+private fun ReminderSheet(api: CalApi, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var lead by remember { mutableStateOf<Int?>(null) }
+    var allDay by remember { mutableStateOf<Int?>(540) }
+    var err by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { runCatching { api.reminders() }.fold({ lead = it.first; allDay = it.second }, { err = it.message }) }
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text("Reminders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text("Sent as notifications to all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Events", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            if (lead == null && err == null) CircularProgressIndicator(Modifier.padding(8.dp))
+            LEAD_OPTIONS.forEach { (m, label) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { lead = m }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(lead == m, { lead = m }); Text(label)
+                }
+            }
+            Text("All-day events", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            Row(Modifier.fillMaxWidth().clickable { allDay = if (allDay == null) 540 else null }, verticalAlignment = Alignment.CenterVertically) {
+                Text("Remind me on the day", Modifier.weight(1f)); Switch(allDay != null, { allDay = if (it) 540 else null })
+            }
+            allDay?.let { at ->
+                TextButton({
+                    TimePickerDialog(context, { _, h, m -> allDay = h * 60 + m }, at / 60, at % 60, AndroidDateFormat.is24HourFormat(context)).show()
+                }) {
+                    Text("At " + DateTimeFormatter.ofPattern(if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", Locale.getDefault()).format(LocalTime.of(at / 60, at % 60)))
+                }
+            }
+            err?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+            Button({
+                val l = lead ?: return@Button
+                scope.launch { runCatching { api.setReminders(l, allDay) }.fold({ onSaved("Reminders saved") }, { err = it.message ?: "Couldn't save" }) }
+            }, enabled = lead != null, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) { Text("Save") }
+            Spacer(Modifier.navigationBarsPadding())
+        }
     }
 }

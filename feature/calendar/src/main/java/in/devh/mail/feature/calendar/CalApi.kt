@@ -113,6 +113,12 @@ class CalApi(val session: DevhSession) {
 
     suspend fun rsvp(id: String, status: String) { call("POST", "/api/events/$id/rsvp", JSONObject().put("status", status)) }
 
+    /** (minutes before timed events, 0 = none; minute of the day for all-day events, null = none). */
+    suspend fun reminders(): Pair<Int, Int?> = JSONObject(call("GET", "/api/me/reminders")).let { it.optInt("minutes", 10) to (if (it.isNull("all_day_at")) null else it.optInt("all_day_at")) }
+    suspend fun setReminders(minutes: Int, allDayAt: Int?) {
+        call("PUT", "/api/me/reminders", JSONObject().put("minutes", minutes).put("all_day_at", allDayAt ?: JSONObject.NULL))
+    }
+
     suspend fun members(): List<OrgPerson> = JSONArray(call("GET", "/api/org/members")).objects()
         .map { OrgPerson(it.optString("sub"), it.optString("email"), it.optString("name").ifBlank { it.optString("email") }) }
 
