@@ -1,0 +1,167 @@
+package `in`.devh.mail.feature.docs
+
+import `in`.devh.mail.feature.calls.DevhSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+const val DOCS_BASE = "https://docs.devh.in"
+
+class DocsApiException(val status: Int, val code: String) : Exception(
+    when (code) {
+        "forbidden" -> "You don't have access to this page"
+        "not_found" -> "Page not found"
+        "too_large" -> "That page is too large"
+        "too_many_pages" -> "You've reached the page limit"
+        else -> code.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+)
+
+data class PageItem(
+    val id: String, val parent: String?, val title: String, val icon: String, val owner: String, val ownerName: String,
+    val updated: String, val position: Double, val starred: Boolean, val opened: String?
+)
+data class Person(val sub: String, val email: String, val name: String)
+data class Crumb(val id: String, val title: String, val icon: String)
+data class PageMeta(
+    val id: String, val parent: String?, val title: String, val icon: String, val owner: Person, val linkAccess: String,
+    val updated: String, val words: Int, val role: String, val starred: Boolean, val path: List<Crumb>
+) { val canEdit get() = role == "edit" || role == "owner"; val isOwner get() = role == "owner" }
+data class PageText(val title: String, val markdown: String)
+data class Pages(val mine: List<PageItem>, val linked: List<PageItem>)
+data class Sharee(val person: Person, val role: String, val guest: Boolean, val inheritedFrom: String?)
+data class AccessInfo(val owner: Person, val linkAccess: String, val people: List<Sharee>)
+data class Version(val id: Long, val title: String, val by: String?, val at: String)
+data class TrashItem(val id: String, val title: String, val icon: String, val trashed: String)
+data class Comment(val id: Long, val sender: String, val senderName: String, val kind: String, val body: String, val created: String, val deleted: Boolean)
+
+/** devh Docs REST API. Bearer + X-Devh-Org on every request; never sends an Origin header. */
+class DocsApi(val session: DevhSession) {
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val b = chain.request().newBuilder()
+            b.header("Authorization", "Bearer " + runBlocking { session.accessToken() })
+            session.activeOrg?.let { b.header("X-Devh-Org", it) }
+            chain.proceed(b.build())
+        }
+        .authenticator(Authenticator { _, response ->
+            if (response.priorResponse != null) return@Authenticator null
+            val stale = response.request.header("Authorization")?.removePrefix("Bearer ")
+            val fresh = runCatching { runBlocking { session.refreshAfterUnauthorized(stale) } }.getOrNull() ?: return@Authenticator null
+            response.request.newBuilder().header("Authorization", "Bearer $fresh").build()
+        })
+        .build()
+
+    private val json = "application/json".toMediaType()
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private suspend fun call(method: String, path: String, body: JSONObject? = null): String = withContext(Dispatchers.IO) {
+        val rb = Request.Builder().url(DOCS_BASE + path)
+        when (method) {
+            "GET" -> rb.get()
+            "DELETE" -> rb.delete()
+            else -> rb.method(method, (body?.toString() ?: "{}").toRequestBody(json))
+        }
+        http.newCall(rb.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) {
+                val code = runCatching { JSONObject(text).optString("error") }.getOrDefault("").ifBlank { "http_${r.code}" }
+                throw DocsApiException(r.code, code)
+            }
+            text
+        }
+    }
+
+    private fun page(o: JSONObject) = PageItem(
+        o.getString("id"), o.optString("parent").takeIf { it.isNotEmpty() && !o.isNull("parent") }, o.optString("title"), o.optString("icon"),
+        o.optString("owner"), o.optString("owner_name"), o.optString("updated"), o.optDouble("position"), o.optBoolean("starred"),
+        o.optString("opened").takeIf { it.isNotEmpty() && !o.isNull("opened") }
+    )
+    private fun person(o: JSONObject) = Person(o.optString("sub"), o.optString("email"), o.optString("name").ifBlank { o.optString("email") })
+    private fun <T> JSONArray.map(f: (JSONObject) -> T) = (0 until length()).mapNotNull { optJSONObject(it) }.map(f)
+
+    suspend fun pages(): Pages {
+        val j = JSONObject(call("GET", "/api/docs"))
+        return Pages(j.optJSONArray("pages")?.map(::page).orEmpty(), j.optJSONArray("linked")?.map(::page).orEmpty())
+    }
+
+    suspend fun create(parent: String?, title: String? = null): String {
+        val b = JSONObject().put("parent", parent ?: JSONObject.NULL)
+        if (!title.isNullOrBlank()) b.put("title", title)
+        return JSONObject(call("POST", "/api/docs", b)).getString("id")
+    }
+
+    suspend fun meta(id: String): PageMeta {
+        val j = JSONObject(call("GET", "/api/docs/${enc(id)}"))
+        return PageMeta(
+            j.getString("id"), j.optString("parent").takeIf { it.isNotEmpty() && !j.isNull("parent") }, j.optString("title"), j.optString("icon"),
+            person(j.getJSONObject("owner")), j.optString("link_access", "none"), j.optString("updated"), j.optInt("words"),
+            j.optString("role", "view"), j.optBoolean("starred"),
+            j.optJSONArray("path")?.map { Crumb(it.optString("id"), it.optString("title"), it.optString("icon")) }.orEmpty()
+        )
+    }
+
+    suspend fun markdown(id: String): PageText {
+        val j = JSONObject(call("GET", "/api/docs/${enc(id)}/markdown"))
+        return PageText(j.optString("title"), j.optString("markdown"))
+    }
+
+    /** Replaces the page body (and title when given). People with the page open see it live. */
+    suspend fun saveContent(id: String, title: String?, markdown: String) {
+        val b = JSONObject().put("markdown", markdown).put("mode", "replace")
+        if (title != null) b.put("title", title)
+        call("PUT", "/api/docs/${enc(id)}/content", b)
+    }
+
+    suspend fun setIcon(id: String, icon: String) { call("PATCH", "/api/docs/${enc(id)}", JSONObject().put("icon", icon)) }
+    suspend fun setLinkAccess(id: String, access: String) { call("PATCH", "/api/docs/${enc(id)}", JSONObject().put("link_access", access)) }
+    suspend fun star(id: String, starred: Boolean) { call("POST", "/api/docs/${enc(id)}/star", JSONObject().put("starred", starred)) }
+    suspend fun trash(id: String) { call("DELETE", "/api/docs/${enc(id)}") }
+    suspend fun deleteForever(id: String) { call("DELETE", "/api/docs/${enc(id)}?forever=1") }
+    suspend fun restore(id: String) { call("POST", "/api/docs/${enc(id)}/restore") }
+
+    suspend fun trashList(): List<TrashItem> =
+        JSONArray(call("GET", "/api/trash")).map { TrashItem(it.getString("id"), it.optString("title"), it.optString("icon"), it.optString("trashed")) }
+
+    suspend fun access(id: String): AccessInfo {
+        val j = JSONObject(call("GET", "/api/docs/${enc(id)}/access"))
+        return AccessInfo(
+            person(j.getJSONObject("owner")), j.optString("link_access", "none"),
+            j.optJSONArray("people")?.map {
+                Sharee(person(it), it.optString("role", "view"), it.optBoolean("guest"), it.optJSONObject("from")?.optString("title"))
+            }.orEmpty()
+        )
+    }
+
+    /** [who] is an email address; [role] null removes the share. */
+    suspend fun share(id: String, who: String, role: String?) {
+        call("PUT", "/api/docs/${enc(id)}/access", JSONObject().put("who", who).put("role", role ?: JSONObject.NULL))
+    }
+
+    suspend fun versions(id: String): List<Version> =
+        JSONArray(call("GET", "/api/docs/${enc(id)}/versions")).map { Version(it.optLong("id"), it.optString("title"), it.optString("by").takeIf { s -> s.isNotEmpty() && !it.isNull("by") }, it.optString("at")) }
+
+    suspend fun comments(id: String): List<Comment> {
+        val j = JSONObject(call("GET", "/api/docs/${enc(id)}/comments"))
+        return j.optJSONObject("messages")?.optJSONArray("messages")?.map(::comment).orEmpty()
+    }
+
+    suspend fun comment(id: String, body: String): Comment =
+        comment(JSONObject(call("POST", "/api/docs/${enc(id)}/comments", JSONObject().put("body", body))))
+
+    private fun comment(o: JSONObject) = Comment(
+        o.optLong("id"), o.optString("sender"), o.optString("sender_name"), o.optString("kind", "text"),
+        o.optString("body"), o.optString("created"), o.optBoolean("deleted")
+    )
+}

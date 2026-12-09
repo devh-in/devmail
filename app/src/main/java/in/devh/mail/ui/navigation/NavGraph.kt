@@ -74,6 +74,9 @@ sealed class Screen(val route: String) {
     object Calls        : Screen("calls?url={url}") {
         fun createRoute(url: String? = null): String = if (url == null) "calls" else "calls?url=${Uri.encode(url)}"
     }
+    object Docs         : Screen("docs?url={url}") {
+        fun createRoute(url: String? = null): String = if (url == null) "docs" else "docs?url=${Uri.encode(url)}"
+    }
     object Inbox        : Screen("inbox")
     object ThreadDetail : Screen("thread/{accountId}/{threadId}?focusedId={focusedId}") {
         fun createRoute(accountId: String, threadId: String, focusedId: String? = null): String {
@@ -172,7 +175,7 @@ private fun ReauthDialog(
 
 private fun routeType(route: String?): String = when {
     route?.startsWith("compose") == true -> "compose"
-    route?.startsWith("thread") == true || route?.startsWith("settings") == true || route?.startsWith("calls") == true -> "thread"
+    route?.startsWith("thread") == true || route?.startsWith("settings") == true || route?.startsWith("calls") == true || route?.startsWith("docs") == true -> "thread"
     else -> ""
 }
 
@@ -346,6 +349,7 @@ fun NavGraph(
                                 meetingPeek = meetingPeek,
                                 navActions = InboxNavActions(
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
+                                    onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
@@ -444,6 +448,7 @@ fun NavGraph(
                         meetingPeek  = meetingPeek,
                         navActions = InboxNavActions(
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
+                                    onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
@@ -579,6 +584,26 @@ fun NavGraph(
                             if (pw.isNullOrEmpty()) null else acc.email to pw
                         },
                         startLink = link,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable(
+                route = Screen.Docs.route,
+                arguments = listOf(
+                    navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }
+                )
+            ) { entry ->
+                val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val acc = account
+                if (acc != null) {
+                    `in`.devh.mail.feature.docs.DocsHost(
+                        accountKey = acc.id,
+                        credentials = `in`.devh.mail.feature.calls.DevhCredentials {
+                            val pw = `in`.devh.mail.security.SecurityUtil.decryptString(acc.refreshToken)
+                            if (pw.isNullOrEmpty()) null else acc.email to pw
+                        },
+                        startLink = entry.arguments?.getString("url"),
                         onBack = { navController.popBackStack() }
                     )
                 }

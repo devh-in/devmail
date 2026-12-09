@@ -33,6 +33,7 @@ internal data class ModalCallbacks(
     val onNavigateToImapSetup: (String?, String?) -> Unit = { _, _ -> },
     val onToggleUnified: (Boolean) -> Unit = {},
     val onCalls: () -> Unit = {},
+    val onDocs: () -> Unit = {},
 )
 
 @SuppressLint("UnusedContentLambdaTargetStateParameter")
@@ -152,6 +153,7 @@ private fun ModalContentBody(
                             onToggleUnified = callbacks.onToggleUnified,
                             onSwitchAccount = callbacks.onSwitchAccount,
                             onCalls = callbacks.onCalls,
+                            onDocs = callbacks.onDocs,
                         ),
                         unifiedInboxEnabled = unifiedInboxEnabled,
                     )
