@@ -154,6 +154,7 @@ dependencies {
     implementation(project(":feature:attachment"))
     implementation(project(":feature:calls"))
     implementation(project(":feature:chat"))
+    implementation(project(":feature:docs"))
 
     // Networking (now decoupled)
     implementation(project(":core:network"))

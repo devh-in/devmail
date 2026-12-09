@@ -75,6 +75,7 @@ internal class DesignInboxActions(
     val onToggleAttachments: () -> Unit,
     val onCompose: () -> Unit,
     val onMeet: () -> Unit,
+    val onDocs: () -> Unit,
     val onSettings: () -> Unit,
     val onChat: () -> Unit = {},
     val onProfile: () -> Unit,

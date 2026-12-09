@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.calls.CallDeepLinks.isCallLink(url)) {
             `in`.devh.mail.feature.calls.CallDeepLinks.pending.value = url
         }
+        if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url)) {
+            `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = url
+        }
     }
 
     /** Answering a ring, calling back from a missed call, or opening a chat from a notification. */
