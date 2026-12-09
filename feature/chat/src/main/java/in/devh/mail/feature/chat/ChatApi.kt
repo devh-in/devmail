@@ -19,6 +19,10 @@ class ChatApiException(val status: Int, val code: String) : Exception(
     when (code) {
         "not_found" -> "Not found"
         "calls_unavailable" -> "Calls are unavailable right now"
+        "too_large" -> "That file is over 100 MB"
+        "drive_full" -> "devh Drive is full"
+        "files_off" -> "Files are unavailable right now"
+        "expired" -> "This file has expired"
         else -> code.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 )
@@ -34,7 +38,17 @@ data class ReplyRef(val id: Long, val senderName: String, val body: String, val 
 data class Msg(
     val id: Long, val conv: String, val sender: String, val senderName: String, val kind: String, val body: String,
     val replyTo: ReplyRef?, val edited: Boolean, val deleted: Boolean, val created: Long, val reactions: List<Reaction>,
+    val file: ChatFile? = null,
 )
+/** A file in a message: in the sender's devh Drive, deleted after 7 days unless someone keeps it. */
+data class ChatFile(
+    val name: String, val size: Long, val mime: String, val expires: Long, val expired: Boolean,
+    val kept: Boolean, val keptName: String?, val url: String?, val download: String?,
+) {
+    val image get() = mime.startsWith("image/")
+    val video get() = mime.startsWith("video/")
+    val audio get() = mime.startsWith("audio/")
+}
 data class CallBody(val state: String, val video: Boolean, val direct: Boolean, val code: String, val ring: String?, val bySub: String, val byName: String, val seconds: Long)
 data class Person(val sub: String, val email: String, val name: String)
 
@@ -86,6 +100,39 @@ class ChatApi(val session: DevhSession) {
     }
     suspend fun send(id: String, body: String, replyTo: Long?): Msg =
         msgOf(JSONObject(call("POST", "/api/convs/$id/messages", JSONObject().put("body", body).apply { replyTo?.let { put("reply_to", it) } })))
+    /**
+     * Sends a file: it goes to your devh Drive and deletes itself after 7 days unless kept.
+     * [open] gives a fresh stream of the bytes (OkHttp may retry); [progress] gets 0..1.
+     */
+    suspend fun sendFile(
+        id: String, name: String, size: Long, mime: String, caption: String, replyTo: Long?,
+        open: () -> java.io.InputStream, progress: (Float) -> Unit = {},
+    ): Msg = withContext(Dispatchers.IO) {
+        fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val url = CHAT_BASE + "/api/convs/$id/files?name=${enc(name)}&size=$size&mime=${enc(mime)}&caption=${enc(caption)}" +
+            (replyTo?.let { "&reply_to=$it" } ?: "")
+        val body = object : okhttp3.RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = size
+            override fun writeTo(sink: okio.BufferedSink) {
+                open().use { input ->
+                    val buf = ByteArray(64 * 1024); var sent = 0L
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break
+                        sink.write(buf, 0, n); sent += n
+                        progress((sent.toFloat() / size).coerceIn(0f, 1f))
+                    }
+                }
+            }
+        }
+        val client = http.newBuilder().writeTimeout(10, TimeUnit.MINUTES).readTimeout(5, TimeUnit.MINUTES).build()
+        client.newCall(Request.Builder().url(url).post(body).build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw ChatApiException(r.code, runCatching { JSONObject(text).optString("error") }.getOrDefault("").ifBlank { "http_${r.code}" })
+            msgOf(JSONObject(text))
+        }
+    }
+    suspend fun keep(mid: Long): Msg = msgOf(JSONObject(call("POST", "/api/messages/$mid/keep")))
     suspend fun edit(mid: Long, body: String) { call("PATCH", "/api/messages/$mid", JSONObject().put("body", body)) }
     suspend fun delete(mid: Long) { call("DELETE", "/api/messages/$mid") }
     suspend fun react(mid: Long, emoji: String) { call("POST", "/api/messages/$mid/reactions", JSONObject().put("emoji", emoji)) }
@@ -115,6 +162,10 @@ class ChatApi(val session: DevhSession) {
             reactions = o.optJSONArray("reactions").objects().map { r ->
                 Reaction(r.optString("emoji"), r.optJSONArray("subs")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                     r.optJSONArray("names")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList())
+            },
+            file = o.optJSONObject("file")?.let { f ->
+                ChatFile(f.optString("name"), f.optLong("size"), f.optString("mime"), time(f.optString("expires")), f.optBoolean("expired"),
+                    f.optBoolean("kept"), f.str("kept_name"), f.str("url"), f.str("download"))
             },
         )
     }

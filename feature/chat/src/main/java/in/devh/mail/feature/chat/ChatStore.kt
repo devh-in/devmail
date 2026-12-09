@@ -147,8 +147,12 @@ class ChatStore private constructor(val api: ChatApi) {
 
     private fun clearTyping(conv: String, sub: String) = _typing.update { t -> t + (conv to ((t[conv] ?: emptyMap()) - sub)) }
 
-    private fun Msg.toLast() = LastMsg(id, sender, senderName, if (deleted) "" else body.take(160), created, deleted, kind)
-    private fun Msg.countsUnread() = kind == "text" || (kind == "call" && call()?.state == "missed")
+    private fun Msg.toLast() = LastMsg(id, sender, senderName, when {
+        deleted -> ""
+        kind == "file" -> "📎 " + body.ifBlank { file?.name ?: "File" }.take(160)
+        else -> body.take(160)
+    }, created, deleted, kind)
+    private fun Msg.countsUnread() = kind == "text" || kind == "file" || (kind == "call" && call()?.state == "missed")
 
     private fun upsert(m: Msg) = _messages.update { all ->
         val cur = all[m.conv] ?: return@update all
@@ -179,6 +183,28 @@ class ChatStore private constructor(val api: ChatApi) {
         upsert(m)
         _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
     }
+
+    /** Files being sent, with progress 0..1. */
+    data class Upload(val key: Long, val conv: String, val name: String, val progress: Float)
+    private val _uploads = MutableStateFlow<List<Upload>>(emptyList())
+    val uploads: StateFlow<List<Upload>> = _uploads
+
+    /** Sends a file (to the sender's devh Drive); it deletes itself after 7 days unless kept. */
+    suspend fun sendFile(conv: String, name: String, size: Long, mime: String, caption: String, replyTo: Long?, open: () -> java.io.InputStream) {
+        val key = System.nanoTime()
+        _uploads.update { it + Upload(key, conv, name, 0f) }
+        try {
+            val m = api.sendFile(conv, name, size, mime, caption, replyTo, open) { p ->
+                _uploads.update { l -> l.map { if (it.key == key) it.copy(progress = p) else it } }
+            }
+            upsert(m)
+            _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
+        } finally {
+            _uploads.update { l -> l.filter { it.key != key } }
+        }
+    }
+
+    suspend fun keep(mid: Long) { upsert(api.keep(mid)) }
 
     fun markRead(conv: String) {
         val last = _messages.value[conv]?.lastOrNull()?.id ?: return

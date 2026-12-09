@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -303,6 +304,27 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     var menuFor by remember { mutableStateOf<Msg?>(null) }
     var sending by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val uploads by store.uploads.collectAsState()
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val caption = if (editing == null) text.trim() else ""
+        if (caption.isNotEmpty()) text = ""
+        val rt = replyTo?.id; replyTo = null; err = null
+        uris.forEachIndexed { i, uri ->
+            val (name, size) = fileMeta(context, uri)
+            if (size > 100L * 1024 * 1024) { err = "$name is over 100 MB"; return@forEachIndexed }
+            if (size <= 0) { err = "Couldn't read $name"; return@forEachIndexed }
+            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            scope.launch {
+                runCatching {
+                    store.sendFile(convId, name, size, mime, if (i == 0) caption else "", if (i == 0) rt else null) {
+                        context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(name)
+                    }
+                }.onFailure { err = "$name: ${it.message ?: "couldn't send"}" }
+            }
+        }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(msgs?.size) { if (!msgs.isNullOrEmpty() && list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
     // older messages when the top is reached (the list is reversed)
@@ -356,8 +378,18 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                         IconButton({ replyTo = null; if (editing != null) { editing = null; text = "" } }) { Icon(Icons.Rounded.Close, "Cancel") }
                     }
                 }
+                uploads.filter { it.conv == convId }.forEach { u ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AttachFile, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(u.name, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.width(96.dp))
+                    }
+                }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
+                    IconButton({ pick.launch("*/*") }, enabled = editing == null, modifier = Modifier.padding(bottom = 4.dp)) {
+                        Icon(Icons.Rounded.AttachFile, "Attach files")
+                    }
                     OutlinedTextField(text, { text = it; if (it.isNotBlank()) store.typing(convId) }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 6, shape = RoundedCornerShape(24.dp))
                     Spacer(Modifier.width(6.dp))
                     FilledIconButton(
@@ -389,7 +421,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 Column {
                     if (newDay) DayChip(m.created)
                     if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
-                    else if (m.kind == "text") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id,
+                    else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id,
                         onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me)
                     else SystemLine(m)
                 }
@@ -405,9 +437,19 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     QUICK.forEach { e -> TextButton({ scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null }) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
                 }
                 ListItem(headlineContent = { Text("Reply") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.Reply, null) }, modifier = Modifier.clickable { replyTo = m; editing = null; menuFor = null })
-                ListItem(headlineContent = { Text("Copy") }, leadingContent = { Icon(Icons.Rounded.ContentCopy, null) }, modifier = Modifier.clickable { clipboard.setText(AnnotatedString(m.body)); menuFor = null })
-                if (m.sender == me && !m.deleted) {
+                val f = m.file
+                if (f != null && !m.deleted && !f.kept && !f.expired) {
+                    ListItem(headlineContent = { Text("Keep") }, supportingContent = { Text("Stop it from being deleted after 7 days") }, leadingContent = { Icon(Icons.Rounded.PushPin, null) },
+                        modifier = Modifier.clickable { scope.launch { runCatching { store.keep(m.id) }.onFailure { err = it.message } }; menuFor = null })
+                }
+                if (f != null && !m.deleted && !f.expired && f.url != null) {
+                    ListItem(headlineContent = { Text("Open") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) }, modifier = Modifier.clickable { openUrl(context, f.download ?: f.url); menuFor = null })
+                }
+                if (m.body.isNotBlank()) ListItem(headlineContent = { Text("Copy") }, leadingContent = { Icon(Icons.Rounded.ContentCopy, null) }, modifier = Modifier.clickable { clipboard.setText(AnnotatedString(m.body)); menuFor = null })
+                if (m.sender == me && !m.deleted && m.kind == "text") {
                     ListItem(headlineContent = { Text("Edit") }, leadingContent = { Icon(Icons.Rounded.Edit, null) }, modifier = Modifier.clickable { editing = m; replyTo = null; text = m.body; menuFor = null })
+                }
+                if (m.sender == me && !m.deleted) {
                     ListItem(headlineContent = { Text("Delete", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         modifier = Modifier.clickable { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null })
                 }
@@ -466,7 +508,10 @@ private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: 
                     }
                 }
                 if (m.deleted) Text("Message deleted", style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.6f))
-                else Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                else {
+                    m.file?.let { FileBody(it, fg, onLong) }
+                    if (m.body.isNotBlank()) Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                }
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     if (m.edited && !m.deleted) Text("edited · ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
                     Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)), style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
@@ -508,5 +553,83 @@ private fun CallEntry(m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) ->
                 }
             }
         }
+    }
+}
+
+private fun fileMeta(context: android.content.Context, uri: android.net.Uri): Pair<String, Long> {
+    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+    var size = -1L
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                c.getString(0)?.let { name = it }
+                if (!c.isNull(1)) size = c.getLong(1)
+            }
+        }
+    }
+    if (size < 0) size = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+    return name to size
+}
+
+private fun openUrl(context: android.content.Context, url: String) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun fileSize(n: Long): String = when {
+    n < 1024 -> "$n B"
+    n < 1 shl 20 -> "${n / 1024} KB"
+    n < 1 shl 30 -> "%.1f MB".format(n / 1048576.0)
+    else -> "%.1f GB".format(n / 1073741824.0)
+}
+
+private fun deletesIn(expires: Long): String {
+    val ms = expires - System.currentTimeMillis()
+    val d = Math.round(ms / 86_400_000.0)
+    return when {
+        d > 1 -> "in $d days"
+        ms > 3_600_000 -> "in ${ms / 3_600_000} h"
+        else -> "soon"
+    }
+}
+
+/** A file in a bubble: pictures show; anything else is a card that opens it. Then whether it will be deleted. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileBody(f: ChatFile, fg: Color, onLong: () -> Unit) {
+    val context = LocalContext.current
+    val open = { (f.download ?: f.url)?.let { openUrl(context, if (f.image || f.video || f.audio) f.url ?: it else it) } }
+    Column(Modifier.padding(bottom = 4.dp)) {
+        if (f.expired || f.url == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.InsertDriveFile, null, Modifier.size(22.dp), tint = fg.copy(alpha = 0.5f))
+                Text(f.name, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.5f),
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else if (f.image) {
+            coil.compose.AsyncImage(
+                model = f.url, contentDescription = f.name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.widthIn(max = 276.dp).heightIn(min = 80.dp, max = 320.dp).clip(RoundedCornerShape(12.dp))
+                    .combinedClickable(onClick = { open() }, onLongClick = onLong)
+            )
+        } else {
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).background(fg.copy(alpha = 0.08f)).combinedClickable(onClick = { open() }, onLongClick = onLong).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(when { f.video -> Icons.Rounded.Movie; f.audio -> Icons.Rounded.AudioFile; else -> Icons.Rounded.InsertDriveFile }, null, Modifier.size(30.dp))
+                Column(Modifier.padding(start = 10.dp).widthIn(max = 200.dp)) {
+                    Text(f.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${fileSize(f.size)} · ${if (f.video || f.audio) "Play" else "Open"}", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.7f))
+                }
+            }
+        }
+        Text(
+            when {
+                f.expired -> "Expired: files are deleted after 7 days unless kept"
+                f.kept -> "Kept" + (f.keptName?.let { " by $it" } ?: "")
+                else -> "Deletes ${deletesIn(f.expires)} · long-press to keep"
+            },
+            style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }
