@@ -1,0 +1,355 @@
+package `in`.devh.mail.feature.chat
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import `in`.devh.mail.ui.design.*
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+
+// Chat in the Shell, Deck and Day designs. Everything reads colours, type and shapes from the same Pal the Docs screens use.
+
+private val ONLINE = Color(0xFF2FB463)
+private fun Pal.shell() = k?.style == DesignStyle.SHELL
+private fun Pal.field() = if ((k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) fg.copy(alpha = .08f) else line
+private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
+private fun initials(name: String): String {
+    val w = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return when { w.isEmpty() -> "?"; w.size == 1 -> w[0].take(2); else -> "${w[0][0]}${w[1][0]}" }.uppercase()
+}
+
+@Composable
+internal fun DAvatar(p: Pal, c: Conv, me: String, online: Set<String>, size: Int = 46) {
+    val shell = p.shell()
+    Box {
+        val shape = if (shell) androidx.compose.ui.graphics.RectangleShape else CircleShape
+        Box(
+            Modifier.size(size.dp).clip(shape).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.background(p.tag)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (c.kind == "dm") DText(initials(c.title(me)), (size * .34f), if (shell) p.action else p.onTag, weight = 700, family = p.family)
+            else Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, Modifier.size((size * .46f).dp), tint = if (shell) p.action else p.onTag)
+        }
+        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(p.bg).padding(2.dp).clip(CircleShape).background(ONLINE))
+    }
+}
+
+@Composable
+private fun SectionLabel(p: Pal, t: String) {
+    if (p.shell()) DText("# ${t.lowercase()}", 12.5f, p.dim, Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp), weight = 700, family = p.family)
+    else Txt(p, t, 13f, 700, dim = true, modifier = Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun ChatRow(p: Pal, onClick: () -> Unit, lead: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
+    val shell = p.shell()
+    val mod = if (shell) Modifier.fillMaxWidth().bTop(1.dp, p.line).press(onClick).padding(horizontal = 20.dp, vertical = 10.dp)
+    else Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).clip(p.card).background(p.surface).press(onClick).padding(14.dp, 10.dp)
+    Row(mod, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        lead(); Column(Modifier.weight(1f), content = content); trailing()
+    }
+}
+
+@Composable
+internal fun DesignedConvList(
+    p: Pal, convs: List<Conv>?, online: Set<String>, connected: Boolean, error: String?, me: String,
+    onBack: () -> Unit, onOpen: (String) -> Unit, onCall: (String, Boolean) -> Unit, onMeet: () -> Unit, onNew: () -> Unit,
+) {
+    val shell = p.shell()
+    var tab by remember { mutableIntStateOf(0) }
+    var q by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding()) {
+        Header(p, "Chat", onBack) {
+            if (!connected) Txt(p, "connecting…", 12f, dim = true, modifier = Modifier.padding(end = 8.dp))
+            Action(p, "Meet", onMeet)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).then(if (shell) Modifier.bBottom(1.dp, p.line) else Modifier.height(50.dp).background(p.surface, p.pill).padding(horizontal = 18.dp)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (shell) DText("/", 15f, p.action, weight = 800, family = p.family)
+            DField(q, { q = it }, if (shell) "search chats" else "Search", p.fg, p.dim.copy(alpha = if (shell) .55f else 1f), p.family, 15f, modifier = Modifier.weight(1f), cursor = if (shell) p.action else p.fg)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(p, "Chats", tab == 0) { tab = 0 }; Chip(p, "Calls", tab == 1) { tab = 1 }
+        }
+        val list = convs
+        if (list == null) {
+            Txt(p, error ?: "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp))
+        } else {
+            val shown = list.filter { q.isBlank() || it.title(me).contains(q, true) || it.members.any { m -> m.email.contains(q, true) } }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
+                if (tab == 0) {
+                    if (shown.isEmpty()) item { Txt(p, if (q.isBlank()) "No conversations yet. Start one." else "Nothing matches.", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
+                    items(shown, key = { it.id }) { c ->
+                        val unread = c.unread > 0
+                        val missed = c.last?.kind == "call" && c.last.body.contains("\"missed\"") && c.last.sender != me
+                        ChatRow(p, { onOpen(c.id) }, { DAvatar(p, c, me, online) }, {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Txt(p, c.title(me), if (shell) 14f else 16f, if (unread) 800 else 600, maxLines = 1, modifier = Modifier.weight(1f))
+                                Txt(p, whenShort(c.last?.created ?: c.lastAt), 12f, color = if (unread) p.action else p.dim)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Txt(p, (if (c.muted) "muted · " else "") + previewOf(c, me), 13f, color = if (missed) (if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action) else if (unread) p.fg else p.dim, maxLines = 1, modifier = Modifier.weight(1f))
+                                if (unread) Box(Modifier.padding(start = 8.dp).clip(p.pill).background(p.action).padding(horizontal = 7.dp, vertical = 1.dp)) { DText("${c.unread}", 11f, p.onAction, weight = 700, family = p.family) }
+                            }
+                        })
+                    }
+                } else {
+                    val recent = shown.filter { it.last?.kind == "call" }
+                    val rest = shown.filter { it.last?.kind != "call" && it.kind != "thread" }
+                    item { ChatRow(p, onMeet, { Box(Modifier.size(46.dp).clip(if (shell) androidx.compose.ui.graphics.RectangleShape else CircleShape).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.background(p.tag)), Alignment.Center) { Icon(Icons.Rounded.Groups, null, tint = if (shell) p.action else p.onTag) } }, {
+                        Txt(p, "Meetings", if (shell) 14f else 16f, 600); Txt(p, "Rooms, scheduled meetings and links", 13f, dim = true, maxLines = 1)
+                    }) }
+                    if (recent.isNotEmpty()) item { SectionLabel(p, "Recent") }
+                    items(recent, key = { "r" + it.id }) { c -> CallListRow(p, c, me, online, { onOpen(c.id) }, { v -> onCall(c.id, v) }) }
+                    if (rest.isNotEmpty()) item { SectionLabel(p, "Call someone") }
+                    items(rest, key = { "c" + it.id }) { c -> CallListRow(p, c, me, online, { onOpen(c.id) }, { v -> onCall(c.id, v) }) }
+                }
+            }
+        }
+        if (shell) Box(Modifier.fillMaxWidth().background(p.action).press(onNew).padding(vertical = 14.dp), contentAlignment = Alignment.Center) { DText(if (tab == 0) ":new chat" else ":new call", 13.5f, p.onAction, weight = 700, family = p.family) }
+        else Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
+            Action(p, if (tab == 0) "New chat" else "New call", onNew, primary = true, modifier = Modifier.height(54.dp).widthIn(min = 120.dp))
+        }
+    }
+}
+
+@Composable
+private fun CallListRow(p: Pal, c: Conv, me: String, online: Set<String>, onOpen: () -> Unit, onCall: (Boolean) -> Unit) {
+    val l = c.last
+    ChatRow(p, onOpen, { DAvatar(p, c, me, online, 42) }, {
+        Txt(p, c.title(me), if (p.shell()) 14f else 16f, 600, maxLines = 1)
+        if (l?.kind == "call") {
+            val missed = l.body.contains("\"missed\"") && l.sender != me
+            Txt(p, (if (l.sender == me) "↗ " else if (missed) "↙ missed " else "↙ ") + previewOf(c, me).removePrefix("📞 ") + " · " + whenShort(l.created), 12.5f, dim = !missed, color = if (missed) (if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action) else null, maxLines = 1)
+        } else Txt(p, if (c.kind == "dm") c.other(me)?.email.orEmpty() else "${c.members.size} people", 12.5f, dim = true, maxLines = 1)
+    }, {
+        Action(p, "Call", { onCall(false) }); Action(p, "Video", { onCall(true) })
+    })
+}
+
+// ── conversation ───────────────────────────────────────────────────────────────
+
+@Composable
+internal fun DesignedConversation(
+    p: Pal, c: Conv?, title: String, sub: String, subLive: Boolean, msgs: List<Msg>?, hasMore: Boolean, me: String, online: Set<String>, readUpTo: Long,
+    inThisCall: Boolean, liveCall: CallBody?, listState: LazyListState,
+    text: String, onText: (String) -> Unit, replyTo: Msg?, editing: Msg?, onClearCompose: () -> Unit, err: String?, sending: Boolean, onSend: () -> Unit,
+    onBack: () -> Unit, onCall: (Boolean) -> Unit, onLong: (Msg) -> Unit, onReact: (Msg, String) -> Unit, onJoin: (CallBody) -> Unit,
+) {
+    val shell = p.shell()
+    Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
+        // header
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = if (shell) 20.dp else 12.dp, end = if (shell) 12.dp else 16.dp).height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (shell) DText("‹ q", 14f, p.fg, Modifier.press(onBack, "Back").padding(end = 12.dp, top = 12.dp, bottom = 12.dp), family = p.family)
+            else Box(Modifier.size(40.dp).press(onBack, "Back"), Alignment.Center) { DText("←", 22f, p.fg, family = p.family) }
+            if (c != null && !shell) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
+            Column(Modifier.weight(1f)) {
+                Txt(p, if (shell) "~/" + title.lowercase().replace(' ', '-') else title, if (shell) 16f else 17f, 800, maxLines = 1)
+                if (sub.isNotBlank()) Txt(p, sub, 12f, color = if (subLive) p.action else p.dim, maxLines = 1)
+            }
+            if (c?.kind != "thread") {
+                Action(p, "Call", { onCall(false) }, enabled = !inThisCall); Action(p, "Video", { onCall(true) }, enabled = !inThisCall)
+            }
+        }
+        if (shell) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        if (liveCall != null && !inThisCall) Row(Modifier.fillMaxWidth().background(ONLINE).press({ onCall(liveCall.video) }).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText(if (liveCall.state == "ringing" && liveCall.bySub != me) "${liveCall.byName.substringBefore(' ')} is calling" else "Call in progress", 14f, Color.White, Modifier.weight(1f), weight = 700, family = p.family)
+            DText("Join", 14f, Color.White, weight = 800, family = p.family)
+        }
+        // messages
+        if (msgs == null) Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Txt(p, "loading…", 14f, dim = true) }
+        else {
+            val rev = remember(msgs) { msgs.asReversed() }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                items(rev.size, key = { rev[it].id }) { i ->
+                    val m = rev[i]; val prev = rev.getOrNull(i + 1)
+                    val newDay = prev == null || !sameDay(prev.created, m.created)
+                    val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
+                    Column {
+                        if (newDay) DayLabel(p, m.created)
+                        when (m.kind) {
+                            "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
+                            "text" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
+                                m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id, me, { onLong(m) }, { e -> onReact(m, e) })
+                            else -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
+                        }
+                    }
+                }
+                if (hasMore) item { Box(Modifier.fillMaxWidth().padding(12.dp), Alignment.Center) { Txt(p, "loading older…", 12f, dim = true) } }
+            }
+        }
+        // compose bar
+        (replyTo ?: editing)?.let { m ->
+            Row(Modifier.fillMaxWidth().then(if (shell) Modifier.bTop(1.dp, p.line) else Modifier.background(p.surface)).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt(p, if (editing != null) "Editing" else "Replying to ${m.senderName}", 12f, 700, color = p.action)
+                    Txt(p, m.body, 12.5f, dim = true, maxLines = 1)
+                }
+                Action(p, "Cancel", onClearCompose)
+            }
+        }
+        err?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
+        val canSend = text.isNotBlank() && !sending
+        if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText(">", 15f, p.action, weight = 800, family = p.family)
+            Spacer(Modifier.width(10.dp))
+            DField(text, onText, "message", p.fg, p.dim.copy(alpha = .55f), p.family, 14.5f, modifier = Modifier.weight(1f), cursor = p.action)
+            Action(p, if (editing != null) "save" else "send", onSend, primary = true, enabled = canSend)
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).heightIn(min = 50.dp).clip(p.pill).background(p.surface).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                DField(text, onText, "Message", p.fg, p.dim, p.family, 15.5f, modifier = Modifier.weight(1f))
+            }
+            Box(Modifier.size(50.dp).clip(CircleShape).background(p.action.copy(alpha = if (canSend) 1f else .4f)).then(if (canSend) Modifier.press(onSend, "Send") else Modifier), Alignment.Center) {
+                Icon(if (editing != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, "Send", tint = p.onAction)
+            }
+        }
+    }
+}
+
+internal fun sameDay(a: Long, b: Long): Boolean {
+    val x = Calendar.getInstance().apply { timeInMillis = a }; val y = Calendar.getInstance().apply { timeInMillis = b }
+    return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)
+}
+
+@Composable
+private fun DayLabel(p: Pal, ms: Long) {
+    val now = System.currentTimeMillis()
+    val label = when { sameDay(ms, now) -> "Today"; sameDay(ms, now - 86_400_000L) -> "Yesterday"; else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms)) }
+    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), Alignment.Center) {
+        if (p.shell()) DText("── ${label.lowercase()} ──", 12f, p.dim, family = p.family)
+        else Box(Modifier.clip(p.pill).background(p.surface).padding(horizontal = 12.dp, vertical = 4.dp)) { Txt(p, label, 12f, 600, dim = true) }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit) {
+    val shell = p.shell()
+    val fg = if (!shell && mine) p.onAction else p.fg
+    val sub = if (!shell && mine) p.onAction.copy(alpha = .7f) else p.dim
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        if (showName) Txt(p, m.senderName, 12f, 700, color = p.action, modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp))
+        Column(
+            Modifier.widthIn(max = 300.dp)
+                .then(if (shell) Modifier.border(1.dp, if (mine) p.action else p.line) else Modifier.clip(p.card).background(if (mine) p.action else p.surface))
+                .combinedClickable(onClick = {}, onLongClick = onLong, onDoubleClick = { onReact("❤️") })
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            m.replyTo?.let { r ->
+                Column(Modifier.padding(bottom = 6.dp).then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f))).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    DText(r.senderName, 11.5f, if (!shell && mine) p.onAction else p.action, weight = 700, family = p.family)
+                    DText(if (r.deleted) "Message deleted" else r.body, 12.5f, sub, family = p.family, maxLines = 2)
+                }
+            }
+            if (m.deleted) DText("Message deleted", 14f, sub, family = p.family)
+            else DText(m.body, if (shell) 14f else 15.5f, fg, family = p.family, lh = 1.35f)
+            Row(Modifier.align(Alignment.End).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (m.edited && !m.deleted) DText("edited · ", 11f, sub, family = p.family)
+                DText(time(m.created), 11f, sub, family = p.family)
+                if (seen) DText(" ✓✓", 11f, if (!shell && mine) p.onAction else p.action, weight = 700, family = p.family)
+            }
+        }
+        if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            m.reactions.forEach { r ->
+                val mine2 = me in r.subs
+                val mod = if (shell) Modifier.border(1.dp, if (mine2) p.action else p.line) else Modifier.clip(p.pill).background(if (mine2) p.action.copy(alpha = .25f) else p.surface)
+                Box(mod.press({ onReact(r.emoji) }).padding(horizontal = 8.dp, vertical = 2.dp)) { DText("${r.emoji} ${r.subs.size}", 12.5f, p.fg, family = p.family) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallCard(p: Pal, m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) -> Unit, onCall: (Boolean) -> Unit) {
+    val cb = m.call() ?: return
+    val shell = p.shell()
+    val mine = cb.bySub == me
+    val missed = cb.state == "missed" && !mine
+    val on = cb.state == "live" || cb.state == "ringing"
+    val accent = when { missed -> if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action; on -> ONLINE; else -> p.action }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Row(
+            Modifier.widthIn(min = 230.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, if (missed) accent else p.line) else Modifier.clip(p.card).background(p.surface)).padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(38.dp).clip(if (shell) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(accent), Alignment.Center) {
+                Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, Modifier.size(20.dp), tint = Color.White)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Txt(p, callText(cb, mine), 14f, 700)
+                Txt(p, time(m.created) + if (!cb.direct && !mine) " · ${cb.byName}" else "", 12f, dim = true)
+            }
+            when {
+                on && !inCall -> Action(p, if (cb.state == "ringing" && !mine) "Answer" else "Join", { onJoin(cb) }, primary = true)
+                !on -> Action(p, if (mine) "Call again" else "Call back", { onCall(cb.video) })
+            }
+        }
+    }
+}
+
+/** Long-press menu for a message. */
+@Composable
+internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Unit, onReact: (String) -> Unit, onReply: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Dialog(p, "Message", onDismiss) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { e -> Box(Modifier.size(44.dp).press({ onReact(e) }), Alignment.Center) { DText(e, 24f, p.fg) } }
+        }
+        Spacer(Modifier.height(6.dp))
+        Action(p, "Reply", onReply, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(6.dp))
+        Action(p, "Copy", onCopy, modifier = Modifier.fillMaxWidth())
+        if (m.sender == me && !m.deleted) { Spacer(Modifier.height(6.dp)); Action(p, "Edit", onEdit, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(6.dp)); Action(p, "Delete", onDelete, modifier = Modifier.fillMaxWidth()) }
+    }
+}
+
+/** New chat / new group picker. */
+@Composable
+internal fun DesignedNewChat(
+    p: Pal, q: String, onQ: (String) -> Unit, people: List<Person>, group: Boolean, onGroup: () -> Unit, picked: List<Person>, onPick: (Person) -> Unit,
+    name: String, onName: (String) -> Unit, busy: Boolean, error: String?, onDirect: (Person) -> Unit, onCreate: () -> Unit, onDismiss: () -> Unit,
+) {
+    Dialog(p, if (group) "New group" else "New chat", onDismiss) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(p, "One person", !group) { if (group) onGroup() }; Chip(p, "Group", group) { if (!group) onGroup() }
+        }
+        if (group) Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(p.field()).padding(horizontal = 14.dp)) { DField(name, onName, "Group name", p.fg, p.dim, p.family, 15f) }
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(p.card).background(p.field()).padding(horizontal = 14.dp)) { DField(q, onQ, "Name or email", p.fg, p.dim, p.family, 15f) }
+        error?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(top = 6.dp)) }
+        Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
+            val email = q.trim()
+            if (email.contains("@") && people.none { it.email.equals(email, true) }) Column(Modifier.fillMaxWidth().press({ if (!busy) onDirect(Person(email, email, email)) }).padding(vertical = 8.dp)) {
+                Txt(p, email, 14.5f, 600, maxLines = 1); Txt(p, "Anyone with a devh account", 12f, dim = true)
+            }
+            people.forEach { who ->
+                val on = picked.any { it.sub == who.sub }
+                Row(Modifier.fillMaxWidth().press({ if (!busy) onDirect(who) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Txt(p, who.name, 14.5f, 600, maxLines = 1); Txt(p, who.email, 12f, dim = true, maxLines = 1) }
+                    if (group) Txt(p, if (on) (if (p.shell()) "[x]" else "✓") else (if (p.shell()) "[ ]" else "○"), 14f, color = if (on) p.action else p.dim)
+                }
+            }
+        }
+        if (group) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            Action(p, "Create group", onCreate, primary = true, enabled = !busy && name.isNotBlank() && picked.isNotEmpty())
+        }
+    }
+}
