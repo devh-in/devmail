@@ -71,11 +71,33 @@ private fun ChatHostContent(session: DevhSession, account: String, startConv: St
     LaunchedEffect(startConv) { startConv?.let { route = ChatRoute.Open(it) } }
     LaunchedEffect(pending) { pending?.let { route = ChatRoute.Open(it); ChatState.pendingOpen.value = null } }
     val call = { conv: String, video: Boolean -> CallManager.request(JoinRequest(code = "", video = video, account = account, chatConv = conv)) }
+    val share by ChatState.pendingShare.collectAsState()
+    val scope = rememberCoroutineScope()
+    var draft by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val sh = share
+    if (sh != null) {
+        BackHandler { ChatState.pendingShare.value = null }
+        SharePicker(store, sh, onCancel = { ChatState.pendingShare.value = null; sh.files.forEach { java.io.File(it.path).delete() } }, onPick = { conv ->
+            ChatState.pendingShare.value = null
+            draft = null
+            if (sh.files.isEmpty()) draft = conv to sh.text
+            else sh.files.forEachIndexed { i, f ->
+                scope.launch {
+                    runCatching { store.sendFile(conv, f.name, f.size, f.mime, if (i == 0) sh.text else "", null) { java.io.File(f.path).inputStream() } }
+                        .onFailure { store.error.value = "${f.name}: ${it.message ?: "couldn't send"}" }
+                    java.io.File(f.path).delete()
+                }
+            }
+            route = ChatRoute.Open(conv)
+        })
+        return
+    }
+    LaunchedEffect(route, draft) { val d = draft; val r = route; if (d != null && r is ChatRoute.Open && r.id == d.first) draft = null }
     when (val r = route) {
         ChatRoute.List -> ConvList(store, onBack, onOpen = { route = ChatRoute.Open(it) }, onOpenAt = { c, m -> route = ChatRoute.Open(c, m) }, onCall = call, onMeet = onMeet)
         is ChatRoute.Open -> {
             BackHandler { route = ChatRoute.List }
-            ConversationScreen(store, r.id, account, r.focus, onBack = { route = ChatRoute.List }, onCall = { v -> call(r.id, v) })
+            ConversationScreen(store, r.id, account, r.focus, draft = draft?.takeIf { it.first == r.id }?.second, onBack = { route = ChatRoute.List; draft = null }, onCall = { v -> call(r.id, v) })
         }
     }
 }
@@ -347,7 +369,7 @@ private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (Strin
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationScreen(store: ChatStore, convId: String, account: String, focus: Long?, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
+private fun ConversationScreen(store: ChatStore, convId: String, account: String, focus: Long?, draft: String? = null, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
     val convs by store.convs.collectAsState()
     val all by store.messages.collectAsState()
     val more by store.more.collectAsState()
@@ -367,7 +389,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     val msgs = all[convId]
     LaunchedEffect(msgs?.lastOrNull()?.id) { store.markRead(convId) }
 
-    var text by remember(convId) { mutableStateOf("") }
+    var text by remember(convId) { mutableStateOf(draft.orEmpty()) }
     var replyTo by remember { mutableStateOf<Msg?>(null) }
     var editing by remember { mutableStateOf<Msg?>(null) }
     var menuFor by remember { mutableStateOf<Msg?>(null) }
@@ -440,6 +462,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             text, { text = it; if (it.isNotBlank()) store.typing(convId) }, replyTo, editing, { replyTo = null; if (editing != null) { editing = null; text = "" } }, err, sending, ::send,
             onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
             onJoin = { cb -> joinCall(cb, account, convId, me) },
+            onAttach = { if (editing == null) pick.launch("*/*") },
         )
         menuFor?.let { m ->
             DesignedMessageMenu(pal, m, me, { menuFor = null },
@@ -447,7 +470,8 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 onReply = { replyTo = m; editing = null; menuFor = null },
                 onCopy = { clipboard.setText(AnnotatedString(m.body)); menuFor = null },
                 onEdit = { editing = m; replyTo = null; text = m.body; menuFor = null },
-                onDelete = { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null })
+                onDelete = { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null },
+                onKeep = { scope.launch { runCatching { store.keep(m.id) }.onFailure { err = it.message } }; menuFor = null })
         }
         return
     }
@@ -679,14 +703,14 @@ private fun openUrl(context: android.content.Context, url: String) {
     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-private fun fileSize(n: Long): String = when {
+internal fun fileSize(n: Long): String = when {
     n < 1024 -> "$n B"
     n < 1 shl 20 -> "${n / 1024} KB"
     n < 1 shl 30 -> "%.1f MB".format(n / 1048576.0)
     else -> "%.1f GB".format(n / 1073741824.0)
 }
 
-private fun deletesIn(expires: Long): String {
+internal fun deletesIn(expires: Long): String {
     val ms = expires - System.currentTimeMillis()
     val d = Math.round(ms / 86_400_000.0)
     return when {
@@ -760,5 +784,41 @@ private fun FileBody(f: ChatFile, fg: Color, onLong: () -> Unit) {
             },
             style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+/** "Share to devh Chat": pick the conversation the shared text or files go to. */
+@Composable
+private fun SharePicker(store: ChatStore, share: ChatShare, onCancel: () -> Unit, onPick: (String) -> Unit) {
+    val convs by store.convs.collectAsState()
+    val online by store.online.collectAsState()
+    var q by remember { mutableStateOf("") }
+    val me = store.me
+    val list = (convs ?: emptyList()).filter { q.isBlank() || it.title(me).contains(q.trim(), ignoreCase = true) }.sortedByDescending { it.lastAt }
+    Scaffold(
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onCancel) { Icon(Icons.Rounded.Close, "Cancel") }
+                    Column(Modifier.weight(1f)) {
+                        Text("Send to…", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        val what = when {
+                            share.files.size == 1 -> share.files[0].name
+                            share.files.size > 1 -> "${share.files.size} files"
+                            else -> share.text.replace(Regex("\\s+"), " ")
+                        }
+                        Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), singleLine = true,
+                    placeholder = { Text("Search conversations") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(14.dp))
+            }
+        }
+    ) { pad ->
+        if (convs == null) Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else LazyColumn(Modifier.fillMaxSize().padding(pad)) {
+            items(list, key = { it.id }) { c -> ConvRow(c, me, online, onClick = { onPick(c.id) }) }
+            if (list.isEmpty()) item { Text("No conversations", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }

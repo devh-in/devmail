@@ -174,6 +174,7 @@ internal fun DesignedConversation(
     inThisCall: Boolean, liveCall: CallBody?, listState: LazyListState,
     text: String, onText: (String) -> Unit, replyTo: Msg?, editing: Msg?, onClearCompose: () -> Unit, err: String?, sending: Boolean, onSend: () -> Unit,
     onBack: () -> Unit, onCall: (Boolean) -> Unit, onLong: (Msg) -> Unit, onReact: (Msg, String) -> Unit, onJoin: (CallBody) -> Unit,
+    onAttach: () -> Unit = {},
 ) {
     val shell = p.shell()
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
@@ -208,7 +209,7 @@ internal fun DesignedConversation(
                         if (newDay) DayLabel(p, m.created)
                         when (m.kind) {
                             "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
-                            "text" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
+                            "text", "file" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
                                 m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id, me, { onLong(m) }, { e -> onReact(m, e) })
                             else -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
                         }
@@ -233,10 +234,12 @@ internal fun DesignedConversation(
             DText(">", 15f, p.action, weight = 800, family = p.family)
             Spacer(Modifier.width(10.dp))
             DField(text, onText, "message", p.fg, p.dim.copy(alpha = .55f), p.family, 14.5f, modifier = Modifier.weight(1f), cursor = p.action)
+            if (editing == null) { Action(p, "attach", onAttach); Spacer(Modifier.width(6.dp)) }
             Action(p, if (editing != null) "save" else "send", onSend, primary = true, enabled = canSend)
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.weight(1f).heightIn(min = 50.dp).clip(p.pill).background(p.surface).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).heightIn(min = 50.dp).clip(p.pill).background(p.surface).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 DField(text, onText, "Message", p.fg, p.dim, p.family, 15.5f, modifier = Modifier.weight(1f))
+                if (editing == null) Box(Modifier.size(42.dp).clip(CircleShape).press(onAttach, "Attach"), Alignment.Center) { Icon(Icons.Rounded.AttachFile, "Attach", tint = p.dim) }
             }
             Box(Modifier.size(50.dp).clip(CircleShape).background(p.action.copy(alpha = if (canSend) 1f else .4f)).then(if (canSend) Modifier.press(onSend, "Send") else Modifier), Alignment.Center) {
                 Icon(if (editing != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, "Send", tint = p.onAction)
@@ -281,7 +284,10 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
                 }
             }
             if (m.deleted) DText("Message deleted", 14f, sub, family = p.family)
-            else DText(m.body, if (shell) 14f else 15.5f, fg, family = p.family, lh = 1.35f)
+            else {
+                m.file?.let { DFileBody(p, it, fg, sub, onLong) }
+                if (m.body.isNotBlank() || m.file == null) DText(m.body, if (shell) 14f else 15.5f, fg, family = p.family, lh = 1.35f)
+            }
             if (!m.deleted) m.preview?.let { DLinkCard(p, it, fg, sub, onLong) }
             Row(Modifier.align(Alignment.End).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (m.edited && !m.deleted) DText("edited · ", 11f, sub, family = p.family)
@@ -352,7 +358,7 @@ private fun CallCard(p: Pal, m: Msg, me: String, inCall: Boolean, onJoin: (CallB
 
 /** Long-press menu for a message. */
 @Composable
-internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Unit, onReact: (String) -> Unit, onReply: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Unit, onReact: (String) -> Unit, onReply: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onKeep: () -> Unit = {}) {
     Dialog(p, "Message", onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { e -> Box(Modifier.size(44.dp).press({ onReact(e) }), Alignment.Center) { DText(e, 24f, p.fg) } }
@@ -360,7 +366,12 @@ internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Un
         Spacer(Modifier.height(6.dp))
         Action(p, "Reply", onReply, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(6.dp))
         Action(p, "Copy", onCopy, modifier = Modifier.fillMaxWidth())
-        if (m.sender == me && !m.deleted) { Spacer(Modifier.height(6.dp)); Action(p, "Edit", onEdit, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(6.dp)); Action(p, "Delete", onDelete, modifier = Modifier.fillMaxWidth()) }
+        val f = m.file
+        if (f != null && !m.deleted && !f.kept && !f.expired) { Spacer(Modifier.height(6.dp)); Action(p, "Keep (don't delete after 7 days)", onKeep, modifier = Modifier.fillMaxWidth()) }
+        if (m.sender == me && !m.deleted) {
+            if (m.kind == "text") { Spacer(Modifier.height(6.dp)); Action(p, "Edit", onEdit, modifier = Modifier.fillMaxWidth()) }
+            Spacer(Modifier.height(6.dp)); Action(p, "Delete", onDelete, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -393,5 +404,40 @@ internal fun DesignedNewChat(
         if (group) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
             Action(p, "Create group", onCreate, primary = true, enabled = !busy && name.isNotBlank() && picked.isNotEmpty())
         }
+    }
+}
+
+/** A file in a designed bubble: pictures show; anything else is a card that opens it. Then whether it will be deleted. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DFileBody(p: Pal, f: ChatFile, fg: Color, sub: Color, onLong: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shell = p.shell()
+    val open = { (f.download ?: f.url)?.let { openLink(context, if (f.image || f.video || f.audio) f.url ?: it else it) }; Unit }
+    Column(Modifier.padding(bottom = 4.dp)) {
+        if (f.expired || f.url == null) DText("✕ " + f.name, 13.5f, sub, family = p.family, maxLines = 1)
+        else if (f.image) coil.compose.AsyncImage(
+            model = f.url, contentDescription = f.name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.widthIn(max = 276.dp).heightIn(min = 80.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card))
+                .combinedClickable(onClick = open, onLongClick = onLong)
+        ) else Row(
+            Modifier.then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(fg.copy(alpha = .08f)))
+                .combinedClickable(onClick = open, onLongClick = onLong).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(when { f.video -> Icons.Rounded.Movie; f.audio -> Icons.Rounded.AudioFile; else -> Icons.Rounded.InsertDriveFile }, null, Modifier.size(28.dp), tint = fg)
+            Column(Modifier.padding(start = 10.dp).widthIn(max = 200.dp)) {
+                DText(f.name, 14f, fg, weight = 700, family = p.family, maxLines = 2)
+                DText("${fileSize(f.size)} · ${if (f.video || f.audio) "play" else "open"}", 11.5f, sub, family = p.family)
+            }
+        }
+        DText(
+            when {
+                f.expired -> "expired: files are deleted after 7 days unless kept"
+                f.kept -> "kept" + (f.keptName?.let { " by $it" } ?: "")
+                else -> "deletes ${deletesIn(f.expires)} · long-press to keep"
+            }.let { if (shell) it else it.replaceFirstChar { c -> c.uppercase() } },
+            11f, sub, family = p.family, modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }

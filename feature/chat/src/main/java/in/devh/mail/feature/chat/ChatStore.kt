@@ -19,7 +19,13 @@ object ChatState {
     val pendingOpen = MutableStateFlow<String?>(null)
     /** Unread conversations, for badges. */
     val unread = MutableStateFlow(0)
+    /** Something shared from another app ("Share to devh Chat"), waiting for a conversation to be picked. */
+    val pendingShare = MutableStateFlow<ChatShare?>(null)
 }
+
+/** A file shared into the app, already copied to the cache (the sharing app's permission doesn't last). */
+data class SharedFile(val path: String, val name: String, val mime: String, val size: Long)
+data class ChatShare(val text: String, val files: List<SharedFile>)
 
 data class Typing(val name: String, val until: Long)
 

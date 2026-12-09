@@ -254,11 +254,18 @@ fun NavGraph(
             navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true }
         }
     }
+    val pendingShare by `in`.devh.mail.feature.chat.ChatState.pendingShare.collectAsState()
+    LaunchedEffect(pendingShare, isAuthenticated, isLoading) {
+        if (pendingShare != null && isAuthenticated && !isLoading && navController.currentDestination?.route?.startsWith("chat") != true) {
+            navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true }
+        }
+    }
     val pendingForm by `in`.devh.mail.feature.forms.FormsDeepLinks.pending.collectAsState()
     LaunchedEffect(pendingForm, isAuthenticated, isLoading) {
         val f = pendingForm
         if (f != null && isAuthenticated && !isLoading) {
             `in`.devh.mail.feature.forms.FormsDeepLinks.pending.value = null
+            navController.popBackStack(Screen.Forms.route, inclusive = true)
             navController.navigate(Screen.Forms.createRoute(f)) { launchSingleTop = true }
         }
     }
@@ -267,6 +274,8 @@ fun NavGraph(
         val ev = pendingCalEvent
         if (ev != null && isAuthenticated && !isLoading) {
             `in`.devh.mail.feature.calendar.CalDeepLinks.pending.value = null
+            // A Calendar already open keeps its arguments: replace it so the event opens.
+            navController.popBackStack(Screen.Calendar.route, inclusive = true)
             navController.navigate(Screen.Calendar.createRoute(ev)) { launchSingleTop = true }
         }
     }
