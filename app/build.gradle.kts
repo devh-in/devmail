@@ -35,8 +35,8 @@ android {
         applicationId = "in.devh.mail"
         minSdk = 26
         targetSdk = 37
-        versionCode = 123
-        versionName = "2.0.23"
+        versionCode = 124
+        versionName = "2.0.24"
         buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en") }
