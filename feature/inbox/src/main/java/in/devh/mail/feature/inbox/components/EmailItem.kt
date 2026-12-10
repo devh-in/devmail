@@ -201,6 +201,11 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
             )
         }
         Spacer(modifier = Modifier.weight(1f))
+        // The unread dot leads the time, so every row's time ends at the same edge.
+        if (isUnread) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Text(
             text = formatTimestamp(thread.date, use24HourTime),
             style = MaterialTheme.typography.labelMedium,
@@ -208,10 +213,6 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
             color = if (isUnread) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (isUnread) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        }
     }
 }
 

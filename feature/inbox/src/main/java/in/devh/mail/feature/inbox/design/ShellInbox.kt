@@ -73,6 +73,8 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
         }
         ShellNotices(model, actions)
         RefreshBox(model, actions, Modifier.weight(1f)) {
+            // One time column: every sender starts at the same x, whether the label is "6:50", "10:28" or "wed".
+            val timeWidth = shown.maxOfOrNull { dayLabel(it.date, model.use24HourTime).length } ?: 0
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 model.meeting?.let { mt ->
                     item(key = "meeting") {
@@ -107,7 +109,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                         }
                         Column(Modifier.weight(1f)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                DText(dayLabel(m.date, model.use24HourTime).lowercase(), 13.5f, t.dim, family = mono, lh = 1.45f)
+                                DText(dayLabel(m.date, model.use24HourTime).lowercase().padEnd(timeWidth), 13.5f, t.dim, family = mono, lh = 1.45f)
                                 DText(senderName(m.from).lowercase(), 13.5f, t.dim, Modifier.weight(1f), family = mono, lh = 1.45f, maxLines = 1)
                                 if (m.messageCount > 1) DText("+${m.messageCount - 1}", 13.5f, t.acc, family = mono, lh = 1.45f)
                             }
