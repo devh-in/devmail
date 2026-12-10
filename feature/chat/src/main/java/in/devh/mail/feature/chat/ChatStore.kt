@@ -5,6 +5,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -139,6 +141,8 @@ class ChatStore private constructor(val api: ChatApi) {
             "presence" -> _online.update { if (e.optBoolean("online")) it + e.optString("sub") else it - e.optString("sub") }
             "message" -> {
                 val m = ChatApi.msgOf(e.getJSONObject("message"))
+                // Your own message can arrive here before the send call returns: don't show it twice.
+                if (m.sender == me) inFlight?.let { k -> _pending.update { l -> l.filterNot { it.key == k && it.conv == m.conv && it.body == m.body } } }
                 upsert(m)
                 clearTyping(m.conv, m.sender)
                 val list = _convs.value ?: return
@@ -246,6 +250,40 @@ class ChatStore private constructor(val api: ChatApi) {
         val m = api.send(conv, text, replyTo, forwarded)
         upsert(m)
         _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
+    }
+
+    /** A message on its way: shown at once, kept with a retry if it couldn't go. */
+    data class Pending(val key: Long, val conv: String, val body: String, val replyTo: Long?, val failed: Boolean, val created: Long)
+    private val _pending = MutableStateFlow<List<Pending>>(emptyList())
+    val pending: StateFlow<List<Pending>> = _pending
+    private val sendOrder = Mutex()
+    private var inFlight: Long? = null
+
+    // shortcut: kept in memory, so an unsent message is lost if the app is killed; store it when that matters.
+    fun queue(conv: String, body: String, replyTo: Long?) {
+        val p = Pending(System.nanoTime(), conv, body, replyTo, false, System.currentTimeMillis())
+        _pending.update { it + p }
+        deliver(p)
+    }
+
+    fun retry(key: Long) {
+        val p = _pending.value.firstOrNull { it.key == key && it.failed } ?: return
+        _pending.update { l -> l.map { if (it.key == key) it.copy(failed = false) else it } }
+        deliver(p)
+    }
+
+    fun discard(key: Long) = _pending.update { l -> l.filter { it.key != key } }
+
+    // One at a time, so messages arrive in the order they were typed.
+    private fun deliver(p: Pending) = scope.launch {
+        sendOrder.withLock {
+            inFlight = p.key
+            runCatching { send(p.conv, p.body, p.replyTo) }.fold(
+                { discard(p.key) },
+                { _pending.update { l -> l.map { if (it.key == p.key) it.copy(failed = true) else it } } },
+            )
+            inFlight = null
+        }
     }
 
     /** Files being sent, with progress 0..1. */

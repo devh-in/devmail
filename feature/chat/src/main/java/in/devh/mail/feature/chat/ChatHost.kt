@@ -513,6 +513,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     val title = c?.title(me) ?: "Chat"
     val who = (typing[convId] ?: emptyMap()).filterKeys { it != me }.values.filter { it.until > System.currentTimeMillis() }
     val connected by store.connected.collectAsState()
+    val pendingSends by store.pending.collectAsState()
     val sub = when {
         !connected -> "connecting…"
         who.isNotEmpty() -> if (c?.kind == "dm") "typing…" else "${who.joinToString(", ") { it.name.substringBefore(' ') }} typing…"
@@ -526,19 +527,25 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     val pal = rememberPal()
     if (info) c?.let { ConvInfoSheet(store, it, title, onDismiss = { info = false }, onGone = { info = false; onBack() }) }
     if (pal.k != null) {
-        val readUp = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
+        val others = c?.members?.filter { it.sub != me }.orEmpty()
+        val readUp = others.minOfOrNull { it.lastRead } ?: 0
+        val queued = pendingSends.filter { it.conv == convId }
+        // A message just sent is at the bottom: go there.
+        val newest = queued.maxOfOrNull { it.key }
+        LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
         fun send() {
             val t = text.trim(); if (t.isEmpty()) return
-            sending = true; err = null
-            val ed = editing; val rt = replyTo
+            err = null
+            val ed = editing
+            if (ed == null) { store.queue(convId, t, replyTo?.id); text = ""; replyTo = null; return }
+            sending = true
             scope.launch {
-                runCatching { if (ed != null) store.api.edit(ed.id, t) else store.send(convId, t, rt?.id) }
-                    .fold({ text = ""; replyTo = null; editing = null }, { err = it.message ?: "Couldn't send" })
+                runCatching { store.api.edit(ed.id, t) }.fold({ text = ""; editing = null }, { err = it.message ?: "Couldn't save" })
                 sending = false
             }
         }
-        DesignedConversation(
-            pal, c, title, sub, connected && (who.isNotEmpty() || sub == "Online"), msgs, more[convId] == true, me, online, readUp, inThisCall, liveCall, list,
+        ShellConversation(
+            pal, c, title, sub, connected && (who.isNotEmpty() || sub == "Online"), msgs, more[convId] == true, me, readUp, inThisCall, liveCall, list,
             text, { text = it; if (it.isNotBlank()) store.typing(convId) }, replyTo, editing, { replyTo = null; if (editing != null) { editing = null; text = "" } }, err, sending, ::send,
             onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
             onJoin = { cb -> joinCall(cb, account, convId, me) },
@@ -547,6 +554,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             onInfo = { info = true }, onReply = { replyTo = it; editing = null }, highlighted = highlighted, onQuote = ::jumpTo,
             firstNew = firstNew, away = away, onLatest = ::latest, onPinned = ::jumpTo, onUnpin = { pin(null) },
             recordingSince = recorder.startedAt, onRecord = record, onRecordCancel = recorder::cancel, onRecordSend = ::sendVoice,
+            typers = who.map { it.name.substringBefore(' ') }, pending = queued, onRetry = store::retry, onDiscard = { store.discard(it) },
         )
         menuFor?.let { m ->
             DesignedMessageMenu(pal, m, me, { menuFor = null },
@@ -555,6 +563,9 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 onForward = { forward(m); menuFor = null },
                 onPin = if (c?.canPin == true) ({ pin(m.id.takeIf { it != c.pinned?.id }); menuFor = null }) else null,
                 pinned = c?.pinned?.id == m.id,
+                seenBy = if (m.sender != me || c?.kind == "dm") null else others.filter { it.lastRead >= m.id }.let { read ->
+                    if (read.isEmpty()) "seen by no one yet" else "seen by " + read.joinToString(", ") { it.name.substringBefore(' ') }
+                },
                 onCopy = { clipboard.setText(AnnotatedString(m.body)); menuFor = null },
                 onEdit = { editing = m; replyTo = null; text = m.body; menuFor = null },
                 onDelete = { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null },

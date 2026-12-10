@@ -130,7 +130,7 @@ internal fun RecordingBar(p: Pal, startedAt: Long, onCancel: () -> Unit, onSend:
 
 /** Plays an audio file in its bubble. */
 @Composable
-internal fun VoicePlayer(url: String, fg: Color) {
+internal fun VoicePlayer(url: String, fg: Color, bars: Boolean = false) {
     var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
     var ready by remember(url) { mutableStateOf(false) }
     var playing by remember(url) { mutableStateOf(false) }
@@ -156,7 +156,12 @@ internal fun VoicePlayer(url: String, fg: Color) {
     val duration = player?.takeIf { ready }?.duration?.coerceAtLeast(1) ?: 0
     Row(Modifier.width(220.dp).press(::toggle, if (playing) "Pause" else "Play").padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(30.dp), tint = fg)
-        LinearProgressIndicator(progress = { if (duration > 0) position.toFloat() / duration else 0f }, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), color = fg, trackColor = fg.copy(alpha = .2f))
+        val played = if (duration > 0) position.toFloat() / duration else 0f
+        if (bars) Row(Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            // Heights are decoration from the link, not the sound itself.
+            val heights = remember(url) { val r = kotlin.random.Random(url.hashCode()); List(24) { r.nextInt(5, 23) } }
+            heights.forEachIndexed { i, h -> Box(Modifier.width(3.dp).height(h.dp).background(if (i < played * heights.size) fg else fg.copy(alpha = .35f))) }
+        } else LinearProgressIndicator(progress = { played }, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), color = fg, trackColor = fg.copy(alpha = .2f))
         DText(if (failed) "retry" else if (duration > 0) clock((if (position > 0) position else duration).toLong()) else if (playing) "…" else "voice", 11.5f, fg)
     }
 }
