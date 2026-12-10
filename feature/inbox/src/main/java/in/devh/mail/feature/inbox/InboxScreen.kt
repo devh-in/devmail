@@ -712,6 +712,7 @@ fun InboxScreen(
                                                         groupName = displayItem.groupName,
                                                         count = displayItem.count,
                                                         unreadCount = displayItem.unreadCount,
+                                                        fromEmail = displayItem.fromEmail,
                                                         isExpanded = displayItem.isExpanded,
                                                         onClick = {
                                                             expandedGroupsList =
@@ -1730,18 +1731,23 @@ private fun GroupHeaderItem(
     groupName: String,
     count: Int,
     unreadCount: Int,
+    fromEmail: String,
     isExpanded: Boolean,
     onClick: () -> Unit
 ) {
+    // The same card as a mail row.
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clip(`in`.devh.mail.ui.design.groupShape(first = true, last = true))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AvatarCircle(
-            photoUrl = null,
+            photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarByEmail(fromEmail),
             displayName = groupName,
             size = 40.dp,
             textStyle = MaterialTheme.typography.titleMedium

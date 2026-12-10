@@ -184,7 +184,7 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
         HorizontalFloatingToolbar(
             expanded = true,
             floatingActionButton = {
-                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = { newChat = true }) {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = { newChat = true }, containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                     Icon(if (filter == ChatFilter.CALLS) Icons.Rounded.AddIcCall else Icons.Rounded.Edit, if (filter == ChatFilter.CALLS) "New call" else "New chat")
                 }
             },

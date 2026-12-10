@@ -132,9 +132,7 @@ internal fun SearchFilterBar(
                 Spacer(Modifier.weight(1f))
 
                 if (!filters.isEmpty) {
-                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onFiltersChanged(SearchFilters()) }) {
-                        Icon(Icons.Rounded.Clear, contentDescription = "Clear filters", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    `in`.devh.mail.ui.design.DevmailTextButton({ onFiltersChanged(SearchFilters()) }) { Text("Reset") }
                 }
             }
         }

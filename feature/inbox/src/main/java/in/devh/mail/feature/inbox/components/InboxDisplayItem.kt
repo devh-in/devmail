@@ -14,7 +14,7 @@ sealed class InboxDisplayItem {
         val unreadCount: Int,
         val latestDate: Long,
         val isExpanded: Boolean,
-        val avatarUrl: String?,
+        val fromEmail: String,
         val tab: String = ""
     ) : InboxDisplayItem() {
         override val key: String get() = "${tab}_group_$groupName"
@@ -100,7 +100,7 @@ fun flattenDisplayItems(
                 unreadCount = unreadCount,
                 latestDate = group.date,
                 isExpanded = isExpanded,
-                avatarUrl = null,
+                fromEmail = group.threads.first().fromEmail,
                 tab = tabPrefix
             )
         )

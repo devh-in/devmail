@@ -65,14 +65,14 @@ fun ago(iso: String): String = runCatching {
 fun Txt(p: Pal, text: String, size: Float = 15f, weight: Int = 400, dim: Boolean = false, color: Color? = null, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, lh: Float = 0f, ls: Float = 0f) =
     DText(text, size, color ?: if (dim) p.dim else p.fg, modifier, weight = weight, family = p.family, maxLines = maxLines, lh = lh, ls = ls)
 
-/** Page header: `~/title` on Shell, a Material 3 Expressive flexible top app bar on Material. */
+/** Page header: `~/title` on Shell, a top app bar with an inline title on Material. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Header(p: Pal, title: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
     val k = p.k
     if (k != null) { DesignHeader(k, title, onBack, trailing); return }
-    androidx.compose.material3.MediumFlexibleTopAppBar(
-        title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+    androidx.compose.material3.TopAppBar(
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) androidx.compose.material3.IconButton(onClick = onBack) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back")

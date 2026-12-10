@@ -3,11 +3,13 @@ package `in`.devh.mail.feature.calls
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import `in`.devh.mail.ui.design.DField
+import `in`.devh.mail.ui.design.DK
 import `in`.devh.mail.ui.design.DText
 import `in`.devh.mail.ui.design.DesignButton
-import `in`.devh.mail.ui.design.DesignRow
 import `in`.devh.mail.ui.design.ShellAction
 import `in`.devh.mail.ui.design.ShellInput
 import `in`.devh.mail.ui.design.press
@@ -21,6 +23,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,11 +71,14 @@ internal fun NewMeetingSheet(api: CallsApi, onDismiss: () -> Unit, onStart: (cod
                     ShellAction(k, "join now", { onStart(m.code, m.title) }, strong = true)
                 } else {
                     DText("# new meeting", 15f, k.fg, weight = 800, family = k.family)
-                    ShellInput(k, "title (optional)", title, { title = it })
-                    DesignRow(k, "start now", { if (!busy) create { onStart(it.code, it.title) } }, detail = "check mic and camera, then go in")
-                    DesignRow(k, "meet later", { if (!busy) create { made = it } }, detail = "get a link to share")
-                    DesignRow(k, "schedule", { if (!busy) create { onOpenRoom(it.id) } }, detail = "pick a time, invite by email")
-                    if (busy) DText("creating…", 12.5f, k.dim, family = k.family)
+                    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).border(1.dp, k.outline).padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        DText(">", 15f, k.fg, Modifier.padding(end = 10.dp), weight = 800, family = k.family)
+                        DField(title, { title = it }, "title (optional)", k.fg, k.dim, k.family, 15f, modifier = Modifier.weight(1f).semantics { contentDescription = "title" })
+                    }
+                    Choice(k, "start now", "check mic and camera, then go in", !busy, primary = true) { create { onStart(it.code, it.title) } }
+                    Choice(k, "meet later", "get a link to share", !busy) { create { made = it } }
+                    Choice(k, "schedule", "pick a time, invite by email", !busy) { create { onOpenRoom(it.id) } }
+                    if (busy) DText("creating…", 12.5f, k.dim, Modifier.padding(top = 10.dp), family = k.family)
                     error?.let { DText("! $it", 13.5f, k.fg, weight = 800, family = k.family) }
                 }
             }
@@ -109,6 +117,26 @@ internal fun NewMeetingSheet(api: CallsApi, onDismiss: () -> Unit, onStart: (cod
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.navigationBarsPadding())
         }
+    }
+}
+
+/** A boxed Shell action; [primary] is filled, so the usual choice stands out. */
+@Composable
+private fun Choice(k: DK, label: String, detail: String, enabled: Boolean, primary: Boolean = false, onClick: () -> Unit) {
+    val ink = (if (primary) k.onAction else k.fg).copy(alpha = if (enabled) 1f else .4f)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp)
+            .background(if (primary) k.action.copy(alpha = if (enabled) 1f else .4f) else Color.Transparent)
+            .border(1.dp, if (primary) Color.Transparent else k.outline)
+            .then(if (enabled) Modifier.press(onClick, label) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            DText(label, 15f, ink, weight = 800, family = k.family)
+            DText(detail, 12f, ink.copy(alpha = ink.alpha * .7f), Modifier.padding(top = 2.dp), family = k.family)
+        }
+        DText("→", 15f, ink, weight = 800, family = k.family)
     }
 }
 

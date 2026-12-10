@@ -434,7 +434,7 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                 }
             },
             floatingActionButton = {
-                if (canAdd && !`in`.devh.mail.ui.design.isShell) MediumFloatingActionButton({ addMenu = true }) { Icon(Icons.Rounded.Add, "New", Modifier.size(FloatingActionButtonDefaults.MediumIconSize)) }
+                if (canAdd && !`in`.devh.mail.ui.design.isShell) ExtendedFloatingActionButton(onClick = { addMenu = true }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("New") })
             },
         ) { pad ->
             val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()

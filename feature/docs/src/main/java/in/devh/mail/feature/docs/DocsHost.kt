@@ -1,5 +1,8 @@
 package `in`.devh.mail.feature.docs
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Add
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -119,7 +122,7 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
             if (shell) DText("/", 15f, p.action, weight = 800, family = p.family)
             DField(query, { query = it }, if (shell) "search pages" else "Search pages", p.fg, dimSearch, p.family, 15f, modifier = Modifier.weight(1f), cursor = if (shell) p.action else p.fg)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Filter.entries.forEach { f -> Chip(p, f.label, filter == f) { filter = f } }
         }
         val all = pages
@@ -141,7 +144,7 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
         } else shown = emptyList()
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = if (shell) 88.dp else 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)) {
             if (all == null && error == null) item { Txt(p, "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
             error?.let { e -> item { Txt(p, e, 13f, color = if (shell) p.action else MaterialErr(p), modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) } }
             if (filter == Filter.TRASH && q.isEmpty()) {
@@ -165,9 +168,12 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
             }
         }
         if (shell) ShellFab(p.k!!, if (creating) "creating…" else "new page", { create() }, Modifier.align(Alignment.BottomEnd))
-        }
-        if (!shell) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-            Action(p, if (creating) "…" else "New page", { create() }, primary = true, modifier = Modifier.height(54.dp).widthIn(min = 120.dp))
+        else androidx.compose.material3.ExtendedFloatingActionButton(
+            onClick = { create() },
+            icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add, null) },
+            text = { androidx.compose.material3.Text(if (creating) "Creating…" else "New page") },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        )
         }
     }
     confirmForever?.let { t ->

@@ -193,7 +193,7 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
             }
         },
         floatingActionButton = {
-            MediumFloatingActionButton({ route = CalRoute.Edit(null, sel) }) { Icon(Icons.Rounded.Add, "New event", Modifier.size(FloatingActionButtonDefaults.MediumIconSize)) }
+            ExtendedFloatingActionButton(onClick = { route = CalRoute.Edit(null, sel) }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("New event") })
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
