@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.drive
 
 import android.content.ClipData
@@ -10,11 +11,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import `in`.devh.mail.ui.design.expressiveClick
+import `in`.devh.mail.ui.design.reveal
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.focusRequester
@@ -435,7 +439,10 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                 if (sk != null && canAdd) `in`.devh.mail.ui.design.ShellCommandBar(sk, "new (upload, mkdir)") { addMenu = true }
             },
         ) { pad ->
-            PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize().padding(pad)) {
+            val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+            PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize().padding(pad), state = ptr, indicator = {
+                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(state = ptr, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+            }) {
                 val items = listing?.items?.let { l ->
                     val cmp: Comparator<DNode> = when (sort) {
                         Sort.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
@@ -475,8 +482,8 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                                 else -> "The trash is empty"
                             })
                         }
-                        else -> items(items, key = { it.id }) { n ->
-                            NodeRow(api, loader, n, tab, searching, onClick = { open(n) }, onMore = { actions = n })
+                        else -> itemsIndexed(items, key = { _, it -> it.id }) { i, n ->
+                            NodeRow(api, loader, n, tab, searching, onClick = { open(n) }, onMore = { actions = n }, index = i, count = items.size)
                         }
                     }
                 }
@@ -655,7 +662,7 @@ private fun Thumb(api: DriveApi, loader: ImageLoader, n: DNode, size: Int = 44) 
 }
 
 @Composable
-private fun NodeRow(api: DriveApi, loader: ImageLoader, n: DNode, tab: Tab, searching: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+private fun NodeRow(api: DriveApi, loader: ImageLoader, n: DNode, tab: Tab, searching: Boolean, onClick: () -> Unit, onMore: () -> Unit, index: Int = 0, count: Int = 1) {
     `in`.devh.mail.ui.design.rememberDK()?.let { k ->
         val meta = buildList {
             if (n.trashed != null) add("deleted ${dateText(n.trashed)}") else {
@@ -670,7 +677,14 @@ private fun NodeRow(api: DriveApi, loader: ImageLoader, n: DNode, tab: Tab, sear
         }
         return
     }
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val shape = `in`.devh.mail.ui.design.groupShape(index, count)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 1.dp).reveal(index, n.id)
+            .expressiveClick(shape, onLongClick = onMore, onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Thumb(api, loader, n)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

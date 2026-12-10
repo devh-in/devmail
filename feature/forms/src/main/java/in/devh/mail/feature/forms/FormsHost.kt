@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.forms
 
 import android.content.ClipData
@@ -10,10 +11,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import `in`.devh.mail.ui.design.expressiveClick
+import `in`.devh.mail.ui.design.reveal
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -118,8 +122,9 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
     }
 
     openId?.let { id ->
-        BackHandler { openId = null; reload++ }
-        FormScreen(api, id, onBack = { openId = null; reload++ })
+        `in`.devh.mail.ui.design.PredictiveBackPage(onBack = { openId = null; reload++ }) {
+            FormScreen(api, id, onBack = { openId = null; reload++ })
+        }
         return
     }
 
@@ -174,7 +179,10 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
                         StatusFilter.DRAFT -> f.isDraft
                     }
             }
-            PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize()) {
+            val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+            PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize(), state = ptr, indicator = {
+                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(state = ptr, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+            }) {
                 when {
                     err != null && forms == null -> Message(err!!, error = true) { reload++ }
                     shown == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxSize())
@@ -188,11 +196,11 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
                     }
                     shown.isEmpty() -> Message("No forms match")
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = if (sk != null) PaddingValues(top = 6.dp, bottom = 32.dp) else PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 32.dp)) {
-                        items(shown, key = { it.id }) { f ->
+                        itemsIndexed(shown, key = { _, it -> it.id }) { i, f ->
                             if (f.submissions > 0 && !lastResponse.containsKey(f.id)) LaunchedEffect(f.id) {
                                 runCatching { api.submissions(f.id, limit = 1).items.firstOrNull()?.created }.onSuccess { lastResponse[f.id] = it }
                             }
-                            FormRow(f, lastResponse[f.id], folders.firstOrNull { it.id == f.folderId }?.name) { openId = f.id }
+                            FormRow(f, lastResponse[f.id], folders.firstOrNull { it.id == f.folderId }?.name, index = i, count = shown.size) { openId = f.id }
                         }
                     }
                 }
@@ -229,15 +237,16 @@ private fun StatusPill(status: String) {
 }
 
 @Composable
-private fun FormRow(f: FormSummary, last: Instant?, folderName: String?, onClick: () -> Unit) {
+private fun FormRow(f: FormSummary, last: Instant?, folderName: String?, index: Int = 0, count: Int = 1, onClick: () -> Unit) {
     `in`.devh.mail.ui.design.rememberDK()?.let { k ->
         val meta = listOfNotNull("${f.submissions} resp", last?.let { "last ${relative(it)}" }, folderName?.let { it.lowercase() + "/" }, f.role?.takeIf { it != "owner" }?.let { "shared" }).joinToString("  ")
         `in`.devh.mail.ui.design.ShellLine(k, when { f.isOpen -> "+"; f.isDraft -> "~"; else -> "x" }, f.title, meta, onClick, bold = f.isOpen) { StatusPill(f.status) }
         return
     }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp),
+        Modifier.fillMaxWidth().padding(vertical = 1.dp).reveal(index, f.id)
+            .expressiveClick(`in`.devh.mail.ui.design.groupShape(index, count), onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

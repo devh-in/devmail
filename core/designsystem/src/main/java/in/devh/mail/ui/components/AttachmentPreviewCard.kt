@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -171,7 +172,7 @@ private fun ThumbnailPreview(
         // Remove button
         if (onRemove != null) {
             IconButton(
-                onClick = onRemove,
+                shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onRemove,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(4.dp)

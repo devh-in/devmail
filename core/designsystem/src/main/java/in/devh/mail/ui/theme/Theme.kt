@@ -37,6 +37,8 @@ data class ThemeConfig(
     val dynamic: Boolean = true,
     val seed: Color = DefaultSeed,
     val systemFont: Boolean = false,
+    /** Material only: liquid-glass floating bottom bar. */
+    val glass: Boolean = false,
 )
 
 val DefaultSeed = Color(0xFF6750A4)
@@ -92,11 +94,12 @@ fun ColorScheme.amoled(): ColorScheme {
     val k = Color.Black
     return copy(
         background = k, surface = k, surfaceDim = k, surfaceContainerLowest = k,
-        surfaceContainerLow = lerp(surfaceContainerLow, k, 0.75f),
-        surfaceContainer = lerp(surfaceContainer, k, 0.6f),
-        surfaceContainerHigh = lerp(surfaceContainerHigh, k, 0.45f),
-        surfaceContainerHighest = lerp(surfaceContainerHighest, k, 0.35f),
-        surfaceBright = lerp(surfaceBright, k, 0.35f),
+        // Containers stay clearly lifted off the black so cards and segmented lists still read.
+        surfaceContainerLow = lerp(surfaceContainerLow, k, 0.5f),
+        surfaceContainer = lerp(surfaceContainer, k, 0.3f),
+        surfaceContainerHigh = lerp(surfaceContainerHigh, k, 0.18f),
+        surfaceContainerHighest = lerp(surfaceContainerHighest, k, 0.1f),
+        surfaceBright = lerp(surfaceBright, k, 0.2f),
         surfaceVariant = lerp(surfaceVariant, k, 0.35f),
         inverseOnSurface = k,
     )

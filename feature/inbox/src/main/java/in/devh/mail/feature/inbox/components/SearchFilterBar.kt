@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -131,7 +132,7 @@ internal fun SearchFilterBar(
                 Spacer(Modifier.weight(1f))
 
                 if (!filters.isEmpty) {
-                    IconButton(onClick = { onFiltersChanged(SearchFilters()) }) {
+                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onFiltersChanged(SearchFilters()) }) {
                         Icon(Icons.Rounded.Clear, contentDescription = "Clear filters", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

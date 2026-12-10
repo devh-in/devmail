@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.settings
 
 import androidx.compose.animation.core.spring
@@ -79,6 +80,15 @@ internal fun AppearanceSettingsScreen(
                 )
                 CardDivider()
                 SeedPicker(theme.seed, enabled = !(theme.dynamic && canMonet)) { viewModel.setSeed(it) }
+                CardDivider()
+                SettingsToggleRow(
+                    icon = Icons.Rounded.BlurOn,
+                    title = "Liquid glass bar",
+                    subtitle = if (android.os.Build.VERSION.SDK_INT >= 33) "A floating glass pill for Mail, Chat and Meet that bends what's behind it"
+                        else "A floating frosted pill for Mail, Chat and Meet (full glass needs Android 13)",
+                    checked = theme.glass,
+                    onCheckedChange = { viewModel.setGlass(it) },
+                )
             }
         }
         ThemeLabel("Text and layout")
@@ -353,7 +363,7 @@ internal fun ScrollableSettingsScaffold(
             androidx.compose.material3.LargeFlexibleTopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) {
                         Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },

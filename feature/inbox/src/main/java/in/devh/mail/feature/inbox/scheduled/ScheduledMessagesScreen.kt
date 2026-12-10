@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.scheduled
 
 import androidx.compose.foundation.layout.*
@@ -35,7 +36,7 @@ fun ScheduledMessagesScreen(
     Scaffold(
         topBar = {
             if (dk != null) `in`.devh.mail.ui.design.DesignHeader(dk, "Scheduled", onBack) else Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
                 Text("Scheduled", style = MaterialTheme.typography.headlineLarge)
             }
         },
@@ -168,7 +169,7 @@ private fun ScheduledMessageItem(
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
-                    onClick = { showCancelConfirm = true },
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = true },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -185,13 +186,13 @@ private fun ScheduledMessageItem(
             title = { Text("Cancel scheduled email?") },
             text = { Text("This will delete the scheduled message and it won't be sent.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showCancelConfirm = false
                     onCancel()
                 }) { Text("Cancel Schedule", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showCancelConfirm = false }) { Text("Keep") }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = false }) { Text("Keep") }
             }
         )
     }

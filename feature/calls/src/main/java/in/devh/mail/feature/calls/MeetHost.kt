@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.calls
 
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -15,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import `in`.devh.mail.ui.design.expressiveClick
+import `in`.devh.mail.ui.design.reveal
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -128,11 +131,9 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     val topLevel = `in`.devh.mail.ui.design.LocalTopLevel.current
     LaunchedEffect(route is Route.Home) { topLevel?.setBarsHidden(route !is Route.Home) }
     DisposableEffect(topLevel) { onDispose { topLevel?.setBarsHidden(false) } }
-    BackHandler(enabled = route != Route.Home) { route = if (route is Route.Lobby && (route as Route.Lobby).guestPin == null) Route.Home else Route.Home }
-
     when (val r = route) {
-        is Route.Lobby -> LobbyScreen(api, r, onBack = { route = before }, onJoined = { route = before })
-        is Route.Room -> RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) })
+        is Route.Lobby -> `in`.devh.mail.ui.design.PredictiveBackPage(onBack = { route = Route.Home }) { LobbyScreen(api, r, onBack = { route = before }, onJoined = { route = before }) }
+        is Route.Room -> `in`.devh.mail.ui.design.PredictiveBackPage(onBack = { route = Route.Home }) { RoomDetailScreen(api, r.id, onBack = { route = Route.Home }, onJoin = { code, title -> route = Route.Lobby(code, title) }) }
         Route.Home -> if (`in`.devh.mail.ui.design.LocalDesignStyle.current != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && (user == null || authError != null)) {
             val k = `in`.devh.mail.ui.design.rememberDK()!!
             `in`.devh.mail.ui.design.DesignPage(k, "Meet", onBack) {
@@ -173,7 +174,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
                         Text(authError!!, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Text("If you changed your mail password, remove and re-add the account.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { reload++ }) { Text("Try again") }
+                        Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { reload++ }) { Text("Try again") }
                     }
                     user == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.align(Alignment.Center))
                     else -> MeetHome(
@@ -192,7 +193,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
 @Composable
 private fun OrgPicker(user: DevhUser, active: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text(active) }
+    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { open = true }) { Text(active) }
     `in`.devh.mail.ui.design.DevmailMenu(open, { open = false }) {
         user.orgs.forEach { o -> DropdownMenuItem({ Text(o.id + if (o.owner) " (owner)" else "") }, onClick = { open = false; onPick(o.id) }) }
     }
@@ -216,7 +217,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
     var joinOpen by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     fun startOf(r: RoomSummary) = r.next?.startsAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + `in`.devh.mail.ui.design.LocalBarInset.current), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalButton(onClick = onNew, enabled = !creating, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(56.dp)) {
@@ -276,19 +277,18 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
 }
 
 @Composable
-private fun MeetSection(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun MeetSection(t: String) = Text(t, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp))
 
 /** One card of a grouped list: big corners on the group's outer ends, small ones between. */
 @Composable
 private fun MeetCard(index: Int, count: Int, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, live: Int, onJoin: () -> Unit) {
-    val big = 24.dp; val small = 6.dp
-    val shape = RoundedCornerShape(
-        topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
-        bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
-    )
+    val shape = `in`.devh.mail.ui.design.groupShape(index, count)
     val c = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = shape, color = c.surfaceContainer, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        shape = shape, color = c.surfaceContainer, contentColor = c.onSurface,
+        modifier = Modifier.fillMaxWidth().reveal(index, title).then(Modifier.expressiveClick(shape, onClick = onClick)),
+    ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(`in`.devh.mail.ui.design.DevhShapes.avatar).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = c.onSecondaryContainer)
@@ -304,7 +304,7 @@ private fun MeetCard(index: Int, count: Int, onClick: () -> Unit, icon: androidx
                 }
             }
             Spacer(Modifier.width(8.dp))
-            FilledTonalButton(onClick = onJoin, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Join") }
+            FilledTonalButton(onClick = onJoin, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Join") }
         }
     }
 }
@@ -398,7 +398,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
     }
     Column(Modifier.fillMaxSize().background(lobbyBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface) }
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
@@ -436,7 +436,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
 @Composable
 private fun LobbyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onClick: () -> Unit) {
     FilledIconButton(
-        onClick = onClick, modifier = Modifier.size(56.dp),
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick, modifier = Modifier.size(56.dp),
         colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer, contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer)
     ) { Icon(icon, null) }
 }

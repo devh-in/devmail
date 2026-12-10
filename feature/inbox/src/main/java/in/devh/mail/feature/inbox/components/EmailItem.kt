@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import `in`.devh.mail.ui.design.jiggle
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -110,9 +111,9 @@ fun EmailItem(
     val interactionSource = remember { MutableInteractionSource() }
     val rowColor by animateColorAsState(
         targetValue = when {
-            selection.isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            isUnread -> MaterialTheme.colorScheme.surfaceContainerLowest
-            else -> MaterialTheme.colorScheme.background
+            selection.isSelected -> MaterialTheme.colorScheme.secondaryContainer
+            isUnread -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = tween(180),
         label = "rowColor"
@@ -121,6 +122,7 @@ fun EmailItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .jiggle(interactionSource, 0.97f)
             .background(rowColor)
             .then(
                 if (selection.isBulkMode) {

@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.calls
 
 import `in`.devh.mail.ui.design.press
@@ -62,7 +63,7 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
                 title = { Text(r?.summary?.title ?: "Room", maxLines = 1) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
                 actions = {
-                    if (r != null) IconButton(onClick = {
+                    if (r != null) IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = {
                         context.startActivity(Intent.createChooser(
                             Intent(Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(Intent.EXTRA_SUBJECT, r.summary.title)

@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.ui.navigation
 import android.content.Context
 import android.content.Intent
@@ -6,6 +7,8 @@ import android.provider.OpenableColumns
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.fadeOut
@@ -156,13 +159,13 @@ private fun ReauthDialog(
         },
         confirmButton = {
             Column {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     authManager.dismissReauth()
                     navController.navigate(Screen.ImapSetup.createRoute(reauth.email))
                 }) {
                     Text("Sign in")
                 }
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     scope.launch {
                         authManager.dismissReauth()
                         val accounts = authManager.getAccounts()
@@ -182,7 +185,7 @@ private fun ReauthDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { authManager.dismissReauth() }) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { authManager.dismissReauth() }) {
                 Text("Later")
             }
         }
@@ -216,11 +219,18 @@ private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry
     else fadeOut(animationSpec = tween(120))
 }
 
+// Back (and the predictive-back swipe, which scrubs these same transitions with the finger):
+// the page being left shrinks toward the centre and fades, as in the system back preview, and
+// the page underneath settles in from a slightly smaller scale. Compose still drops downward.
 private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popExitForRoute() = when (routeType(initialState.destination.route)) {
-    "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(220, easing = NavEasing)) + fadeOut(animationSpec = tween(180))
-    "thread" -> slideOutHorizontally(animationSpec = tween(220, easing = NavEasing)) { it / 5 } + fadeOut(animationSpec = tween(180))
-    else -> fadeOut(animationSpec = tween(150))
+    "compose" -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down, animationSpec = tween(260, easing = NavEasing)) + fadeOut(animationSpec = tween(200))
+    else -> scaleOut(targetScale = 0.88f, animationSpec = tween(260, easing = NavEasing)) +
+        slideOutHorizontally(animationSpec = tween(260, easing = NavEasing)) { it / 10 } +
+        fadeOut(animationSpec = tween(220, delayMillis = 40))
 }
+
+private fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popEnterForRoute() =
+    scaleIn(initialScale = 0.94f, animationSpec = tween(260, easing = NavEasing)) + fadeIn(animationSpec = tween(200))
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -359,7 +369,7 @@ fun NavGraph(
             modifier = Modifier.weight(1f),
             enterTransition = { slideInForRoute() },
             exitTransition = { slideOutForRoute() },
-            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+            popEnterTransition = { popEnterForRoute() },
             popExitTransition = { popExitForRoute() }
         ) {
             composable(Screen.Onboarding.route) {

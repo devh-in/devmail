@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.settings
 
 import androidx.compose.foundation.background
@@ -118,7 +119,7 @@ private fun ImapAccountDetailDialog(
         text = {
             AccountDetailContent(account, reauthInfo?.email == account.email, ImapAccountConfig.devh(account.email))
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Close") } }
     )
 }
 

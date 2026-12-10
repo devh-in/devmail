@@ -53,6 +53,12 @@ class TopLevelChrome(
     val setBarsHidden: (Boolean) -> Unit,
 )
 
+/**
+ * How much of the bottom edge a floating bar covers (the liquid-glass pill draws over the page,
+ * so lists and FABs pad by this). Zero when the bar sits below the content.
+ */
+val LocalBarInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
 /** Set by the main scaffold (Material only). Null when a screen was pushed on its own, with a back arrow. */
 val LocalTopLevel = staticCompositionLocalOf<TopLevelChrome?> { null }
 

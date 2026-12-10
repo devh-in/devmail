@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.components
 
 import `in`.devh.mail.feature.inbox.*
@@ -135,7 +136,7 @@ private fun TitleRow(title: String, subtitle: String, actions: SearchBarActions,
                     Text(if (actions.scheduledCount > 99) "99+" else actions.scheduledCount.toString(), style = MaterialTheme.typography.labelSmall)
                 }
             }) {
-                IconButton(onClick = actions.onScheduledClick) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = actions.onScheduledClick) {
                     Icon(Icons.Rounded.CalendarMonth, contentDescription = "Scheduled", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -174,10 +175,10 @@ private fun BulkSelectionHeader(bulk: BulkSelectionState) {
             }
         }
         TextButton(
-            onClick = if (bulk.selectedCount < bulk.totalCount) bulk.onSelectAll else bulk.onDeselectAll,
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = if (bulk.selectedCount < bulk.totalCount) bulk.onSelectAll else bulk.onDeselectAll,
             colors = ButtonDefaults.textButtonColors(contentColor = ext.onInk)
         ) { Text(if (bulk.selectedCount < bulk.totalCount) "Select all" else "Clear") }
-        IconButton(onClick = bulk.onDone) { Icon(Icons.Rounded.Close, contentDescription = "Done", tint = ext.onInk) }
+        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = bulk.onDone) { Icon(Icons.Rounded.Close, contentDescription = "Done", tint = ext.onInk) }
     }
 }
 
@@ -236,7 +237,7 @@ private fun SearchPill(
             LoadingIndicator(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.primary)
         }
         AnimatedVisibility(visible = query.isNotEmpty(), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-            IconButton(onClick = { onQueryChange(""); focusManager.clearFocus() }, modifier = Modifier.size(40.dp)) {
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onQueryChange(""); focusManager.clearFocus() }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -320,7 +321,7 @@ private fun AvatarButton(
     onClick: () -> Unit,
 ) {
     val ext = DevmailTheme.extendedColors
-    IconButton(onClick = onClick, modifier = modifier.size(52.dp).semantics { contentDescription = "Profile and accounts" }) {
+    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick, modifier = modifier.size(52.dp).semantics { contentDescription = "Profile and accounts" }) {
         if (!userProfile?.photoUrl.isNullOrEmpty()) {
             AsyncImage(model = userProfile?.photoUrl, contentDescription = "Profile",
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,

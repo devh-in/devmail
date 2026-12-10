@@ -34,11 +34,13 @@ data class ThemePrefs(
     val amoled: Boolean = false,
     val dynamic: Boolean = true,
     val seed: String = DEFAULT_SEED,
+    /** Material only: the bottom bar as a floating liquid-glass pill. */
+    val glass: Boolean = false,
 ) {
     val shell: Boolean get() = style == "shell"
 
     fun toJson(): JSONObject = JSONObject()
-        .put("style", style).put("mode", mode).put("amoled", amoled).put("dynamic", dynamic).put("seed", seed)
+        .put("style", style).put("mode", mode).put("amoled", amoled).put("dynamic", dynamic).put("seed", seed).put("glass", glass)
 
     /** The seed as ARGB, falling back to the default for anything that isn't `#rrggbb`. */
     val seedArgb: Int get() = parseHex(seed) ?: parseHex(DEFAULT_SEED)!!
@@ -63,6 +65,7 @@ data class ThemePrefs(
                 amoled = if (j.has("amoled") && !j.isNull("amoled")) j.optBoolean("amoled") else base.amoled,
                 dynamic = if (j.has("dynamic") && !j.isNull("dynamic")) j.optBoolean("dynamic") else base.dynamic,
                 seed = j.optString("seed").takeIf { parseHex(it) != null }?.lowercase() ?: base.seed,
+                glass = if (j.has("glass") && !j.isNull("glass")) j.optBoolean("glass") else base.glass,
             )
         }
     }

@@ -53,5 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.text.google.fonts)
     implementation(libs.androidx.graphics.path)
     implementation(libs.coil.compose)
+    api("io.github.kyant0:backdrop:1.0.6")
+    api("io.github.kyant0:shapes:1.2.0")
     testImplementation(libs.junit)
 }

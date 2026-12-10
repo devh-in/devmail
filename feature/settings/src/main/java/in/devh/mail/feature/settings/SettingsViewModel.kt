@@ -28,6 +28,7 @@ class SettingsViewModel @Inject constructor(
     fun setThemeStyle(style: String) = themeStore.update { it.copy(style = style) }
     fun setThemeMode(mode: String) = themeStore.update { it.copy(mode = mode) }
     fun setAmoled(on: Boolean) = themeStore.update { it.copy(amoled = on) }
+    fun setGlass(on: Boolean) = themeStore.update { it.copy(glass = on) }
     fun setDynamicColor(on: Boolean) = themeStore.update { it.copy(dynamic = on) }
     fun setSeed(hex: String) = themeStore.update { it.copy(seed = hex.lowercase(), dynamic = false) }
     fun setFontScale(scale: FontScale) = viewModelScope.launch { settingsDataStore.setFontScale(scale) }

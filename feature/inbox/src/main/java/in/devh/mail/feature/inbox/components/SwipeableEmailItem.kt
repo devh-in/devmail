@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,10 +93,18 @@ internal fun SwipeableEmailItem(
     }
     val attachments by androidx.compose.runtime.produceState(emptyList<String>(), thread.accountId, thread.latestMessageId) { value = viewModel.attachmentNames(thread) }
     val onStar = { optIsStarred = !optIsStarred; viewModel.toggleStar(thread.threadId, thread.accountId) }
+    // Expressive segmented list: each run of threads is one group of cards, big corners at its
+    // ends and small ones between, and a selected card rounds off completely.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .clip(`in`.devh.mail.ui.design.groupShape(
+                first = groupPosition == GroupPosition.SOLO || groupPosition == GroupPosition.TOP,
+                last = groupPosition == GroupPosition.SOLO || groupPosition == GroupPosition.BOTTOM,
+                selected = selection.isSelected,
+            ))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
         if (selection.isBulkMode) {
             EmailItem(
@@ -124,7 +133,7 @@ internal fun SwipeableEmailItem(
                     SwipeBackground(dismissState, appSettings, tabForSwipe, optIsStarred, optIsRead)
                 }
             ) {
-                Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                Box(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
                     EmailItem(
                         thread = displayThread,
                         onClick = callbacks.onEmailClick,

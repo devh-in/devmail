@@ -28,6 +28,9 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,4 +138,57 @@ fun DevhBadgeIcon(size: Dp, shape: Shape = DevhShapes.group, container: Color = 
     val m = if (k != null) Modifier.size(size).border(1.dp, k.t.line)
     else Modifier.size(size).clip(shape).background(container)
     Box(m, contentAlignment = Alignment.Center) { content() }
+}
+
+/**
+ * Click with the expressive feel: a spring squash while pressed, an overshooting release, a
+ * ripple clipped to [shape] and a light haptic tick. Plain click on Shell.
+ */
+fun Modifier.expressiveClick(
+    shape: Shape? = null,
+    pressedScale: Float = 0.95f,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val base = if (shape != null) this.jiggle(src, pressedScale).clip(shape) else this.jiggle(src, pressedScale)
+    base.combinedClickable(
+        interactionSource = src,
+        indication = androidx.compose.material3.ripple(),
+        onLongClick = onLongClick?.let { l -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); l() } },
+        onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onClick() },
+    )
+}
+
+/**
+ * Segmented-list corners, Material 3 Expressive style: the first and last rows of a group get
+ * large outer corners, rows inside get small ones, and a selected row rounds fully. Animated.
+ */
+@Composable
+fun groupShape(index: Int, count: Int, selected: Boolean = false, outer: Dp = 24.dp, inner: Dp = 6.dp): Shape =
+    groupShape(first = index == 0, last = index == count - 1, selected = selected, outer = outer, inner = inner)
+
+/** [groupShape] for a row that knows only whether it starts or ends its group. */
+@Composable
+fun groupShape(first: Boolean, last: Boolean, selected: Boolean = false, outer: Dp = 24.dp, inner: Dp = 6.dp): Shape {
+    if (isShell) return RectangleShape
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val top by androidx.compose.animation.core.animateDpAsState(if (first || selected) outer else inner, spec, label = "gt")
+    val bottom by androidx.compose.animation.core.animateDpAsState(if (last || selected) outer else inner, spec, label = "gb")
+    return androidx.compose.foundation.shape.RoundedCornerShape(top, top, bottom, bottom)
+}
+
+/**
+ * Rise-and-fade entrance for the first screenful of a list, staggered by [index]; runs once per
+ * key, so scrolling back never replays it. Nothing on Shell or past the ninth row.
+ */
+fun Modifier.reveal(index: Int, key: Any? = Unit): Modifier = composed {
+    if (isShell || index > 8) return@composed this
+    var done by androidx.compose.runtime.saveable.rememberSaveable(key) { androidx.compose.runtime.mutableStateOf(false) }
+    if (done) return@composed this
+    val p = remember { Animatable(0f) }
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(key) { kotlinx.coroutines.delay(index * 40L); p.animateTo(1f, spec); done = true }
+    this.graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = (1f - p.value) * 24.dp.toPx() }
 }

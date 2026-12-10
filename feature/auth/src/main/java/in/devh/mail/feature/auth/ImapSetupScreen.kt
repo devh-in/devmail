@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.auth
 
 import androidx.compose.foundation.layout.*
@@ -106,7 +107,7 @@ fun ImapSetupScreen(
             Column(Modifier.statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, enabled = !busy) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack, enabled = !busy) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = onInk)
                         }
                     }
@@ -172,7 +173,7 @@ fun ImapSetupScreen(
                         keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
-                            IconButton(onClick = { showPassword = !showPassword }) {
+                            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { showPassword = !showPassword }) {
                                 Icon(
                                     if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     contentDescription = if (showPassword) "Hide password" else "Show password"

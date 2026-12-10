@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.detail
 
 import `in`.devh.mail.ui.design.DesignStyle
@@ -257,23 +258,23 @@ fun EmailDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Spacer(Modifier.weight(1f))
                 // The four things you do to a thread.
                 run {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { viewModel.archiveThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { viewModel.archiveThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Rounded.Archive, contentDescription = "Archive", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { viewModel.trashThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { viewModel.trashThread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Rounded.Delete, contentDescription = "Move to trash", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { viewModel.markUnread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { viewModel.markUnread(onComplete = { onBack() }) }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Rounded.MarkEmailUnread, contentDescription = "Mark unread", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { viewModel.toggleStar() }, modifier = Modifier.size(44.dp)) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { viewModel.toggleStar() }, modifier = Modifier.size(44.dp)) {
                             AnimatedContent(
                                 targetState = isStarred,
                                 transitionSpec = {
@@ -394,7 +395,7 @@ private fun DetailContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onRetry) { Text("Retry") }
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onRetry) { Text("Retry") }
                     }
                 }
                 // Crossfade between the loading placeholder and the actual thread content
@@ -916,7 +917,7 @@ private fun MessageBodyContent(
     if (rawBodyIsHtml && bodyIsHtml && appIsDark && config.emailTheme == EmailTheme.AUTO) {
         val label = if (darkMailOn) "Dark mail: on" else "Dark mail: off"
         if (!DesignTextAction(label, "◐") { darkLocal = !darkMailOn }) {
-            TextButton(onClick = { darkLocal = !darkMailOn }, modifier = Modifier.padding(start = 16.dp)) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { darkLocal = !darkMailOn }, modifier = Modifier.padding(start = 16.dp)) {
                 Icon(Icons.Rounded.DarkMode, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
@@ -1185,7 +1186,7 @@ private fun BodyViewModeSwitch(selected: BodyViewMode, onSelect: (BodyViewMode) 
 @Composable
 private fun QuotedTextToggle(showQuotedText: Boolean, onToggle: () -> Unit) {
     if (DesignTextAction(if (showQuotedText) "Hide quoted text" else "Show quoted text", if (showQuotedText) "-" else "+", onToggle)) return
-    TextButton(onClick = onToggle, modifier = Modifier.padding(start = 16.dp)) {
+    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onToggle, modifier = Modifier.padding(start = 16.dp)) {
         Icon(
             imageVector = if (showQuotedText) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
             contentDescription = null,
@@ -1210,7 +1211,7 @@ private fun DeveloperCopyButton(email: Email) {
             android.widget.Toast.makeText(context, "Raw body copied", android.widget.Toast.LENGTH_SHORT).show()
         }) return
     TextButton(
-        onClick = {
+        shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("email_body", email.body))
             android.widget.Toast.makeText(context, "Raw body copied", android.widget.Toast.LENGTH_SHORT).show()
@@ -1365,7 +1366,7 @@ private fun EmailWebViewCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = {
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                         loadError = null
                         isLoaded = false
                         renderGeneration++
@@ -1421,15 +1422,15 @@ private fun LinkPreviewDialog(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Row {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Link", uri.toString()))
                     Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
                 }) { Text("Copy") }
-                TextButton(onClick = onOpen, enabled = supported) { Text("Open") }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onOpen, enabled = supported) { Text("Open") }
             }
         }
     )
@@ -2256,7 +2257,7 @@ private fun VerificationCodeBanner(code: String) {
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
-            OutlinedButton(onClick = {
+            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(code))
                 android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show()
             }) { Text("Copy") }

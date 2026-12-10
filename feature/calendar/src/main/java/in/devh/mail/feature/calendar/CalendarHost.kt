@@ -138,10 +138,11 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
 
     when (val r = route) {
         is CalRoute.Edit -> {
-            BackHandler { route = CalRoute.Month }
-            Editor(api, r.existing, r.day, onClose = { route = CalRoute.Month }, onSaved = { msg ->
-                route = CalRoute.Month; reload++; scope.launch { snack.showSnackbar(msg) }
-            })
+            `in`.devh.mail.ui.design.PredictiveBackPage(onBack = { route = CalRoute.Month }) {
+                Editor(api, r.existing, r.day, onClose = { route = CalRoute.Month }, onSaved = { msg ->
+                    route = CalRoute.Month; reload++; scope.launch { snack.showSnackbar(msg) }
+                })
+            }
             return
         }
         CalRoute.Month -> Unit

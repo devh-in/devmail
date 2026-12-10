@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.compose
 
 import `in`.devh.mail.core.network.provider.SendAsAlias
@@ -282,7 +283,7 @@ private fun DraftsModal(
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             IconButton(
-                                onClick = { onQuickSend(draft); onDismiss() },
+                                shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onQuickSend(draft); onDismiss() },
                                 modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
                             ) {
                                 Icon(
@@ -323,12 +324,12 @@ private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, u
             title = { Text("Confirm Send") },
             text = { Text("Are you sure you want to send this email?") },
             confirmButton = {
-                TextButton(onClick = { viewModel.confirmSend() }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.confirmSend() }) {
                     Text("Send")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissConfirmSend() }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.dismissConfirmSend() }) {
                     Text("Cancel")
                 }
             }
@@ -347,7 +348,7 @@ private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, u
 private fun TopBarActions(state: ComposeUiState, viewModel: ComposeViewModel) {
     var showTemplates by remember { androidx.compose.runtime.mutableStateOf(false) }
     val templates by viewModel.templatesFlow.collectAsState(initial = emptyList())
-    IconButton(onClick = { showTemplates = true }) {
+    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { showTemplates = true }) {
         Icon(
             imageVector = Icons.Rounded.Description,
             contentDescription = "Templates",
@@ -362,7 +363,7 @@ private fun TopBarActions(state: ComposeUiState, viewModel: ComposeViewModel) {
         )
     }
     IconButton(
-        onClick = { viewModel.showSchedulePicker() },
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { viewModel.showSchedulePicker() },
         enabled = state.to.isNotBlank()
     ) {
         Icon(
@@ -545,7 +546,7 @@ fun ComposeScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = handleBack) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = handleBack) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Spacer(Modifier.width(8.dp))
@@ -809,7 +810,7 @@ private fun FormatButton(
 ) {
     val jsValue = if (config.command == "formatBlock") config.value else "null"
     IconButton(
-        onClick = { webView?.evaluateJavascript("document.execCommand('${config.command}',false,$jsValue);reportFmt();", null) },
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { webView?.evaluateJavascript("document.execCommand('${config.command}',false,$jsValue);reportFmt();", null) },
         modifier = modifier
     ) {
         Icon(icon(), config.description, tint = if (config.isActive) config.activeTint else config.inactiveTint, modifier = Modifier.size(20.dp))
@@ -833,10 +834,10 @@ private fun ScheduleSendDialog(
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
-                TextButton(onClick = { step = 1 }) { Text("Next") }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { step = 1 }) { Text("Next") }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -851,7 +852,7 @@ private fun ScheduleSendDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     val dateMillis = datePickerState.selectedDateMillis ?: System.currentTimeMillis()
                     val cal = java.util.Calendar.getInstance().apply {
                         timeInMillis = dateMillis
@@ -864,7 +865,7 @@ private fun ScheduleSendDialog(
                 }) { Text("Schedule") }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         )
     }
@@ -1037,7 +1038,7 @@ private fun FromFieldSection(
         }
         Spacer(Modifier.width(8.dp))
         TextButton(
-            onClick = { onToggleCcBcc() },
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onToggleCcBcc() },
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
         ) {
             Text(
@@ -1261,14 +1262,14 @@ private fun ComposeBottomBar(
                     .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDraftsClick, enabled = !isSending && !isSent) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onDraftsClick, enabled = !isSending && !isSent) {
                     Icon(
                         imageVector = Icons.Rounded.Drafts,
                         contentDescription = "Drafts",
                         tint = onBar.copy(alpha = 0.75f)
                     )
                 }
-                IconButton(onClick = onAttach, enabled = !isSending && !isSent) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onAttach, enabled = !isSending && !isSent) {
                     Icon(
                         imageVector = Icons.Rounded.AttachFile,
                         contentDescription = "Attach",

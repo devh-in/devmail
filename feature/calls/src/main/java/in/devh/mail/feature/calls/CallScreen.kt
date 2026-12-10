@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.calls
 
 import `in`.devh.mail.ui.design.DText
@@ -178,7 +179,7 @@ private fun CallScreenContent(client: CallClient, inPip: Boolean, onMinimize: ()
                     }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = onClose) { Text("Done") }
+                Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onClose) { Text("Done") }
             }
         }
         return
@@ -299,8 +300,8 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
             Icon(Icons.Rounded.FiberManualRecord, "Recording", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        if (st.local.cam) IconButton(onClick = onFlip) { Icon(Icons.Rounded.FlipCameraAndroid, "Flip camera", tint = MaterialTheme.colorScheme.onSurface) }
-        IconButton(onClick = onPeople) { Icon(Icons.Rounded.Group, "People", tint = MaterialTheme.colorScheme.onSurface) }
+        if (st.local.cam) IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onFlip) { Icon(Icons.Rounded.FlipCameraAndroid, "Flip camera", tint = MaterialTheme.colorScheme.onSurface) }
+        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onPeople) { Icon(Icons.Rounded.Group, "People", tint = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
@@ -437,7 +438,7 @@ private fun CtlButton(icon: androidx.compose.ui.graphics.vector.ImageVector, des
     val bg = when { danger -> MaterialTheme.colorScheme.error; on -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f); else -> MaterialTheme.colorScheme.onSurface }
     val fg = if (danger) MaterialTheme.colorScheme.onError else if (!on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
     BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 9) "9+" else "$badge") } }) {
-        FilledIconButton(onClick = onClick, colors = IconButtonDefaults.filledIconButtonColors(containerColor = bg, contentColor = fg), modifier = Modifier.size(52.dp)) {
+        FilledIconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick, colors = IconButtonDefaults.filledIconButtonColors(containerColor = bg, contentColor = fg), modifier = Modifier.size(52.dp)) {
             Icon(icon, desc)
         }
     }
@@ -481,7 +482,7 @@ private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, 
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(REACTIONS) { e -> TextButton(onClick = { client.react(e); onDismiss() }) { Text(e, fontSize = 26.sp) } }
+                items(REACTIONS) { e -> TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.react(e); onDismiss() }) { Text(e, fontSize = 26.sp) } }
             }
             ListItem(
                 headlineContent = { Text(if (st.hand) "Lower hand" else "Raise hand") },
@@ -567,7 +568,7 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Message") }, singleLine = true, shape = CircleShape)
-                IconButton(onClick = { client.sendChat(text); text = "" }, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { client.sendChat(text); text = "" }, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
             }
             Spacer(Modifier.navigationBarsPadding())
         }
@@ -602,7 +603,7 @@ private fun PeopleSheet(st: CallUiState, client: CallClient, onAdd: () -> Unit, 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("People (${st.peers.size + 1})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (st.isHost && st.peers.any { it.media.mic }) TextButton(onClick = { client.muteAll() }) { Text("Mute all") }
+                    if (st.isHost && st.peers.any { it.media.mic }) TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.muteAll() }) { Text("Mute all") }
                 }
             }
             item { PeopleExtras(st, client, onAdd) }
@@ -658,7 +659,7 @@ private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean
         Spacer(Modifier.width(8.dp))
         Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         if (onKick != null || onRole != null) Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Actions") }
             `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
                 onMute?.let { DropdownMenuItem({ Text("Mute") }, onClick = { it(); menu = false }) }
                 onLower?.let { DropdownMenuItem({ Text("Lower hand") }, onClick = { it(); menu = false }) }

@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox
 
 import androidx.compose.animation.slideInVertically
@@ -372,7 +373,7 @@ fun InboxScreen(
                             Text(folderTitle(immediateTab, unifiedInboxEnabled), style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             if (appSettings.showMarkAllRead && unreadCount > 0 && (immediateTab == InboxTab.INBOX || immediateTab == InboxTab.UNIFIED))
-                                TextButton(onClick = { viewModel.markAllAsRead() }) { Text("Mark all read") }
+                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.markAllAsRead() }) { Text("Mark all read") }
                             else Spacer(Modifier.height(48.dp))
                         }
                     } else                     AnimatedVisibility(
@@ -516,7 +517,12 @@ fun InboxScreen(
                                 onRefresh = { viewModel.refresh() },
                                 state = pullToRefreshState,
                                 modifier = Modifier.fillMaxSize(),
-                                indicator = {}
+                                indicator = {
+                                    androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(
+                                        state = pullToRefreshState, isRefreshing = s.isRefreshing,
+                                        modifier = Modifier.align(Alignment.TopCenter),
+                                    )
+                                }
                             ) {
                                 if (threadsToDisplay.isEmpty()) {
                                     var illustration: `in`.devh.mail.ui.components.IllustrationType = `in`.devh.mail.ui.components.IllustrationType.INBOX_ZERO
@@ -637,7 +643,7 @@ fun InboxScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .nestedScroll(NavigationBarState.navScrollConnection),
-                                        contentPadding = PaddingValues(bottom = if (useFrame) 96.dp else navBarHeight + 168.dp)
+                                        contentPadding = PaddingValues(bottom = if (useFrame) 96.dp + `in`.devh.mail.ui.design.LocalBarInset.current else navBarHeight + 168.dp)
                                     ) {
                                         if (outboxCount > 0 && !isSearchActive) item(key = "outbox_banner") {
                                             androidx.compose.material3.Surface(
@@ -1003,8 +1009,8 @@ fun InboxScreen(
                         ),
                     )
                 },
-            ) {
-                when (mainTab) {
+            ) { t ->
+                when (t) {
                     MainTab.MAIL -> mailScreen()
                     MainTab.CHAT -> chatTab!!({ mainTab = MainTab.MEET })
                     MainTab.MEET -> meetTab!!()
@@ -1212,7 +1218,7 @@ fun InboxScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showPerformanceWarningDialog = false
                     activeModal = ModalType.ADD_ACCOUNT
                 }) {
@@ -1220,7 +1226,7 @@ fun InboxScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPerformanceWarningDialog = false }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showPerformanceWarningDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -1233,12 +1239,12 @@ fun InboxScreen(
             title = { Text("Delete forever?", fontWeight = FontWeight.Bold) },
             text = { Text("This conversation will be permanently deleted. This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     threadToDeleteForever?.let { viewModel.deleteForever(it.threadId, it.accountId) }
                     threadToDeleteForever = null
                 }) { Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { threadToDeleteForever = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDeleteForever = null }) { Text("Cancel") } }
         )
     }
 
@@ -1248,14 +1254,14 @@ fun InboxScreen(
             title = { Text("Empty trash?", fontWeight = FontWeight.Bold) },
             text = { Text("All messages in Trash will be permanently deleted. This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showEmptyTrashDialog = false
                     viewModel.emptyTrash()
                 }) {
                     Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { showEmptyTrashDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showEmptyTrashDialog = false }) { Text("Cancel") } }
         )
     }
 
@@ -1269,7 +1275,7 @@ fun InboxScreen(
                 Text("All spam messages will be moved to the Trash folder. Undo available.")
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showMoveToTrashDialog = false
                     viewModel.moveSpamToTrash()
                 }) {
@@ -1277,7 +1283,7 @@ fun InboxScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showMoveToTrashDialog = false }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showMoveToTrashDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -1314,11 +1320,11 @@ fun InboxScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = { threadToDelete = null }) {
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDelete = null }) {
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = {
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                         threadToDelete?.let { viewModel.deleteThread(it.threadId, it.accountId) }
                         threadToDelete = null
                     }) {
@@ -1377,7 +1383,7 @@ private fun BottomFabArea(
             text = { Text(action.label) },
             containerColor = if (action.destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
             contentColor = if (action.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).padding(end = 16.dp, bottom = 16.dp)
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).padding(end = 16.dp, bottom = 16.dp + `in`.devh.mail.ui.design.LocalBarInset.current)
         )
         return
     }
@@ -1630,7 +1636,7 @@ private fun SnoozePickerDialog(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
                 }
             }
         }

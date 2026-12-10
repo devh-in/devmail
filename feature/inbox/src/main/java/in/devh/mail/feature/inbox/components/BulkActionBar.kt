@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.components
 
 import `in`.devh.mail.feature.inbox.*
@@ -95,7 +96,7 @@ private fun BulkAction(
     label: String,
     onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick) {
+    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick) {
         Icon(
             icon,
             contentDescription = label,

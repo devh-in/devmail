@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.chat
 
 import androidx.activity.compose.BackHandler
@@ -5,10 +6,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import `in`.devh.mail.ui.design.expressiveClick
+import `in`.devh.mail.ui.design.reveal
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,8 +114,9 @@ private fun ChatHostContent(session: DevhSession, account: String, startConv: St
     when (val r = route) {
         ChatRoute.List -> ConvList(store, onBack, onOpen = { route = ChatRoute.Open(it) }, onOpenAt = { c, m -> route = ChatRoute.Open(c, m) }, onCall = call, onMeet = onMeet)
         is ChatRoute.Open -> {
-            BackHandler { route = ChatRoute.List }
-            ConversationScreen(store, r.id, account, r.focus, draft = draft?.takeIf { it.first == r.id }?.second, onBack = { route = ChatRoute.List; draft = null }, onCall = { v -> call(r.id, v) })
+            `in`.devh.mail.ui.design.PredictiveBackPage(onBack = { route = ChatRoute.List }) {
+                ConversationScreen(store, r.id, account, r.focus, draft = draft?.takeIf { it.first == r.id }?.second, onBack = { route = ChatRoute.List; draft = null }, onCall = { v -> call(r.id, v) })
+            }
         }
     }
 }
@@ -152,11 +157,11 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
                 // Calls: recent calls first, then everyone you can call.
                 val recent = shown.filter { it.last?.kind == "call" }
                 val rest = shown.filter { it.last?.kind != "call" && it.kind != "thread" }
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp + `in`.devh.mail.ui.design.LocalBarInset.current)) {
                     if (recent.isNotEmpty()) item { Header("Recent") }
-                    items(recent, key = { "r" + it.id }) { c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }) }
+                    itemsIndexed(recent, key = { _, it -> "r" + it.id }) { i, c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }, index = i, count = recent.size) }
                     if (rest.isNotEmpty()) item { Header("Call someone") }
-                    items(rest, key = { "c" + it.id }) { c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }) }
+                    itemsIndexed(rest, key = { _, it -> "c" + it.id }) { i, c -> CallRow(c, me, online, onOpen = { onOpen(c.id) }, onCall = { v -> onCall(c.id, v) }, index = i, count = rest.size) }
                 }
             } else {
                 val inFilter = shown.filter { filter.accepts(it) }
@@ -164,9 +169,9 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
                 if (inFilter.isEmpty() && hits.isNullOrEmpty()) Text(
                     when { q.isNotBlank() && hits == null && q.trim().length >= 2 -> "Searching…"; q.isNotBlank() -> "Nothing matches"; else -> filter.empty },
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp + `in`.devh.mail.ui.design.LocalBarInset.current)) {
                     if (!hits.isNullOrEmpty() && inFilter.isNotEmpty()) item { Header("Conversations") }
-                    items(inFilter, key = { it.id }) { c -> ConvRow(c, me, online, onClick = { onOpen(c.id) }) }
+                    itemsIndexed(inFilter, key = { _, it -> it.id }) { i, c -> ConvRow(c, me, online, onClick = { onOpen(c.id) }, index = i, count = inFilter.size, modifier = Modifier.animateItem()) }
                     if (!hits.isNullOrEmpty()) {
                         item { Header("Messages") }
                         items(hits, key = { "m" + it.msg.id }) { h -> HitRow(h, q, me, onClick = { onOpenAt(h.msg.conv, h.msg.id) }) }
@@ -183,7 +188,7 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
                 }
             },
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).then(if (topLevel == null) Modifier.navigationBarsPadding() else Modifier),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + `in`.devh.mail.ui.design.LocalBarInset.current).then(if (topLevel == null) Modifier.navigationBarsPadding() else Modifier),
         ) {
             val tc = IconButtonDefaults.iconToggleButtonColors(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,9 +235,9 @@ private fun Avatar(c: Conv, me: String, online: Set<String>, size: Int = 48) {
 }
 
 @Composable
-private fun ConvRow(c: Conv, me: String, online: Set<String>, onClick: () -> Unit) {
+private fun ConvRow(c: Conv, me: String, online: Set<String>, onClick: () -> Unit, index: Int = -1, count: Int = 0, modifier: Modifier = Modifier) {
     val unread = c.unread > 0
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.then(groupCard(index, count, unread, c.id, onClick)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(c, me, online)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -297,8 +302,8 @@ private fun HitRow(h: SearchHit, q: String, me: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CallRow(c: Conv, me: String, online: Set<String>, onOpen: () -> Unit, onCall: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun CallRow(c: Conv, me: String, online: Set<String>, onOpen: () -> Unit, onCall: (Boolean) -> Unit, index: Int = -1, count: Int = 0) {
+    Row(groupCard(index, count, false, c.id, onOpen).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(c, me, online, 44)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -559,7 +564,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     OutlinedTextField(text, { text = it; if (it.isNotBlank()) store.typing(convId) }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 6, shape = RoundedCornerShape(24.dp))
                     Spacer(Modifier.width(6.dp))
                     FilledIconButton(
-                        onClick = {
+                        shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = {
                             val t = text.trim(); if (t.isEmpty()) return@FilledIconButton
                             sending = true; err = null
                             val ed = editing; val rt = replyTo
@@ -857,4 +862,20 @@ private fun SharePicker(store: ChatStore, share: ChatShare, onCancel: () -> Unit
             if (list.isEmpty()) item { Text("No conversations", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
+}
+
+/**
+ * A list row as a card in an expressive segmented group: large corners at the group's ends, small
+ * between, squash and haptic on press, staggered entrance. [index] -1 draws a plain full-width row
+ * (pickers, sheets).
+ */
+@Composable
+private fun groupCard(index: Int, count: Int, emphasised: Boolean, key: Any, onClick: () -> Unit): Modifier {
+    if (index < 0 || `in`.devh.mail.ui.design.isShell) return Modifier.fillMaxWidth().clickable(onClick = onClick)
+    val shape = `in`.devh.mail.ui.design.groupShape(index, count)
+    return Modifier.fillMaxWidth()
+        .padding(horizontal = 10.dp, vertical = 1.dp)
+        .reveal(index, key)
+        .expressiveClick(shape, onClick = onClick)
+        .background(if (emphasised) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer)
 }

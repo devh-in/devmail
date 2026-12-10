@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.attachment
 
 import android.content.Intent
@@ -102,7 +103,7 @@ fun FallbackScreen(
             // Open in app
             if (bytes != null) {
                 Button(
-                    onClick = {
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                         val safeName = name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                         val dir = File(context.cacheDir, "attachments")
                         dir.mkdirs()
@@ -136,7 +137,7 @@ fun FallbackScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Download
-            OutlinedButton(onClick = {
+            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                 // Trigger download via ACTION_VIEW with no target — saves to cache
                 if (bytes != null) {
                     val safeName = name.replace(Regex("[^a-zA-Z0-9._-]"), "_")

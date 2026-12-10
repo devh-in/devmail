@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.auth
 
 import androidx.compose.animation.core.LinearEasing
@@ -84,7 +85,7 @@ fun OnboardingScreen(onFinishOnboarding: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Text("Devmail", color = scheme.onSurface, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
-                if (!last) TextButton(onClick = onFinishOnboarding) { Text("Skip") }
+                if (!last) TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onFinishOnboarding) { Text("Skip") }
             }
 
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->

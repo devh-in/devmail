@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.components
 
 import androidx.compose.foundation.background
@@ -86,11 +87,11 @@ internal fun ProfileCard(
             title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
             text = { Text("${userProfile.email} will be removed from this device, along with its downloaded mail.") },
             confirmButton = {
-                TextButton(onClick = { confirmSignOut = false; callbacks.onSignOut() }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false; callbacks.onSignOut() }) {
                     Text("Sign out", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false }) { Text("Cancel") } }
         )
     }
     val dk = `in`.devh.mail.ui.design.rememberDK()

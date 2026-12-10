@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.settings
 
 import androidx.compose.animation.*
@@ -36,10 +37,11 @@ import `in`.devh.mail.core.data.settings.*
 import `in`.devh.mail.ui.components.SlideSheet
 import `in`.devh.mail.ui.theme.MonoOpacity
 import `in`.devh.mail.ui.theme.MonoSpring
+import `in`.devh.mail.ui.design.expressiveClick
 
 @Composable
 internal fun RoundBackButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
+    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick) {
         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
     }
 }
@@ -61,9 +63,11 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         Column(Modifier.fillMaxWidth().designCard(design.first, design.second).animateContentSize(), content = content)
         return
     }
+    // Expressive segmented group: one container with large outer corners; rows are split by a
+    // thin gap of the page colour (CardDivider), not a hairline.
     Surface(
         shape = cornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -83,11 +87,7 @@ internal fun CardDivider() {
         HorizontalDivider(modifier = Modifier.padding(horizontal = if (false) 0.dp else 16.dp), color = if (false) dt.ink else dt.line, thickness = if (false) 2.dp else 1.dp)
         return
     }
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        thickness = 1.dp
-    )
+    Spacer(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.background))
 }
 
 @Composable
@@ -117,7 +117,7 @@ internal fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (enabled) Modifier.clickable { onCheckedChange(!checked) } else Modifier)
+            .then(if (enabled) Modifier.expressiveClick(pressedScale = 0.98f) { onCheckedChange(!checked) } else Modifier)
             .padding(
                 start = if (indented) 32.dp else 16.dp,
                 end = 16.dp,
@@ -126,12 +126,7 @@ internal fun SettingsToggleRow(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
-            modifier = Modifier.size(20.dp)
-        )
+        RowIcon(icon, title, alpha)
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -153,10 +148,9 @@ internal fun SettingsToggleRow(
         if (dsw != null && (dsw.first == `in`.devh.mail.ui.design.DesignStyle.SHELL)) DesignSwitch(dsw.first, dsw.second, checked, enabled) else Switch(
             checked = checked,
             onCheckedChange = if (enabled) onCheckedChange else null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary
-            ),
+            thumbContent = {
+                Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize))
+            },
             enabled = enabled
         )
     }
@@ -173,17 +167,12 @@ internal fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .let { if (enabled) it.clickable(onClick = onClick) else it }
+            .let { if (enabled) it.expressiveClick(pressedScale = 0.98f, onClick = onClick) else it }
             .alpha(if (enabled) 1f else MonoOpacity.disabled)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
+        RowIcon(icon, title, 1f)
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -879,7 +868,7 @@ internal fun TemplatesCard(viewModel: SettingsViewModel) {
         }
         CardDivider()
         TextButton(
-            onClick = {
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                 editingIndex = -1
                 nameInput = ""
                 subjectInput = ""
@@ -972,10 +961,10 @@ private fun TemplateList(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = { onEdit(index, template) }) {
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onEdit(index, template) }) {
                 Icon(Icons.Rounded.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = { onDelete(index) }) {
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onDelete(index) }) {
                 Icon(Icons.Rounded.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
             }
         }
@@ -996,9 +985,9 @@ private fun TemplateEditorDialog(
         onDismiss = onDismiss,
         title = if (state.editingIndex >= 0) "Edit Template" else "New Template",
         actions = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             Spacer(modifier = Modifier.width(8.dp))
-            TextButton(onClick = onSave) { Text("Save") }
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onSave) { Text("Save") }
         }
     ) {
         Spacer(modifier = Modifier.height(8.dp))
@@ -1096,14 +1085,14 @@ private fun PrimaryTabList(
             Icon(dockTabIcon(tabId), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(dockTabLabel(tabId), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onReorder(index, -1) }, modifier = Modifier.size(32.dp), enabled = index > 0) {
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onReorder(index, -1) }, modifier = Modifier.size(32.dp), enabled = index > 0) {
                 Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up", modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = { onReorder(index, 1) }, modifier = Modifier.size(32.dp), enabled = index < primaryTabs.lastIndex) {
+            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onReorder(index, 1) }, modifier = Modifier.size(32.dp), enabled = index < primaryTabs.lastIndex) {
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down", modifier = Modifier.size(18.dp))
             }
             if (primaryTabs.size > 1) {
-                IconButton(onClick = { onRemove(index) }, modifier = Modifier.size(32.dp)) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onRemove(index) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                 }
             } else Spacer(Modifier.size(32.dp))
@@ -1125,7 +1114,7 @@ private fun AvailableTabList(
             Spacer(Modifier.width(10.dp))
             Text(dockTabLabel(tabId), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (canAdd) {
-                IconButton(onClick = { onAdd(tabId) }, modifier = Modifier.size(32.dp)) {
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onAdd(tabId) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Add", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -1233,4 +1222,17 @@ private fun designHeaderLabel(text: String, topPad: Int): Unit? {
         else -> `in`.devh.mail.ui.design.DText(text, 13f, t.dim, Modifier.fillMaxWidth().padding(start = 6.dp, top = topPad.dp, bottom = 6.dp), weight = 600, family = f)
     }
     return Unit
+}
+
+/** A settings row's icon: in a tonal cookie on Material, bare on Shell. */
+@Composable
+private fun RowIcon(icon: ImageVector, title: String, alpha: Float) {
+    if (designOrNull() != null) {
+        Icon(icon, title, tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha), modifier = Modifier.size(20.dp))
+        return
+    }
+    Box(
+        Modifier.size(38.dp).clip(`in`.devh.mail.ui.design.DevhShapes.avatar).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = alpha)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, title, tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = alpha), modifier = Modifier.size(20.dp)) }
 }

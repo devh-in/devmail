@@ -13,4 +13,5 @@ fun ThemePrefs.toConfig(systemFont: Boolean = false) = ThemeConfig(
     dynamic = dynamic,
     seed = Color(seedArgb),
     systemFont = systemFont,
+    glass = glass,
 )

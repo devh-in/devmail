@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.ui.components
 
 import androidx.compose.foundation.background
@@ -37,7 +38,7 @@ fun TooltipIconButton(
         state = rememberTooltipState()
     ) {
         IconButton(
-            onClick = onClick,
+            shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onClick,
             modifier = modifier
                 .size(44.dp)
                 .clip(CircleShape)
