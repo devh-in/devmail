@@ -29,6 +29,9 @@ import java.time.LocalDate
 internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: DesignInboxActions) {
     val mono = JetBrainsMono
     var folders by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    val bar = `in`.devh.mail.ui.theme.LocalThemeConfig.current.nav
+    val barApps = remember(bar, actions) { val all = shellApps(actions); bar.mapNotNull { k -> all.firstOrNull { it.key == k } } }
     var unreadOnly by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(model.tab) { if (model.tab != InboxTab.INBOX) unreadOnly = false }
     val shown = remember(model.threads, unreadOnly) { if (unreadOnly) model.threads.filter { !it.isRead } else model.threads }
@@ -128,6 +131,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                                     "v", "drive" -> actions.onDrive()
                                     "o", "forms" -> actions.onForms()
                                     "f", "folders" -> folders = true
+                                    "more", "apps" -> more = true
                                     "s", "settings", "set" -> actions.onSettings()
                                     "r", "refresh", "sync" -> actions.onRefresh()
                                     "u", "unread" -> unreadOnly = true
@@ -145,12 +149,18 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 ShellKey(":c compose", Modifier.weight(1f), t, actions.onCompose)
                 Box(Modifier.weight(1f)) {
                     ShellKey(":f folders", Modifier.fillMaxWidth(), t) { folders = true }
-                    FolderMenu(folders, { folders = false }, model, actions, listOf("chat" to actions.onChat, "docs" to actions.onDocs, "calendar" to actions.onCalendar, "drive" to actions.onDrive, "forms" to actions.onForms, "settings" to actions.onSettings))
+                    FolderMenu(folders, { folders = false }, model, actions, listOf("settings" to actions.onSettings))
                 }
-                ShellKey(":m meet", Modifier.weight(1f), t, actions.onMeet)
+            }
+            // The user's bar (Mail is this screen), then everything else under :more.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val compact = barApps.size > 2
+                barApps.forEach { a -> ShellKey(if (compact) a.name else ":${a.short} ${a.name}", Modifier.weight(1f), t, a.go) }
+                ShellKey(if (compact) "⋯" else ":more", Modifier.weight(if (compact) 0.6f else 1f), t) { more = true }
             }
         }
     }
+    if (more) ShellMoreSheet(t, actions, bar, onDismiss = { more = false })
 }
 
 @Composable

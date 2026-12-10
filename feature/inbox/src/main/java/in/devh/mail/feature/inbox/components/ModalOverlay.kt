@@ -53,11 +53,9 @@ internal fun ModalOverlay(
     var displayed by remember { mutableStateOf<ModalType?>(null) }
     displayed = activeModal ?: displayed
 
-    // Material: the account menu is a modal bottom sheet (drag handle, swipe to dismiss).
-    if (!`in`.devh.mail.ui.design.isShell) {
-        AccountSheet(activeModal, userProfile, accounts, callbacks, unifiedInboxEnabled)
-        return
-    }
+    // The account menu is a modal bottom sheet (Material: rounded with a handle; Shell: a square terminal pane).
+    AccountSheet(activeModal, userProfile, accounts, callbacks, unifiedInboxEnabled)
+    return
 
 
     if (activeModal != null) {
@@ -205,10 +203,15 @@ private fun AccountSheet(
         return
     }
     if (activeModal == null || userProfile == null) return
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    val shell = dk != null && dk.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = callbacks.onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = if (shell) dk!!.t.bg else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = if (shell) androidx.compose.ui.graphics.RectangleShape else androidx.compose.material3.BottomSheetDefaults.ExpandedShape,
+        dragHandle = if (shell) null else ({ androidx.compose.material3.BottomSheetDefaults.DragHandle() }),
+        tonalElevation = if (shell) 0.dp else androidx.compose.material3.BottomSheetDefaults.Elevation,
     ) {
         ProfileCard(
             userProfile = userProfile,

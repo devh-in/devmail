@@ -329,6 +329,7 @@ fun InboxScreen(
                             onMarkRead = { viewModel.markThreadAsRead(it.threadId, it.accountId) },
                             onJoinMeeting = { navActions.onJoinMeeting(it) },
                             onEmptyTrash = { showEmptyTrashDialog = true },
+                            onNavChange = { viewModel.setNav(it) },
                         ),
                     )
                 } else Column(

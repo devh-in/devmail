@@ -89,6 +89,8 @@ internal class DesignInboxActions(
     val onMarkRead: (EmailThread) -> Unit,
     val onJoinMeeting: (String) -> Unit = {},
     val onEmptyTrash: () -> Unit = {},
+    /** The bottom bar / key row, saved with the theme (synced to the profile). */
+    val onNavChange: (List<String>) -> Unit = {},
 )
 
 // ── shared helpers ────────────────────────────────────────────────────────────────────────────

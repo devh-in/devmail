@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox.components
 
+import `in`.devh.mail.ui.design.bTop
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,7 +99,7 @@ internal fun ProfileCard(
     }
     val dk = `in`.devh.mail.ui.design.rememberDK()
     if (dk != null) {
-        DesignProfileCard(dk, userProfile, accounts, callbacks, unifiedInboxEnabled) { confirmSignOut = true }
+        DesignProfileCard(dk, userProfile, accounts, callbacks, unifiedInboxEnabled, inSheet) { confirmSignOut = true }
         return
     }
     val body: @Composable () -> Unit = {
@@ -256,14 +258,20 @@ private fun DesignProfileCard(
     accounts: List<UserProfile>,
     cb: ProfileCardCallbacks,
     unified: Boolean,
+    inSheet: Boolean,
     onSignOut: () -> Unit,
 ) {
     val t = k.t; val f = k.family
     val ordered = listOf(me) + accounts.filter { it.id != me.id }
     val shell = k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
     val red = t.ink
-    val frame = Modifier.fillMaxWidth(0.92f).let { if (shell) it.background(t.bg).border(1.dp, t.line) else it.clip(k.shape).background(t.line) }
-    Column(frame.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
+    val frame = when {
+        inSheet && shell -> Modifier.fillMaxWidth().background(t.bg).bTop(1.dp, t.ink).navigationBarsPadding()
+        inSheet -> Modifier.fillMaxWidth().navigationBarsPadding()
+        shell -> Modifier.fillMaxWidth(0.92f).background(t.bg).border(1.dp, t.line)
+        else -> Modifier.fillMaxWidth(0.92f).clip(k.shape).background(t.line)
+    }
+    Column(frame.heightIn(max = if (inSheet) 760.dp else 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
         if (shell) `in`.devh.mail.ui.design.DText("# accounts", 13f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), weight = 800, family = f)
         else `in`.devh.mail.ui.design.DText("Accounts", 22f, k.onSurface, Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.03f)
         ordered.forEach { a ->
