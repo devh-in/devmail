@@ -31,7 +31,7 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
     val t = remember(dark) { designTokens(DesignStyle.SHELL, dark) }
     var code by remember { mutableStateOf("") }
     val f = JetBrainsMono
-    Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             `in`.devh.mail.ui.design.ShellBack(t.ink, t.line, m.onBack)
             DText("~/meet", 22f, t.ink, Modifier.weight(1f), weight = 800, family = f)

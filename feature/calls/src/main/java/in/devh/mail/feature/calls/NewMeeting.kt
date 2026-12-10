@@ -58,7 +58,7 @@ internal fun NewMeetingSheet(api: CallsApi, onDismiss: () -> Unit, onStart: (cod
         val k = rememberDK()
         if (k != null) {
             val m = made
-            Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(Modifier.fillMaxWidth().imePadding().padding(top = 16.dp)) {
                 if (m != null) {
                     val link = "$CALLS_BASE/c/${m.code}"
                     DText("# your meeting link", 15f, k.fg, weight = 800, family = k.family)

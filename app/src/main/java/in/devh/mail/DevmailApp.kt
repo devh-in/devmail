@@ -12,12 +12,21 @@ import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 @HiltAndroidApp
-class DevmailApp : Application(), Configuration.Provider {
+class DevmailApp : Application(), Configuration.Provider, coil.ImageLoaderFactory {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var actionQueueManager: ActionQueueManager
     @Inject lateinit var pushManager: PushNotificationManagerImpl
     @Inject lateinit var themeSync: `in`.devh.mail.theme.ProfileThemeSync
+
+    /** Profile pictures are kept for a day whatever the server says, so lists don't fetch them on every open. */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).okHttpClient {
+        okhttp3.OkHttpClient.Builder().addNetworkInterceptor { chain ->
+            val res = chain.proceed(chain.request())
+            if (chain.request().url.host != "profile.devh.in" || !res.isSuccessful) res
+            else res.newBuilder().removeHeader("Pragma").removeHeader("Expires").header("Cache-Control", "max-age=86400").build()
+        }.build()
+    }.build()
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
