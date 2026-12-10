@@ -37,7 +37,8 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
             DText("~/meet", 22f, t.ink, Modifier.weight(1f), weight = 800, family = f)
             m.org(); DText("sign out", 12.5f, t.dim, Modifier.press(m.onSignOut, "Sign out of devh Meet").padding(8.dp), family = f)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 10.dp, bottom = 10.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 10.dp, bottom = 88.dp)) {
             if (m.rooms == null) item { DText("loading…", 14f, t.dim, Modifier.padding(20.dp), family = f) }
             if (m.loadError != null) item { DText("! " + m.loadError, 13f, t.ink, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), weight = 700, family = f) }
             if (m.rooms?.isEmpty() == true) item { DText("# no rooms yet. start a meeting or enter a code.", 14f, t.dim, Modifier.padding(20.dp), family = f) }
@@ -52,13 +53,16 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
                 }
             }
         }
+        `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+            `in`.devh.mail.ui.design.ShellFab(k, if (m.creating) "creating…" else "new meeting", { if (!m.creating) m.onNew() }, Modifier.align(Alignment.BottomEnd))
+        }
+        }
         Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DText("›", 15f, t.ink, weight = 800, family = f)
                 DField(code, { code = it }, "meeting code or link", t.ink, t.dim, f, 15f, modifier = Modifier.weight(1f), cursor = t.ink)
                 if (code.isNotBlank()) DText("[⏎ join]", 13f, t.ink, Modifier.press({ m.onJoinCode(code) }).padding(8.dp), weight = 700, family = f)
             }
-            Box(Modifier.fillMaxWidth().height(48.dp).background(t.acc).press({ if (!m.creating) m.onNew() }), contentAlignment = Alignment.Center) { DText(if (m.creating) ":creating…" else ":new meeting", 13.5f, t.accInk, weight = 700, family = f) }
         }
     }
 }

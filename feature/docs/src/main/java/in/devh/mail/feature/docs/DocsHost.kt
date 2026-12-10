@@ -140,7 +140,8 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
             }
         } else shown = emptyList()
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = if (shell) 88.dp else 12.dp)) {
             if (all == null && error == null) item { Txt(p, "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
             error?.let { e -> item { Txt(p, e, 13f, color = if (shell) p.action else MaterialErr(p), modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) } }
             if (filter == Filter.TRASH && q.isEmpty()) {
@@ -163,10 +164,9 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
                 }
             }
         }
-        // new page
-        if (shell) {
-            Box(Modifier.fillMaxWidth().background(p.action).press({ create() }).padding(vertical = 14.dp), contentAlignment = Alignment.Center) { DText(if (creating) ":creating…" else ":new page", 13.5f, p.onAction, weight = 700, family = p.family) }
-        } else Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
+        if (shell) ShellFab(p.k!!, if (creating) "creating…" else "new page", { create() }, Modifier.align(Alignment.BottomEnd))
+        }
+        if (!shell) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
             Action(p, if (creating) "…" else "New page", { create() }, primary = true, modifier = Modifier.height(54.dp).widthIn(min = 120.dp))
         }
     }

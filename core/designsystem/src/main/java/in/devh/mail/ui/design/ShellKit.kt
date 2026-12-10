@@ -60,14 +60,6 @@ fun ShellError(k: DK, text: String, onRetry: (() -> Unit)? = null) {
     }
 }
 
-/** Full-width inverted command bar at the bottom: `:new event`. */
-@Composable
-fun ShellCommandBar(k: DK, label: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().background(k.action).press(onClick, label).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-        DText(":$label", 13.5f, k.onAction, weight = 700, family = k.family)
-    }
-}
-
 /** The page's main action as a floating key in the bottom corner. The caller handles window insets. */
 @Composable
 fun ShellFab(k: DK, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

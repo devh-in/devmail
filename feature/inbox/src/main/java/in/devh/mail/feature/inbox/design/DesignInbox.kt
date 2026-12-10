@@ -192,8 +192,10 @@ internal fun DesignInbox(style: DesignStyle, model: DesignInboxModel, actions: D
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun RefreshBox(model: DesignInboxModel, actions: DesignInboxActions, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    // The sync status lives in each design's header (see model.isRefreshing), not as an overlay on the list.
-    PullToRefreshBox(isRefreshing = model.isRefreshing, onRefresh = actions.onRefresh, modifier = modifier, indicator = {}) { content() }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    PullToRefreshBox(isRefreshing = model.isRefreshing, onRefresh = actions.onRefresh, modifier = modifier, state = state, indicator = {
+        `in`.devh.mail.ui.design.DevhRefreshIndicator(state, model.isRefreshing, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+    }) { content() }
 }
 
 @Composable

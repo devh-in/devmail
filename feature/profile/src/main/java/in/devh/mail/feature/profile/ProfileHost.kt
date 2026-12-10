@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -387,7 +386,7 @@ private fun ShellProfile(m: ProfileModel, a: ProfileActions) {
         }
         PullToRefreshBox(
             isRefreshing = m.refreshing, onRefresh = a.onRefresh, state = state, modifier = Modifier.weight(1f).fillMaxWidth(),
-            indicator = { PullToRefreshDefaults.Indicator(state = state, isRefreshing = m.refreshing, modifier = Modifier.align(Alignment.TopCenter), containerColor = c.bg, color = c.ink) },
+            indicator = { `in`.devh.mail.ui.design.DevhRefreshIndicator(state, m.refreshing, Modifier.align(Alignment.TopCenter)) },
         ) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 m.loadError?.let { err ->

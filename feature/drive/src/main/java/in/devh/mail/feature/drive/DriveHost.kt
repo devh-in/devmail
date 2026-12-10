@@ -434,14 +434,10 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
             floatingActionButton = {
                 if (canAdd && !`in`.devh.mail.ui.design.isShell) MediumFloatingActionButton({ addMenu = true }) { Icon(Icons.Rounded.Add, "New", Modifier.size(FloatingActionButtonDefaults.MediumIconSize)) }
             },
-            bottomBar = {
-                val sk = `in`.devh.mail.ui.design.rememberDK()
-                if (sk != null && canAdd) `in`.devh.mail.ui.design.ShellCommandBar(sk, "new (upload, mkdir)") { addMenu = true }
-            },
         ) { pad ->
             val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
             PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize().padding(pad), state = ptr, indicator = {
-                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(state = ptr, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+                `in`.devh.mail.ui.design.DevhRefreshIndicator(ptr, refreshing, Modifier.align(Alignment.TopCenter))
             }) {
                 val items = listing?.items?.let { l ->
                     val cmp: Comparator<DNode> = when (sort) {
@@ -487,6 +483,8 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                         }
                     }
                 }
+                val fab = `in`.devh.mail.ui.design.rememberDK()
+                if (fab != null && canAdd) `in`.devh.mail.ui.design.ShellFab(fab, "new", { addMenu = true }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding())
             }
         }
 

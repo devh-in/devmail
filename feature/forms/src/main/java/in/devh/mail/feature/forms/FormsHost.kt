@@ -185,7 +185,7 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
             }
             val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
             PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize(), state = ptr, indicator = {
-                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(state = ptr, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+                `in`.devh.mail.ui.design.DevhRefreshIndicator(ptr, refreshing, Modifier.align(Alignment.TopCenter))
             }) {
                 when {
                     err != null && forms == null -> Message(err!!, error = true) { reload++ }
