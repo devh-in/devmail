@@ -181,6 +181,7 @@ fun InboxScreen(
     if (isSearchActive) {
         BackHandler {
             viewModel.clearSearch()
+            focusManager.clearFocus()
         }
     } else if (isSearchFocused) {
         BackHandler {
@@ -190,14 +191,6 @@ fun InboxScreen(
         BackHandler { viewModel.exitBulkSelectMode() }
     } else if (immediateTab != InboxTab.INBOX) {
         BackHandler { viewModel.switchTab(InboxTab.INBOX) }
-    }
-
-    LaunchedEffect(isSearchActive) {
-        if (!isSearchActive) {
-            focusManager.clearFocus()
-            kotlinx.coroutines.delay(100)
-            focusManager.clearFocus()
-        }
     }
 
     var blurForModal by remember { mutableStateOf(false) }
@@ -290,10 +283,15 @@ fun InboxScreen(
             ) {
                 if (designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
                     val st = state
+                    val withFiles by viewModel.threadsWithAttachments.collectAsState()
                     `in`.devh.mail.feature.inbox.design.DesignInbox(
                         style = designStyle,
                         model = `in`.devh.mail.feature.inbox.design.DesignInboxModel(
-                            threads = if (isSearchActive) searchResults else currentThreads,
+                            threads = when {
+                                isSearchActive -> searchResults
+                                searchFilters.hasAttachments -> currentThreads.filter { "${it.accountId}/${it.threadId}" in withFiles }
+                                else -> currentThreads
+                            },
                             tab = immediateTab,
                             tabTitle = folderTitle(immediateTab, unifiedInboxEnabled),
                             unreadCount = unreadCount,

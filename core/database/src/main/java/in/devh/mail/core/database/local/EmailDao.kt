@@ -106,6 +106,10 @@ interface EmailDao {
     @Query("SELECT id, isRead FROM emails WHERE accountId = :accountId")
     suspend fun getEmailReadStatuses(accountId: String): List<EmailReadStatusProjection>
 
+    /** "accountId/threadId" of every thread holding an attachment, for the inbox's attach filter. */
+    @Query("SELECT DISTINCT accountId || '/' || threadId FROM emails WHERE attachmentsJson NOT IN ('', '[]')")
+    fun observeThreadsWithAttachments(): Flow<List<String>>
+
     @Query("SELECT id, attachmentsJson FROM emails WHERE accountId = :accountId")
     suspend fun getAttachmentJsonForAccount(accountId: String): List<AttachmentJsonProjection>
 

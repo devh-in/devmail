@@ -266,16 +266,15 @@ private fun ShellMonth(
                             val inMonth = YearMonth.from(d) == ym
                             val busy = events?.any { it.onDay(d) } == true
                             val isSel = d == sel
-                            Column(
-                                Modifier.weight(1f).height(48.dp).background(if (isSel) k.action else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable { onPick(d) }.padding(top = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                val label = d.dayOfMonth.toString().padStart(2, ' ')
-                                `in`.devh.mail.ui.design.DText(if (d == today && !isSel) "[$label]" else label, 13.5f,
-                                    when { isSel -> k.onAction; inMonth -> k.fg; else -> k.dim.copy(alpha = .5f) },
-                                    weight = if (d == today || isSel || busy) 800 else 400, family = f)
-                                `in`.devh.mail.ui.design.DText(if (busy) "·" else " ", 12f, if (isSel) k.onAction else k.fg, weight = 800, family = f)
+                            Box(Modifier.weight(1f).height(48.dp).clickable { onPick(d) }, Alignment.Center) {
+                                // a square around the number, with the event dot under it so it doesn't push the number up
+                                Box(Modifier.size(44.dp).background(if (isSel) k.action else androidx.compose.ui.graphics.Color.Transparent), Alignment.Center) {
+                                    val label = d.dayOfMonth.toString().padStart(2, ' ')
+                                    `in`.devh.mail.ui.design.DText(if (d == today && !isSel) "[$label]" else label, 13.5f,
+                                        when { isSel -> k.onAction; inMonth -> k.fg; else -> k.dim.copy(alpha = .5f) },
+                                        weight = if (d == today || isSel || busy) 800 else 400, family = f)
+                                    if (busy) `in`.devh.mail.ui.design.DText("·", 12f, if (isSel) k.onAction else k.fg, Modifier.align(Alignment.BottomCenter), weight = 800, family = f)
+                                }
                             }
                         }
                     }

@@ -499,6 +499,9 @@ class InboxViewModel @Inject constructor(
             pageTokens.remove(getPageTokenKey())
         }
     }
+    val threadsWithAttachments = repository.threadsWithAttachments().map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     fun searchServer(query: String) {
         currentServerQuery = query.takeIf { it.isNotBlank() }
         refresh()

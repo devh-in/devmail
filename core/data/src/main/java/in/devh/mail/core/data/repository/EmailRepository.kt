@@ -155,6 +155,8 @@ class EmailRepository(
         pendingActionDao.insert(action)
     }
 
+    fun threadsWithAttachments(): Flow<List<String>> = emailDao.observeThreadsWithAttachments()
+
     fun getInboxThreadsFlow(tab: InboxTab, accountId: String): Flow<List<EmailThread>> {
         return when (tab) {
             InboxTab.UNIFIED -> threadDao.getAllInboxThreads()
