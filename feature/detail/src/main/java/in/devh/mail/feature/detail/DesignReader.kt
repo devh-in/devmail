@@ -80,7 +80,7 @@ internal fun DesignReaderTop(style: DesignStyle, t: DesignTokens, m: ReaderModel
             val f = JetBrainsMono
             Column(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DText("‹ q inbox", 14f, t.ink, Modifier.fillMaxHeight().press(m.onBack, "Back").wrapContentHeight(Alignment.CenterVertically), family = f)
+                    `in`.devh.mail.ui.design.ShellBack(t.ink, t.line, m.onBack)
                     Spacer(Modifier.weight(1f))
                     DText(if (m.starred) "* starred" else "s star", 13f, if (m.starred) t.acc else t.dim, Modifier.press(m.onStar, "Star").padding(vertical = 12.dp), family = f)
                 }

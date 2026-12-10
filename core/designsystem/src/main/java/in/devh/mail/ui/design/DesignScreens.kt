@@ -55,12 +55,12 @@ fun rememberDK(): DK? {
 /** Surface look for a block of content. */
 fun Modifier.dSurface(k: DK): Modifier = this.border(1.dp, k.t.line)
 
-/** Page header: `‹ q  ~/title`. */
+/** Page header: `←  ~/title`. */
 @Composable
 fun DesignHeader(k: DK, title: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
     val f = k.family
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) DText("‹ q", 14f, k.fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
+        if (onBack != null) ShellBack(k.fg, k.t.line, onBack)
         DText("~/${title.lowercase().replace(" & ", "-").replace(" ", "-")}", 20f, k.fg, Modifier.weight(1f), weight = 800, family = f, maxLines = 1)
         trailing()
     }
@@ -283,7 +283,7 @@ fun DevmailTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifi
     val bg = k.t.bg.copy(alpha = if (overlay) 0.88f else 1f)
     val fg = k.fg
     Row(modifier.fillMaxWidth().background(bg).statusBarsPadding().padding(horizontal = 20.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-        DText("‹ q", 14f, fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
+        ShellBack(fg, k.t.line, onBack)
         DText(title, 14f, fg, Modifier.weight(1f), weight = 800, family = f, maxLines = 1)
     }
 }

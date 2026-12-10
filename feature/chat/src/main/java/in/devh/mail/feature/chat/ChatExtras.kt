@@ -2,6 +2,18 @@
 
 package `in`.devh.mail.feature.chat
 
+import `in`.devh.mail.ui.design.rememberPal
+import `in`.devh.mail.ui.design.bTop
+import `in`.devh.mail.ui.design.Txt
+import `in`.devh.mail.ui.design.Pal
+import `in`.devh.mail.ui.design.DField
+import `in`.devh.mail.ui.design.Action
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -193,46 +205,90 @@ internal fun ConvInfoSheet(store: ChatStore, c: Conv, title: String, onDismiss: 
             busy = false
         }
     }
-    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-            TextButton({ act { export(context, store, c, title) } }) { Text("Export chat") }
-            if (!group) return@Column
-            if (manager) Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(name, { name = it }, Modifier.weight(1f), singleLine = true, label = { Text("Group name") })
-                TextButton({ act { store.upsertConv(store.api.rename(c.id, name.trim())) } }, enabled = name.isNotBlank() && name.trim() != c.name) { Text("Rename") }
+    val p = rememberPal()
+    val shell = p.k != null
+    val side = if (shell) 0.dp else 20.dp // the Shell sheet already has its margins
+    val danger = if (shell) p.fg else MaterialTheme.colorScheme.error
+    `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = side).padding(bottom = 24.dp).navigationBarsPadding()) {
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DAvatar(p, c, me, emptySet(), 56)
+                Column(Modifier.weight(1f)) {
+                    Txt(p, if (shell) "~/" + title.lowercase().replace(' ', '-') else title, 20f, 800, maxLines = 2)
+                    Txt(p, if (group) "group · ${c.members.size} members" else if (c.kind == "dm") c.other(me)?.email.orEmpty() else "thread", 12.5f, dim = true, maxLines = 1)
+                }
             }
-            Text("${c.members.size} members", Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.padding(vertical = 12.dp)) { Action(p, "Export chat", { act { export(context, store, c, title) } }, primary = true) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            error?.let { Txt(p, if (shell) "! $it" else it, 13f, color = danger, modifier = Modifier.padding(vertical = 6.dp)) }
+            if (!group) return@Column
+            if (manager) {
+                Section(p, "Name")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoField(p, name, { name = it }, "Group name", Modifier.weight(1f))
+                    if (name.isNotBlank() && name.trim() != c.name) Action(p, "Save", { act { store.upsertConv(store.api.rename(c.id, name.trim())) } }, primary = true)
+                }
+            }
+            Section(p, "Members")
             c.members.forEach { m ->
                 val canRemove = m.sub != me && manager && m.role != "owner"
                 val canRole = m.sub != me && owner
-                Row(Modifier.fillMaxWidth().clickable(enabled = canRemove || canRole) { picked = if (picked == m.sub) null else m.sub }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().then(if (shell) Modifier.bTop(1.dp, p.line) else Modifier)
+                        .clickable(enabled = canRemove || canRole) { picked = if (picked == m.sub) null else m.sub }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(36.dp).clip(if (shell) RectangleShape else CircleShape).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.background(p.tag)), Alignment.Center) {
+                        Txt(p, m.name.take(1).uppercase(), 14f, 700, color = if (shell) p.fg else p.onTag)
+                        `in`.devh.mail.ui.design.DevhProfiles.avatarBySub(m.sub)?.let { url ->
+                            coil.compose.AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { `in`.devh.mail.ui.design.DevhProfiles.miss(url) })
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(if (m.sub == me) "You" else m.name, maxLines = 1)
-                        Text("@${m.sub}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Txt(p, if (m.sub == me) "You" else m.name, 15f, 600, maxLines = 1)
+                        Txt(p, "@${m.sub}", 12f, dim = true, maxLines = 1)
                     }
-                    if (m.role != "member") Text(m.role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (m.role != "member") Txt(p, if (shell) "[${m.role}]" else m.role, 12f, 700)
+                    if (canRemove || canRole) Txt(p, if (picked == m.sub) "▴" else "▾", 13f, dim = true)
                 }
-                if (picked == m.sub) Row(Modifier.fillMaxWidth()) {
+                if (picked == m.sub) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (canRole) listOf("owner", "admin", "member").filter { it != m.role }.forEach { r ->
-                        TextButton({ picked = null; act { store.upsertConv(store.api.setRole(c.id, m.sub, r)) } }) { Text("Make $r") }
+                        Action(p, "Make $r", { picked = null; act { store.upsertConv(store.api.setRole(c.id, m.sub, r)) } })
                     }
-                    if (canRemove) TextButton({ picked = null; act { store.api.leave(c.id, m.sub); store.upsertConv(store.api.conv(c.id)) } }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                    if (canRemove) Action(p, "Remove", { picked = null; act { store.api.leave(c.id, m.sub); store.upsertConv(store.api.conv(c.id)) } })
                 }
             }
-            OutlinedTextField(add, { add = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Add people") })
-            found.filter { p -> c.members.none { it.sub == p.sub } }.take(5).forEach { p ->
-                TextButton({ act { store.upsertConv(store.api.addMembers(c.id, listOf(p.sub))); add = "" } }) { Text("+ ${p.name}  ${p.email}", maxLines = 1) }
+            Section(p, "Add people")
+            InfoField(p, add, { add = it }, "Name or email", Modifier.fillMaxWidth())
+            found.filter { who -> c.members.none { it.sub == who.sub } }.take(5).forEach { who ->
+                Column(Modifier.fillMaxWidth().clickable { act { store.upsertConv(store.api.addMembers(c.id, listOf(who.sub))); add = "" } }.padding(vertical = 8.dp)) {
+                    Txt(p, "+ ${who.name}", 14.5f, 600, maxLines = 1); Txt(p, who.email, 12f, dim = true, maxLines = 1)
+                }
             }
             // Leaving and deleting take a second tap.
-            TextButton({ if (confirm != "leave") confirm = "leave" else act { store.api.leave(c.id, me); onGone() } }) {
-                Text(if (confirm == "leave") "Tap again to leave" else "Leave group", color = MaterialTheme.colorScheme.error)
-            }
-            if (owner) TextButton({ if (confirm != "delete") confirm = "delete" else act { store.api.deleteConv(c.id); onGone() } }) {
-                Text(if (confirm == "delete") "Tap again to delete for everyone" else "Delete group", color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(20.dp))
+            Danger(p, if (confirm == "leave") "Tap again to leave" else "Leave group", danger) { if (confirm != "leave") confirm = "leave" else act { store.api.leave(c.id, me); onGone() } }
+            if (owner) Danger(p, if (confirm == "delete") "Tap again to delete for everyone" else "Delete group", danger) {
+                if (confirm != "delete") confirm = "delete" else act { store.api.deleteConv(c.id); onGone() }
             }
         }
+    }
+}
+
+@Composable
+private fun Section(p: Pal, label: String) =
+    Txt(p, if (p.k != null) "# ${label.lowercase()}" else label, 12.5f, 700, dim = true, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+
+@Composable
+private fun InfoField(p: Pal, value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier) {
+    Box(modifier.then(if (p.k != null) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(p.surface)).padding(horizontal = 12.dp)) {
+        DField(value, onChange, hint, p.fg, p.dim, p.family, 14.5f, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Danger(p: Pal, label: String, color: Color, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp).border(1.dp, if (p.k != null) p.line else color, p.pill).clip(p.pill).clickable(onClick = onClick).padding(vertical = 13.dp), Alignment.Center) {
+        Txt(p, if (p.k != null) "! ${label.lowercase()}" else label, 14f, 700, color = color)
     }
 }

@@ -437,8 +437,8 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     var info by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val uploads by store.uploads.collectAsState()
-    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    fun attach(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
         val caption = if (editing == null) text.trim() else ""
         if (caption.isNotEmpty()) text = ""
         val rt = replyTo?.id; replyTo = null; err = null
@@ -456,6 +456,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             }
         }
     }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { attach(it) }
     val list = rememberLazyListState()
     // From search: load back to the message and scroll to it (once).
     var focusDone by remember(convId, focus) { mutableStateOf(focus == null) }
@@ -504,6 +505,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
             onJoin = { cb -> joinCall(cb, account, convId, me) },
             onAttach = { if (editing == null) pick.launch("*/*") },
+            onImages = { if (editing == null) attach(it) }, uploads = uploads.filter { it.conv == convId },
             onInfo = { info = true }, onReply = { replyTo = it; editing = null },
         )
         menuFor?.let { m ->
@@ -565,7 +567,9 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     IconButton({ pick.launch("*/*") }, enabled = editing == null, modifier = Modifier.padding(bottom = 4.dp)) {
                         Icon(Icons.Rounded.AttachFile, "Attach files")
                     }
-                    OutlinedTextField(text, { text = it; if (it.isNotBlank()) store.typing(convId) }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 6, shape = RoundedCornerShape(24.dp))
+                    val field = rememberSyncedState(text) { text = it; if (it.isNotBlank()) store.typing(convId) }
+                    OutlinedTextField(field, Modifier.weight(1f).receiveImages { if (editing == null) attach(it) }, placeholder = { Text("Message") },
+                        lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 6), shape = RoundedCornerShape(24.dp))
                     Spacer(Modifier.width(6.dp))
                     FilledIconButton(
                         shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = {

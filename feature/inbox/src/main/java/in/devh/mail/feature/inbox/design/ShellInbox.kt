@@ -80,11 +80,10 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                     }
                 }
                 itemsIndexed(shown, key = { _, th -> th.accountId + th.threadId }) { i, m ->
-                    val isToday = threadDate(m) == today
-                    val prevToday = i == 0 || threadDate(shown[i - 1]) == today
-                    if (!isToday && prevToday) {
+                    val group = dayGroup(threadDate(m), today)
+                    if (group.isNotEmpty() && (i == 0 || dayGroup(threadDate(shown[i - 1]), today) != group)) {
                         Box(Modifier.fillMaxWidth().bTop(1.dp, t.line).padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            DText(if (threadDate(m) == today.minusDays(1)) "── yesterday ─────────────────" else "── earlier ───────────────────", 12.5f, t.dim, family = mono)
+                            DText("── $group " + "─".repeat((26 - group.length).coerceAtLeast(4)), 12.5f, t.dim, family = mono, maxLines = 1)
                         }
                     }
                     Row(

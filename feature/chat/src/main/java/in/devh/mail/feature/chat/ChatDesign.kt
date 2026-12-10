@@ -187,12 +187,13 @@ internal fun DesignedConversation(
     text: String, onText: (String) -> Unit, replyTo: Msg?, editing: Msg?, onClearCompose: () -> Unit, err: String?, sending: Boolean, onSend: () -> Unit,
     onBack: () -> Unit, onCall: (Boolean) -> Unit, onLong: (Msg) -> Unit, onReact: (Msg, String) -> Unit, onJoin: (CallBody) -> Unit,
     onAttach: () -> Unit = {}, onInfo: () -> Unit = {}, onReply: (Msg) -> Unit = {},
+    onImages: (List<android.net.Uri>) -> Unit = {}, uploads: List<ChatStore.Upload> = emptyList(),
 ) {
     val shell = p.shell()
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
         // header
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = if (shell) 20.dp else 12.dp, end = if (shell) 12.dp else 16.dp).height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (shell) DText("‹ q", 14f, p.fg, Modifier.press(onBack, "Back").padding(end = 12.dp, top = 12.dp, bottom = 12.dp), family = p.family)
+            if (shell) `in`.devh.mail.ui.design.ShellBack(p.fg, p.line, onBack)
             else Box(Modifier.size(40.dp).press(onBack, "Back"), Alignment.Center) { DText("←", 22f, p.fg, family = p.family) }
             if (c != null) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
             Column(Modifier.weight(1f).then(if (c != null) Modifier.press(onInfo, "Conversation info") else Modifier)) {
@@ -240,14 +241,22 @@ internal fun DesignedConversation(
                 Action(p, "Cancel", onClearCompose)
             }
         }
+        uploads.forEach { u -> Txt(p, "sending ${u.name} ${(u.progress * 100).toInt()}%", 12.5f, dim = true, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
         err?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
         MentionList(c, me, text, onText)
         val canSend = text.isNotBlank() && !sending
         if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, p.line).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DText(">", 15f, p.action, weight = 800, family = p.family)
-                DField(text, onText, "message", p.fg, p.dim.copy(alpha = .55f), p.family, 14.5f, modifier = Modifier.weight(1f).padding(vertical = 2.dp), cursor = p.action,
-                    lines = 6, keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                val field = rememberSyncedState(text, onText)
+                androidx.compose.foundation.text.BasicTextField(
+                    field, Modifier.weight(1f).padding(vertical = 10.dp).receiveImages(onImages),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = p.fg, fontFamily = p.family, fontSize = 14.5.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(p.action),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+                    decorator = { inner -> Box { if (text.isEmpty()) DText("message", 14.5f, p.dim.copy(alpha = .55f), family = p.family); inner() } },
+                )
             }
             if (editing == null) Box(Modifier.size(44.dp).border(1.dp, p.line).press(onAttach, "Attach"), Alignment.Center) { Icon(Icons.Rounded.AttachFile, null, Modifier.size(18.dp), tint = p.fg) }
             Box(Modifier.height(44.dp).then(if (canSend) Modifier.background(p.action).press(onSend, "Send") else Modifier.border(1.dp, p.line)).padding(horizontal = 14.dp), Alignment.Center) {
@@ -333,7 +342,7 @@ private fun DLinkCard(p: Pal, l: LinkPreview, fg: Color, sub: Color, onLong: () 
             .then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f)))
             .combinedClickable(onClick = { openLink(context, l.url) }, onLongClick = onLong)
     ) {
-        if (l.image != null && !shell) coil.compose.AsyncImage(
+        if (l.image != null) coil.compose.AsyncImage(
             model = l.image, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.91f)
         )

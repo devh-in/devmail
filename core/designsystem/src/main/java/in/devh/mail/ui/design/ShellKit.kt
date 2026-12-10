@@ -1,6 +1,7 @@
 package `in`.devh.mail.ui.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -10,11 +11,11 @@ import androidx.compose.ui.unit.dp
 // Shared pieces for the Shell layouts of Calendar, Drive and Forms, in the voice of Shell mail and
 // chat: a `~/path` header, ruled log lines, `# comments`, `[actions]` and a `:command` bar.
 
-/** `‹ q  ~/drive/photos` with text actions on the right. [path] is shown as given (already lowercased). */
+/** `←  ~/drive/photos` with text actions on the right. [path] is shown as given (already lowercased). */
 @Composable
 fun ShellHeader(k: DK, path: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) DText("‹ q", 14f, k.fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = k.family)
+        if (onBack != null) ShellBack(k.fg, k.t.line, onBack)
         DText(path, 20f, k.fg, Modifier.weight(1f), weight = 800, family = k.family, maxLines = 1)
         trailing()
     }
@@ -79,4 +80,12 @@ fun ShellFab(k: DK, label: String, onClick: () -> Unit, modifier: Modifier = Mod
 fun shellMeter(frac: Float, width: Int = 16): String {
     val n = (frac.coerceIn(0f, 1f) * width).toInt()
     return "[" + "#".repeat(n) + ".".repeat(width - n) + "]"
+}
+
+/** Shell's back key: a bordered square arrow with a full-size touch target. */
+@Composable
+fun ShellBack(ink: androidx.compose.ui.graphics.Color, line: androidx.compose.ui.graphics.Color, onBack: () -> Unit) {
+    Box(Modifier.size(width = 46.dp, height = 48.dp).press(onBack, "Back"), Alignment.CenterStart) {
+        Box(Modifier.size(34.dp).border(1.dp, line), Alignment.Center) { DText("←", 16f, ink, weight = 700, family = JetBrainsMono) }
+    }
 }

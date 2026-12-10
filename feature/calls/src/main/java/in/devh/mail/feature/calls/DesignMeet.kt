@@ -33,7 +33,7 @@ internal fun DesignMeetHome(style: DesignStyle, m: MeetHomeModel) {
     val f = JetBrainsMono
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            DText("‹ q", 14f, t.ink, Modifier.press(m.onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
+            `in`.devh.mail.ui.design.ShellBack(t.ink, t.line, m.onBack)
             DText("~/meet", 22f, t.ink, Modifier.weight(1f), weight = 800, family = f)
             m.org(); DText("sign out", 12.5f, t.dim, Modifier.press(m.onSignOut, "Sign out of devh Meet").padding(8.dp), family = f)
         }

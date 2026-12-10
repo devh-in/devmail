@@ -103,6 +103,19 @@ internal fun senderName(from: String): String {
 
 internal fun threadDate(t: EmailThread): LocalDate = Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate()
 
+/** The separator a day belongs under: "" for today, then yesterday, this week, this month, month names. */
+internal fun dayGroup(d: LocalDate, today: LocalDate): String {
+    val month = { d.month.name.lowercase() }
+    return when {
+        !d.isBefore(today) -> ""
+        d == today.minusDays(1) -> "yesterday"
+        d.isAfter(today.minusDays(7)) -> "this week"
+        d.year == today.year && d.month == today.month -> "this month"
+        d.year == today.year -> month()
+        else -> "${month()} ${d.year}"
+    }
+}
+
 internal fun hhmm(millis: Long, use24: Boolean): String {
     val f = if (use24) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofPattern("h:mm")
     return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(f)

@@ -24,12 +24,12 @@ internal fun designOrNull(): Pair<DesignStyle, DesignTokens>? {
 
 internal fun DesignStyle.family() = JetBrainsMono
 
-/** The page header for a settings screen (Shell): `‹ q  ~/title`. */
+/** The page header for a settings screen (Shell): `←  ~/title`. */
 @Composable
 internal fun DesignSettingsHeader(style: DesignStyle, t: DesignTokens, title: String, onBack: () -> Unit) {
     val f = style.family()
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        DText("‹ q", 14f, t.ink, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = f)
+        `in`.devh.mail.ui.design.ShellBack(t.ink, t.line, onBack)
         DText("~/${title.lowercase().replace(" & ", "-").replace(" ", "-")}", 22f, t.ink, weight = 800, family = f, maxLines = 1)
     }
 }
