@@ -270,6 +270,8 @@ class ChatStore private constructor(val api: ChatApi) {
 
     suspend fun keep(mid: Long) { upsert(api.keep(mid)) }
 
+    suspend fun pin(conv: String, mid: Long?) = upsertConv(api.pin(conv, mid))
+
     fun markRead(conv: String) {
         val last = _messages.value[conv]?.lastOrNull()?.id ?: return
         val c = _convs.value?.firstOrNull { it.id == conv }

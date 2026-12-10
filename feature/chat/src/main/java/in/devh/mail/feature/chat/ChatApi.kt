@@ -32,6 +32,8 @@ data class LastMsg(val id: Long, val sender: String, val senderName: String, val
 data class Conv(
     val id: String, val kind: String, val name: String, val topic: String, val members: List<ChatMember>,
     val last: LastMsg?, val lastAt: Long, val unread: Int, val lastRead: Long, val muted: Boolean, val role: String?, val link: String?,
+    /** The pinned message; [canPin] is false on a server without pins. */
+    val pinned: ReplyRef? = null, val canPin: Boolean = false,
 )
 data class Reaction(val emoji: String, val subs: List<String>, val names: List<String>)
 data class ReplyRef(val id: Long, val senderName: String, val body: String, val deleted: Boolean)
@@ -144,6 +146,7 @@ class ChatApi(val session: DevhSession) {
     suspend fun edit(mid: Long, body: String) { call("PATCH", "/api/messages/$mid", JSONObject().put("body", body)) }
     suspend fun delete(mid: Long) { call("DELETE", "/api/messages/$mid") }
     suspend fun react(mid: Long, emoji: String) { call("POST", "/api/messages/$mid/reactions", JSONObject().put("emoji", emoji)) }
+    suspend fun pin(id: String, mid: Long?): Conv = convOf(JSONObject(call("PUT", "/api/convs/$id/pin", JSONObject().put("id", mid ?: JSONObject.NULL))))
     suspend fun read(id: String, mid: Long) { call("POST", "/api/convs/$id/read", JSONObject().put("id", mid)) }
     suspend fun dm(who: String): Conv = convOf(JSONObject(call("POST", "/api/dms", JSONObject().put("who", who))))
     suspend fun createGroup(name: String, members: List<String>): Conv =
@@ -172,6 +175,8 @@ class ChatApi(val session: DevhSession) {
             lastAt = time(o.optString("last_at")).takeIf { it > 0 } ?: time(o.optString("created")),
             unread = o.optInt("unread"), lastRead = o.optLong("last_read"), muted = o.optBoolean("muted"),
             role = o.str("role"), link = o.str("link"),
+            pinned = o.optJSONObject("pinned")?.let { ReplyRef(it.optLong("id"), it.optString("sender_name"), it.optString("body"), it.optBoolean("deleted")) },
+            canPin = o.has("pinned"),
         )
         fun msgOf(o: JSONObject) = Msg(
             id = o.optLong("id"), conv = o.optString("conv"), sender = o.optString("sender"), senderName = o.optString("sender_name"),

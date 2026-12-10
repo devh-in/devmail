@@ -190,6 +190,8 @@ internal fun DesignedConversation(
     onAttach: () -> Unit = {}, onInfo: () -> Unit = {}, onReply: (Msg) -> Unit = {},
     onImages: (List<android.net.Uri>) -> Unit = {}, uploads: List<ChatStore.Upload> = emptyList(),
     highlighted: Long? = null, onQuote: (Long) -> Unit = {},
+    firstNew: Long? = null, away: Boolean = false, onLatest: () -> Unit = {}, onPinned: (Long) -> Unit = {}, onUnpin: () -> Unit = {},
+    recordingSince: Long? = null, onRecord: () -> Unit = {}, onRecordCancel: () -> Unit = {}, onRecordSend: () -> Unit = {},
 ) {
     val shell = p.shell()
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
@@ -211,11 +213,13 @@ internal fun DesignedConversation(
             DText(if (liveCall.state == "ringing" && liveCall.bySub != me) "${liveCall.byName.substringBefore(' ')} is calling" else "Call in progress", 14f, p.onAction, Modifier.weight(1f), weight = 700, family = p.family)
             DText("[ join ]", 14f, p.onAction, weight = 800, family = p.family)
         }
+        c?.pinned?.let { pinned -> PinnedBar(p, pinned, { onPinned(pinned.id) }, onUnpin) }
         // messages
         if (msgs == null) Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Txt(p, "loading…", 14f, dim = true) }
         else {
             val rev = remember(msgs) { msgs.asReversed() }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 items(rev.size, key = { rev[it].id }) { i ->
                     val m = rev[i]; val prev = rev.getOrNull(i + 1)
                     val newDay = prev == null || !sameDay(prev.created, m.created)
@@ -223,6 +227,7 @@ internal fun DesignedConversation(
                     val mark = if (m.id == highlighted) Modifier.background(p.fg.copy(alpha = .14f)) else Modifier
                     Column(Modifier.animateItem().then(mark).then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { onReply(m) } else Modifier)) {
                         if (newDay) DayLabel(p, m.created)
+                        if (m.id == firstNew) NewMessagesLine(p)
                         when (m.kind) {
                             "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
                             "text", "file" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
@@ -232,6 +237,8 @@ internal fun DesignedConversation(
                     }
                 }
                 if (hasMore) item { Box(Modifier.fillMaxWidth().padding(12.dp), Alignment.Center) { Txt(p, "loading older…", 12f, dim = true) } }
+            }
+            if (away) JumpToLatest(p, onLatest, Modifier.align(Alignment.BottomEnd))
             }
         }
         // compose bar
@@ -248,7 +255,10 @@ internal fun DesignedConversation(
         err?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
         MentionList(c, me, text, onText)
         val canSend = text.isNotBlank() && !sending
-        if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // With nothing typed, the send button records a voice message.
+        val mic = text.isBlank() && editing == null && !sending
+        if (recordingSince != null) RecordingBar(p, recordingSince, onRecordCancel, onRecordSend)
+        else if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, p.line).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DText(">", 15f, p.action, weight = 800, family = p.family)
                 val field = rememberSyncedState(text, onText)
@@ -262,7 +272,8 @@ internal fun DesignedConversation(
                 )
             }
             if (editing == null) Box(Modifier.size(44.dp).border(1.dp, p.line).press(onAttach, "Attach"), Alignment.Center) { Icon(Icons.Rounded.AttachFile, null, Modifier.size(18.dp), tint = p.fg) }
-            Box(Modifier.height(44.dp).then(if (canSend) Modifier.background(p.action).press(onSend, "Send") else Modifier.border(1.dp, p.line)).padding(horizontal = 14.dp), Alignment.Center) {
+            if (mic) Box(Modifier.size(44.dp).border(1.dp, p.line).press(onRecord, "Record voice message"), Alignment.Center) { Icon(Icons.Rounded.Mic, "Record voice message", Modifier.size(20.dp), tint = p.fg) }
+            else Box(Modifier.height(44.dp).then(if (canSend) Modifier.background(p.action).press(onSend, "Send") else Modifier.border(1.dp, p.line)).padding(horizontal = 14.dp), Alignment.Center) {
                 DText(if (editing != null) "save" else "send", 13f, if (canSend) p.onAction else p.dim, weight = 700, family = p.family)
             }
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -270,7 +281,8 @@ internal fun DesignedConversation(
                 DField(text, onText, "Message", p.fg, p.dim, p.family, 15.5f, modifier = Modifier.weight(1f))
                 if (editing == null) Box(Modifier.size(42.dp).clip(CircleShape).press(onAttach, "Attach"), Alignment.Center) { Icon(Icons.Rounded.AttachFile, "Attach", tint = p.dim) }
             }
-            Box(Modifier.size(50.dp).clip(CircleShape).background(p.action.copy(alpha = if (canSend) 1f else .4f)).then(if (canSend) Modifier.press(onSend, "Send") else Modifier), Alignment.Center) {
+            if (mic) Box(Modifier.size(50.dp).clip(CircleShape).background(p.action).press(onRecord, "Record voice message"), Alignment.Center) { Icon(Icons.Rounded.Mic, "Record voice message", tint = p.onAction) }
+            else Box(Modifier.size(50.dp).clip(CircleShape).background(p.action.copy(alpha = if (canSend) 1f else .4f)).then(if (canSend) Modifier.press(onSend, "Send") else Modifier), Alignment.Center) {
                 Icon(if (editing != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, "Send", tint = p.onAction)
             }
         }
@@ -387,7 +399,7 @@ private fun CallCard(p: Pal, m: Msg, me: String, inCall: Boolean, onJoin: (CallB
 
 /** Long-press menu for a message. */
 @Composable
-internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Unit, onReact: (String) -> Unit, onReply: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onKeep: () -> Unit = {}) {
+internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Unit, onReact: (String) -> Unit, onReply: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onKeep: () -> Unit = {}, onForward: () -> Unit = {}, onPin: (() -> Unit)? = null, pinned: Boolean = false) {
     Dialog(p, "Message", onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { e -> Box(Modifier.size(44.dp).press({ onReact(e) }), Alignment.Center) { DText(e, 24f, p.fg) } }
@@ -395,6 +407,8 @@ internal fun DesignedMessageMenu(p: Pal, m: Msg, me: String, onDismiss: () -> Un
         Spacer(Modifier.height(6.dp))
         Action(p, "Reply", onReply, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(6.dp))
         Action(p, "Copy", onCopy, modifier = Modifier.fillMaxWidth())
+        if (!m.deleted && m.file?.expired != true) { Spacer(Modifier.height(6.dp)); Action(p, "Forward", onForward, modifier = Modifier.fillMaxWidth()) }
+        if (onPin != null && !m.deleted) { Spacer(Modifier.height(6.dp)); Action(p, if (pinned) "Unpin" else "Pin", onPin, modifier = Modifier.fillMaxWidth()) }
         val f = m.file
         if (f != null && !m.deleted && !f.kept && !f.expired) { Spacer(Modifier.height(6.dp)); Action(p, "Keep (don't delete after 7 days)", onKeep, modifier = Modifier.fillMaxWidth()) }
         if (m.sender == me && !m.deleted) {
@@ -447,6 +461,7 @@ private fun DFileBody(p: Pal, f: ChatFile, fg: Color, sub: Color, onLong: () -> 
     val open: () -> Unit = { if (f.image) viewing = true else (f.download ?: f.url)?.let { openLink(context, if (f.video || f.audio) f.url ?: it else it) } }
     Column(Modifier.padding(bottom = 4.dp)) {
         if (f.expired || f.url == null) DText("✕ " + f.name, 13.5f, sub, family = p.family, maxLines = 1)
+        else if (f.audio) VoicePlayer(f.url, fg)
         else if (f.image) coil.compose.AsyncImage(
             model = f.url, contentDescription = f.name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             modifier = Modifier.widthIn(min = 160.dp, max = 276.dp).heightIn(min = 80.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card))

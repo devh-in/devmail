@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.Forward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
@@ -481,6 +482,25 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             delay(1500); if (highlighted == id) highlighted = null
         }
     }
+    // What was unread when the conversation opened (read before it is marked read).
+    val readAtOpen = remember(convId) { store.convs.value?.firstOrNull { it.id == convId }?.takeIf { it.unread > 0 }?.lastRead }
+    val firstNew = readAtOpen?.let { r -> msgs?.firstOrNull { it.id > r && it.sender != me }?.id }
+    val away by remember { derivedStateOf { list.firstVisibleItemIndex > 3 } }
+    fun latest() { scope.launch { list.animateScrollToItem(0) } }
+    val (recorder, record) = rememberVoiceRecorder { err = it }
+    fun sendVoice() {
+        val f = recorder.stop() ?: run { err = "Too short to send"; return }
+        val rt = replyTo?.id; replyTo = null; err = null
+        scope.launch {
+            runCatching { store.sendFile(convId, "Voice message.m4a", f.length(), "audio/mp4", "", rt) { f.inputStream() } }
+                .onFailure { err = it.message ?: "Couldn't send" }
+            f.delete()
+        }
+    }
+    fun forward(m: Msg) {
+        scope.launch { runCatching { forwardOf(context, m) }.fold({ ChatState.pendingShare.value = it }, { err = it.message ?: "Couldn't forward" }) }
+    }
+    fun pin(mid: Long?) { scope.launch { runCatching { store.pin(convId, mid) }.onFailure { err = it.message } } }
     // older messages when the top is reached (the list is reversed)
     val atTop by remember { derivedStateOf { val info = list.layoutInfo; info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2 } }
     LaunchedEffect(atTop) { if (atTop && more[convId] == true) store.loadOlder(convId) }
@@ -521,11 +541,16 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             onAttach = { if (editing == null) pick.launch("*/*") },
             onImages = { if (editing == null) attach(it) }, uploads = uploads.filter { it.conv == convId },
             onInfo = { info = true }, onReply = { replyTo = it; editing = null }, highlighted = highlighted, onQuote = ::jumpTo,
+            firstNew = firstNew, away = away, onLatest = ::latest, onPinned = ::jumpTo, onUnpin = { pin(null) },
+            recordingSince = recorder.startedAt, onRecord = record, onRecordCancel = recorder::cancel, onRecordSend = ::sendVoice,
         )
         menuFor?.let { m ->
             DesignedMessageMenu(pal, m, me, { menuFor = null },
                 onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null },
                 onReply = { replyTo = m; editing = null; menuFor = null },
+                onForward = { forward(m); menuFor = null },
+                onPin = if (c?.canPin == true) ({ pin(m.id.takeIf { it != c.pinned?.id }); menuFor = null }) else null,
+                pinned = c?.pinned?.id == m.id,
                 onCopy = { clipboard.setText(AnnotatedString(m.body)); menuFor = null },
                 onEdit = { editing = m; replyTo = null; text = m.body; menuFor = null },
                 onDelete = { scope.launch { runCatching { store.api.delete(m.id) } }; menuFor = null },
@@ -605,7 +630,10 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
         if (msgs == null) { Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Scaffold }
         val rev = remember(msgs) { msgs.asReversed() }
         val readUpTo = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
-        LazyColumn(Modifier.fillMaxSize().padding(pad), state = list, reverseLayout = true, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxSize().padding(pad)) {
+        c?.pinned?.let { pinned -> PinnedBar(pal, pinned, { jumpTo(pinned.id) }, { pin(null) }) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
             items(rev.size, key = { rev[it].id }) { i ->
                 val m = rev[i]
                 val prev = rev.getOrNull(i + 1)
@@ -614,6 +642,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 val mark = if (m.id == highlighted) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = .16f)) else Modifier
                 Column(Modifier.animateItem().then(mark).then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { replyTo = m; editing = null } else Modifier)) {
                     if (newDay) DayChip(m.created)
+                    if (m.id == firstNew) NewMessagesLine(pal)
                     if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
                     else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.id <= readUpTo,
                         onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me, onQuote = ::jumpTo)
@@ -621,6 +650,9 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 }
             }
             if (more[convId] == true) item { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) } }
+        }
+        if (away) JumpToLatest(pal, ::latest, Modifier.align(Alignment.BottomEnd))
+        }
         }
     }
 
@@ -631,6 +663,11 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     QUICK.forEach { e -> `in`.devh.mail.ui.design.DevmailTextButton({ scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null }) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
                 }
                 ListItem(headlineContent = { Text("Reply") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.Reply, null) }, modifier = Modifier.clickable { replyTo = m; editing = null; menuFor = null })
+                if (!m.deleted && m.file?.expired != true) ListItem(headlineContent = { Text("Forward") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.Forward, null) }, modifier = Modifier.clickable { forward(m); menuFor = null })
+                if (c?.canPin == true && !m.deleted) {
+                    val isPinned = c.pinned?.id == m.id
+                    ListItem(headlineContent = { Text(if (isPinned) "Unpin" else "Pin") }, leadingContent = { Icon(Icons.Rounded.PushPin, null) }, modifier = Modifier.clickable { pin(m.id.takeIf { !isPinned }); menuFor = null })
+                }
                 val f = m.file
                 if (f != null && !m.deleted && !f.kept && !f.expired) {
                     ListItem(headlineContent = { Text("Keep") }, supportingContent = { Text("Stop it from being deleted after 7 days") }, leadingContent = { Icon(Icons.Rounded.PushPin, null) },
@@ -846,6 +883,8 @@ private fun FileBody(f: ChatFile, fg: Color, onLong: () -> Unit) {
                 modifier = Modifier.widthIn(min = 160.dp, max = 276.dp).heightIn(min = 80.dp, max = 320.dp).clip(RoundedCornerShape(12.dp))
                     .combinedClickable(onClick = { open() }, onLongClick = onLong)
             )
+        } else if (f.audio) {
+            VoicePlayer(f.url, fg)
         } else {
             Row(
                 Modifier.clip(RoundedCornerShape(12.dp)).background(fg.copy(alpha = 0.08f)).combinedClickable(onClick = { open() }, onLongClick = onLong).padding(10.dp),
