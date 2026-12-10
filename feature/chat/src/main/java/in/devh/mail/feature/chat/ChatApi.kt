@@ -43,6 +43,8 @@ data class Msg(
     val file: ChatFile? = null,
     /** The first link's page: comes a moment after the message, as an update. */
     val preview: LinkPreview? = null,
+    /** Sent on from another conversation. */
+    val forwarded: Boolean = false,
 )
 /** A link's page, for a card under the message. */
 data class LinkPreview(val url: String, val title: String, val description: String, val image: String?, val site: String)
@@ -108,19 +110,19 @@ class ChatApi(val session: DevhSession) {
         val o = JSONObject(if (before == null) session.keep("chat$path") { call("GET", path) } else call("GET", path))
         return o.optJSONArray("messages").objects().map(::msgOf) to o.optBoolean("more")
     }
-    suspend fun send(id: String, body: String, replyTo: Long?): Msg =
-        msgOf(JSONObject(call("POST", "/api/convs/$id/messages", JSONObject().put("body", body).apply { replyTo?.let { put("reply_to", it) } })))
+    suspend fun send(id: String, body: String, replyTo: Long?, forwarded: Boolean = false): Msg =
+        msgOf(JSONObject(call("POST", "/api/convs/$id/messages", JSONObject().put("body", body).apply { replyTo?.let { put("reply_to", it) }; if (forwarded) put("forwarded", true) })))
     /**
      * Sends a file: it goes to your devh Drive and deletes itself after 7 days unless kept.
      * [open] gives a fresh stream of the bytes (OkHttp may retry); [progress] gets 0..1.
      */
     suspend fun sendFile(
         id: String, name: String, size: Long, mime: String, caption: String, replyTo: Long?,
-        open: () -> java.io.InputStream, progress: (Float) -> Unit = {},
+        open: () -> java.io.InputStream, progress: (Float) -> Unit = {}, forwarded: Boolean = false,
     ): Msg = withContext(Dispatchers.IO) {
         fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
         val url = CHAT_BASE + "/api/convs/$id/files?name=${enc(name)}&size=$size&mime=${enc(mime)}&caption=${enc(caption)}" +
-            (replyTo?.let { "&reply_to=$it" } ?: "")
+            (replyTo?.let { "&reply_to=$it" } ?: "") + (if (forwarded) "&forwarded=true" else "")
         val body = object : okhttp3.RequestBody() {
             override fun contentType() = "application/octet-stream".toMediaType()
             override fun contentLength() = size
@@ -194,6 +196,7 @@ class ChatApi(val session: DevhSession) {
             preview = o.optJSONObject("preview")?.let { p ->
                 LinkPreview(p.optString("url"), p.optString("title"), p.optString("description"), p.str("image"), p.optString("site"))
             }?.takeIf { it.url.isNotBlank() },
+            forwarded = o.optBoolean("forwarded"),
         )
     }
 }

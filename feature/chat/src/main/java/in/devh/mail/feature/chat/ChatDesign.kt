@@ -232,7 +232,7 @@ internal fun DesignedConversation(
                             "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
                             "text", "file" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
                                 m.id <= readUpTo, me, { onLong(m) }, { e -> onReact(m, e) }, onQuote)
-                            else -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
+                            else -> if (m.body.endsWith(PINNED_NOTE)) NewMessagesLine(p, m.body) else Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
                         }
                     }
                 }
@@ -318,6 +318,7 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
                 .combinedClickable(onClick = {}, onLongClick = onLong, onDoubleClick = { onReact("❤️") })
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
+            if (m.forwarded && !m.deleted) DText("↪ forwarded", 11f, sub, family = p.family)
             m.replyTo?.let { r ->
                 Column(Modifier.padding(bottom = 6.dp).then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f))).combinedClickable(onLongClick = onLong) { onQuote(r.id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     DText(r.senderName, 11.5f, if (!shell && mine) p.onAction else p.action, weight = 700, family = p.family)

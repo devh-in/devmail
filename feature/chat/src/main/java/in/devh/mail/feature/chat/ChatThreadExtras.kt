@@ -43,6 +43,9 @@ private fun clock(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
 
 // ── jump to latest, new messages ──
 
+/** How the server's "X pinned a message" line ends. */
+internal const val PINNED_NOTE = " pinned a message"
+
 /** Shown while the list is scrolled up: back to the newest message. */
 @Composable
 internal fun JumpToLatest(p: Pal, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -51,10 +54,11 @@ internal fun JumpToLatest(p: Pal, onClick: () -> Unit, modifier: Modifier = Modi
     } else SmallFloatingActionButton(onClick, modifier.padding(12.dp)) { Icon(Icons.Rounded.KeyboardArrowDown, "Latest message") }
 }
 
-/** The line above the first message that was unread when the conversation was opened. */
+/** A line across the conversation: above the first unread message, and where something was pinned. */
 @Composable
-internal fun NewMessagesLine(p: Pal) = Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) {
-    DText(if (p.k != null) "── new messages ──" else "New messages", 12f, p.action, weight = 700, family = p.family)
+internal fun NewMessagesLine(p: Pal, text: String? = null) = Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) {
+    val label = text ?: if (p.k != null) "new messages" else "New messages"
+    DText(if (p.k != null) "── $label ──" else label, 12f, p.action, weight = 700, family = p.family)
 }
 
 // ── voice messages ──
@@ -176,7 +180,7 @@ internal fun PinnedBar(p: Pal, pinned: ReplyRef, onOpen: () -> Unit, onUnpin: ()
 
 /** A message as something to share into another conversation; a file is downloaded first. */
 internal suspend fun forwardOf(context: Context, m: Msg): ChatShare = withContext(Dispatchers.IO) {
-    val f = m.file ?: return@withContext ChatShare(m.body, emptyList())
+    val f = m.file ?: return@withContext ChatShare(m.body, emptyList(), forwarded = true)
     val url = f.download ?: f.url ?: error("The file is gone")
     val out = File(context.cacheDir, "forward-${m.id}-${System.currentTimeMillis()}")
     // A plain client: the link carries its own access, so the chat token stays out of it.
@@ -184,5 +188,5 @@ internal suspend fun forwardOf(context: Context, m: Msg): ChatShare = withContex
         if (!r.isSuccessful) error("Couldn't download ${f.name}")
         out.outputStream().use { r.body!!.byteStream().copyTo(it) }
     }
-    ChatShare(m.body, listOf(SharedFile(out.path, f.name, f.mime, out.length())))
+    ChatShare(m.body, listOf(SharedFile(out.path, f.name, f.mime, out.length())), forwarded = true)
 }

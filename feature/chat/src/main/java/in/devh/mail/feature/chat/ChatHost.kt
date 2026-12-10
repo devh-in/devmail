@@ -97,10 +97,14 @@ private fun ChatHostContent(session: DevhSession, account: String, startConv: St
         SharePicker(store, sh, onCancel = { ChatState.pendingShare.value = null; sh.files.forEach { java.io.File(it.path).delete() } }, onPick = { conv ->
             ChatState.pendingShare.value = null
             draft = null
-            if (sh.files.isEmpty()) draft = conv to sh.text
+            // A forwarded message goes at once; text shared from another app waits in the box.
+            if (sh.files.isEmpty() && sh.forwarded) scope.launch {
+                runCatching { store.send(conv, sh.text, null, forwarded = true) }.onFailure { store.error.value = it.message ?: "Couldn't forward" }
+            }
+            else if (sh.files.isEmpty()) draft = conv to sh.text
             else sh.files.forEachIndexed { i, f ->
                 scope.launch {
-                    runCatching { store.sendFile(conv, f.name, f.size, f.mime, if (i == 0) sh.text else "", null) { java.io.File(f.path).inputStream() } }
+                    runCatching { store.sendFile(conv, f.name, f.size, f.mime, if (i == 0) sh.text else "", null, sh.forwarded) { java.io.File(f.path).inputStream() } }
                         .onFailure { store.error.value = "${f.name}: ${it.message ?: "couldn't send"}" }
                     java.io.File(f.path).delete()
                 }
@@ -646,6 +650,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
                     else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.id <= readUpTo,
                         onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me, onQuote = ::jumpTo)
+                    else if (m.body.endsWith(PINNED_NOTE)) NewMessagesLine(pal, m.body)
                     else SystemLine(m)
                 }
             }
@@ -727,6 +732,7 @@ private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: 
             modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = {}, onLongClick = onLong, onDoubleClick = { onReact("❤️") })
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                if (m.forwarded && !m.deleted) Text("↪ Forwarded", style = MaterialTheme.typography.labelSmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = fg.copy(alpha = 0.6f))
                 m.replyTo?.let { r ->
                     Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)).background(fg.copy(alpha = 0.08f)).combinedClickable(onLongClick = onLong) { onQuote(r.id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
                         Text(r.senderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

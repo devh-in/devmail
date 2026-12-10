@@ -29,7 +29,7 @@ object ChatState {
 
 /** A file shared into the app, already copied to the cache (the sharing app's permission doesn't last). */
 data class SharedFile(val path: String, val name: String, val mime: String, val size: Long)
-data class ChatShare(val text: String, val files: List<SharedFile>)
+data class ChatShare(val text: String, val files: List<SharedFile>, val forwarded: Boolean = false)
 
 /** chat.devh.in conversation links: https://chat.devh.in/c/{id}. */
 object ChatLinks {
@@ -242,8 +242,8 @@ class ChatStore private constructor(val api: ChatApi) {
         return _messages.value[conv]?.any { it.id == mid } == true
     }
 
-    suspend fun send(conv: String, text: String, replyTo: Long?) {
-        val m = api.send(conv, text, replyTo)
+    suspend fun send(conv: String, text: String, replyTo: Long?, forwarded: Boolean = false) {
+        val m = api.send(conv, text, replyTo, forwarded)
         upsert(m)
         _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
     }
@@ -254,13 +254,13 @@ class ChatStore private constructor(val api: ChatApi) {
     val uploads: StateFlow<List<Upload>> = _uploads
 
     /** Sends a file (to the sender's devh Drive); it deletes itself after 7 days unless kept. */
-    suspend fun sendFile(conv: String, name: String, size: Long, mime: String, caption: String, replyTo: Long?, open: () -> java.io.InputStream) {
+    suspend fun sendFile(conv: String, name: String, size: Long, mime: String, caption: String, replyTo: Long?, forwarded: Boolean = false, open: () -> java.io.InputStream) {
         val key = System.nanoTime()
         _uploads.update { it + Upload(key, conv, name, 0f) }
         try {
-            val m = api.sendFile(conv, name, size, mime, caption, replyTo, open) { p ->
+            val m = api.sendFile(conv, name, size, mime, caption, replyTo, open, { p ->
                 _uploads.update { l -> l.map { if (it.key == key) it.copy(progress = p) else it } }
-            }
+            }, forwarded)
             upsert(m)
             _convs.value?.let { list -> setConvs(list.map { if (it.id == conv) it.copy(last = m.toLast(), lastAt = m.created) else it }) }
         } finally {
