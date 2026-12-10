@@ -69,8 +69,7 @@ class InboxViewModel @Inject constructor(
     val currentTab: StateFlow<InboxTab> = _currentTab.asStateFlow()
     private val _isRefreshing = MutableStateFlow(false)
     private val pageTokens = mutableMapOf<String, String?>()
-    private fun getPageTokenKey(): String = "${_activeAccountId.value}_${_currentTab.value.name}_${currentServerQuery ?: ""}"
-    private var currentServerQuery: String? = null
+    private fun getPageTokenKey(): String = "${_activeAccountId.value}_${_currentTab.value.name}"
     private val _isLoadingMore = MutableStateFlow(false)
     private val pendingHideIdsSnapshot = mutableStateMapOf<String, Boolean>()
     private val pendingHideIds: Flow<Set<String>> = snapshotFlow {
@@ -460,7 +459,6 @@ class InboxViewModel @Inject constructor(
     fun switchTab(tab: InboxTab) {
         if (_currentTab.value == tab) return
         _currentTab.value = tab
-        currentServerQuery = null
         clearSearch()
         if (_isBulkSelectMode.value) exitBulkSelectMode()
         refresh()
@@ -469,18 +467,15 @@ class InboxViewModel @Inject constructor(
         viewModelScope.launch {
             val startedAt = System.currentTimeMillis()
             if (showLoader) _isRefreshing.value = true
-            val query = currentServerQuery
             val accountId = _activeAccountId.value
             val result = if (_currentTab.value == InboxTab.UNIFIED) {
-                repository.refreshInbox(InboxTab.INBOX, query = query, accountId = accountId)
+                repository.refreshInbox(InboxTab.INBOX, accountId = accountId)
             } else {
-                repository.refreshInbox(_currentTab.value, query = query, accountId = accountId)
+                repository.refreshInbox(_currentTab.value, accountId = accountId)
             }
             result.onSuccess { token ->
                 updatePageToken(token)
                 _lastSyncedMillis.value = System.currentTimeMillis()
-                // the server's hits are saved now: search again so they show
-                if (query != null && _searchFilters.value.query.isNotBlank()) updateSearch(_searchFilters.value)
                 // Body backfill is handled by DeepSyncService (initial sync) and
                 // EmailSyncWorker (periodic). Triggering here on every pull-to-refresh
                 // caused the banner to restart with a new total (70→94→76).
@@ -509,14 +504,23 @@ class InboxViewModel @Inject constructor(
     val threadsWithAttachments = repository.threadsWithAttachments().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
+    /** One-off: kept apart from refresh() so background sync never turns into this search. */
     fun searchServer(query: String) {
-        currentServerQuery = query.takeIf { it.isNotBlank() }
-        refresh()
+        if (query.isBlank()) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            val tab = _currentTab.value.let { if (it == InboxTab.UNIFIED) InboxTab.INBOX else it }
+            // its page token is dropped on purpose: the folder's own paging must carry on where it was
+            repository.refreshInbox(tab, query = query, accountId = _activeAccountId.value)
+                .onFailure { _uiError.emit(it.message ?: "Search failed") }
+            _isRefreshing.value = false
+            // the server's hits are saved now: search again so they show
+            if (_searchFilters.value.query.isNotBlank()) updateSearch(_searchFilters.value)
+        }
     }
     fun updateSearch(filters: SearchFilters) {
         _searchFilters.value = filters
         if (filters.query.isBlank()) {
-            currentServerQuery = null
             _searchResults.value = emptyList()
             return
         }
@@ -534,7 +538,6 @@ class InboxViewModel @Inject constructor(
         }
     }
     fun clearSearch() {
-        currentServerQuery = null
         _searchFilters.value = SearchFilters()
         _searchResults.value = emptyList()
     }
@@ -547,7 +550,6 @@ class InboxViewModel @Inject constructor(
             val result = repository.refreshInbox(
                 _currentTab.value,
                 pageToken = token,
-                query = currentServerQuery,
                 accountId = _activeAccountId.value
             )
             result.onSuccess { newToken ->
@@ -831,10 +833,6 @@ class InboxViewModel @Inject constructor(
         ).toSet()
         _selectedThreadIds.value = _selectedThreadIds.value + rangeIds
         _lastSelectedThreadId.value = threadId
-    }
-    fun selectAll() {
-        val threads = (state.value as? InboxState.Success)?.threads ?: return
-        _selectedThreadIds.value = threads.map { it.threadId }.toSet()
     }
     fun deselectAll() {
         _lastSelectedThreadId.value = null

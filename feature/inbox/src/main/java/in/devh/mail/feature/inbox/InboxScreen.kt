@@ -384,7 +384,7 @@ fun InboxScreen(
                             isBulkMode = isBulkMode,
                             selectedCount = selectedCount,
                             totalCount = if (isSearchActive) searchResults.size else currentThreads.size,
-                            onSelectAll = { viewModel.selectAll() },
+                            onSelectAll = { viewModel.selectThreads((if (isSearchActive) searchResults else currentThreads).map { it.threadId }) },
                             onDeselectAll = { viewModel.deselectAll() },
                             onDone = { viewModel.exitBulkSelectMode() }
                         ),
