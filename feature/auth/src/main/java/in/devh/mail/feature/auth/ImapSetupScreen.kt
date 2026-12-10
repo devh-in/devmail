@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
@@ -34,6 +35,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 
 /** Sign in with a full email address and password. Server addresses are fixed in [ImapAccountConfig]. */
@@ -78,60 +82,106 @@ fun ImapSetupScreen(
         return
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-            if (onBack != null) {
-                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack, enabled = !busy) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            }
-        }
-        Column(
-            Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = 520.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            BrandTile(size = 56.dp)
-            Text("Sign in", style = MaterialTheme.typography.headlineLarge)
-            TextField(
-                value = username,
-                onValueChange = viewModel::setUsername,
-                label = { Text("Email address") },
-                singleLine = true,
-                enabled = !busy,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next
-                ),
-                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username + ContentType.EmailAddress }
-            )
-            TextField(
-                value = password,
-                onValueChange = viewModel::setPassword,
-                label = { Text("Password") },
-                singleLine = true,
-                enabled = !busy,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (showPassword) "Hide password" else "Show password"
-                        )
+    val inkColor = MaterialTheme.colorScheme.primary
+    val onInk = MaterialTheme.colorScheme.onPrimary
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+    )
+    val fieldShape = RoundedCornerShape(18.dp)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(inkColor)
+
+    ) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            // Ink hero: back, brand and the title.
+            Column(Modifier.statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack, enabled = !busy) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = onInk)
+                        }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }
-            )
+                    Spacer(Modifier.weight(1f))
+                    BrandTile(size = 44.dp)
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("Sign in", style = MaterialTheme.typography.displayMedium, color = onInk)
+                Spacer(Modifier.height(8.dp))
+                Text("to your Devmail account", style = MaterialTheme.typography.bodyLarge, color = onInk.copy(alpha = 0.66f))
+                Spacer(Modifier.height(28.dp))
+            }
+
+            // Form sheet sliding up over the hero.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(MaterialTheme.colorScheme.background)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 28.dp)
+                    .widthIn(max = 520.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Email address", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    TextField(
+                        value = username,
+                        onValueChange = viewModel::setUsername,
+                        singleLine = true,
+                        enabled = !busy,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                            .semantics { contentType = ContentType.Username + ContentType.EmailAddress }
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Password", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    TextField(
+                        value = password,
+                        onValueChange = viewModel::setPassword,
+                        singleLine = true,
+                        enabled = !busy,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showPassword) "Hide password" else "Show password"
+                                )
+                            }
+                        },
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                            .semantics { contentType = ContentType.Password }
+                    )
+                }
                 if (state is ImapTestState.Error) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -151,10 +201,27 @@ fun ImapSetupScreen(
                         )
                     }
                 }
-                Button(onClick = submit, enabled = canSubmit, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    Text(if (busy) "Connecting\u2026" else "Sign in", style = MaterialTheme.typography.titleMedium)
-                }
+                Button(
+                    onClick = submit,
+                    enabled = canSubmit,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = inkColor, contentColor = onInk,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ) { Text(if (busy) "Connecting\u2026" else "Sign in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                    Text(
+                        "Your password is stored encrypted on this device and sent only to the Devmail mail server over TLS.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
