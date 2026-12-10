@@ -92,9 +92,7 @@ internal fun DesignReaderTop(style: DesignStyle, t: DesignTokens, m: ReaderModel
                                 Row { DText(k, 13f, t.dim, Modifier.width(56.dp), family = f); DText(v, 13f, t.ink, Modifier.weight(1f), family = f, maxLines = 2) }
                             }
                         }
-                        Box(Modifier.size(52.dp).border(1.dp, t.ink).background(t.line.copy(alpha = .35f)), contentAlignment = Alignment.Center) {
-                            DText(m.fromName.take(1).uppercase().ifBlank { "?" }, 22f, t.acc, weight = 800, family = f)
-                        }
+                        `in`.devh.mail.ui.components.AvatarCircle(`in`.devh.mail.ui.design.DevhProfiles.avatarByEmail(m.fromEmail), m.fromName, 52.dp, androidx.compose.material3.MaterialTheme.typography.titleLarge)
                     }
                 }
                 Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(1.dp).background(t.line))

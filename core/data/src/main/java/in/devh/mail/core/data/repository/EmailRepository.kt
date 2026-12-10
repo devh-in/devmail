@@ -1155,6 +1155,10 @@ class EmailRepository(
         }
     }
 
+    /** The list's one-line preview of a body we wrote ourselves, which is HTML. */
+    private fun snippetOf(body: String): String =
+        body.replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), " ").replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace(Regex("\\s+"), " ").trim().take(100)
+
     suspend fun saveDraftLocally(accountId: String, to: String, cc: String, bcc: String, subject: String, body: String, threadId: String?, draftId: String?): String {
         val actualThreadId = threadId ?: draftId ?: java.util.UUID.randomUUID().toString()
         val actualMsgId = draftId ?: java.util.UUID.randomUUID().toString()
@@ -1165,7 +1169,7 @@ class EmailRepository(
             subject = subject.takeIf { it.isNotBlank() } ?: "(No subject)",
             from = "Me",
             fromEmail = accountManager.getAccounts().find { it.id == accountId }?.email ?: "",
-            snippet = body.replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), " ").replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace(Regex("\\s+"), " ").trim().take(100),
+            snippet = snippetOf(body),
             date = now,
             messageCount = 1,
             isRead = true,
@@ -1182,7 +1186,7 @@ class EmailRepository(
             to = to,
             cc = cc,
             bcc = bcc,
-            snippet = body.take(100),
+            snippet = snippetOf(body),
             body = body,
             bodyIsHtml = false,
             date = now,
@@ -1306,7 +1310,7 @@ class EmailRepository(
                     subject = subject.cleanSubject(),
                     from = from,
                     fromEmail = from,
-                    snippet = body.take(100),
+                    snippet = snippetOf(body),
                     date = now,
                     messageCount = 1,
                     isRead = true,
@@ -1323,7 +1327,7 @@ class EmailRepository(
                     to = to,
                     cc = params.cc,
                     bcc = params.bcc,
-                    snippet = body.take(100),
+                    snippet = snippetOf(body),
                     body = body,
                     date = now,
                     isRead = true,

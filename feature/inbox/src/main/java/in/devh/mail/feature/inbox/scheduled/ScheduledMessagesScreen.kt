@@ -166,8 +166,22 @@ private fun ScheduledMessageItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            // The typed text only: without the signature and the quoted mail.
+            val preview = remember(message.body) {
+                val typed = `in`.devh.mail.core.data.repository.splitOutgoingBody(message.body, isReply = message.messageId != null).first
+                android.text.Html.fromHtml(typed, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
+                    .replace("\uFFFC", "").replace(Regex("\\s+"), " ").trim()
+            }
             Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
                 `in`.devh.mail.ui.design.DevmailTextButton(
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = true },
                     colors = ButtonDefaults.textButtonColors(

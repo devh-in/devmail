@@ -686,7 +686,7 @@ private fun ConversationEmailItem(
         ) {
             Box(modifier = Modifier.width(40.dp)) {
                 AvatarCircle(
-                    photoUrl = null,
+                    photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarByEmail(email.fromEmail),
                     displayName = displayName(email.from),
                     size = 36.dp,
                     textStyle = MaterialTheme.typography.titleSmall

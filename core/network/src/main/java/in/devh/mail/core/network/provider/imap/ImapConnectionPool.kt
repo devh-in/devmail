@@ -59,8 +59,9 @@ class ImapConnectionPool(
         var attempt = 0
         while (true) {
             var active: Store? = null
+            var reused = false
             try {
-                active = leaseStore()
+                active = leaseStore { reused = true }
                 val result = block(active)
                 returnStore(active)
                 return@withContext result
@@ -73,6 +74,12 @@ class ImapConnectionPool(
                     } else {
                         returnStore(it)
                     }
+                }
+                // A connection that sat idle and died (server or network dropped it) is expected: replace it at
+                // once. Bounded, as each one is discarded. Backing off is for a server refusing fresh ones.
+                if (connectionFailure && reused) {
+                    Log.d(tag, "Idle connection was dead, reconnecting")
+                    continue
                 }
                 if (connectionFailure && attempt < STORE_RECONNECT_ATTEMPTS) {
                     attempt++
@@ -120,10 +127,10 @@ class ImapConnectionPool(
      * Take an idle store, or create a new one while under the pool cap,
      * or wait for one to be returned when the pool is saturated.
      */
-    private suspend fun leaseStore(): Store {
+    private suspend fun leaseStore(onReused: () -> Unit): Store {
         val deadline = System.currentTimeMillis() + LEASE_WAIT_TIMEOUT_MS
         while (true) {
-            idleStores.tryReceive().getOrNull()?.let { return it }
+            idleStores.tryReceive().getOrNull()?.let { onReused(); return it }
             val created = createdCount.get()
             if (created < poolSize && createdCount.compareAndSet(created, created + 1)) {
                 return try {
@@ -140,7 +147,7 @@ class ImapConnectionPool(
                 idleStores.receiveCatching()
             }
             if (store != null) {
-                store.getOrNull()?.let { return it }
+                store.getOrNull()?.let { onReused(); return it }
                 throw IllegalStateException("IMAP connection pool closed")
             }
             if (System.currentTimeMillis() > deadline) {
