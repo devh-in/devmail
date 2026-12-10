@@ -223,15 +223,16 @@ private fun ShellMonth(
     val today = LocalDate.now()
     Box(Modifier.fillMaxSize().background(k.t.bg)) {
         Column(Modifier.fillMaxSize()) {
-            `in`.devh.mail.ui.design.ShellHeader(k, "~/cal/" + ym.toString(), onBack) {
-                `in`.devh.mail.ui.design.ShellAction(k, "‹", { onMonth(ym.minusMonths(1)) })
+            `in`.devh.mail.ui.design.ShellHeader(k, "~/cal", onBack) {
                 `in`.devh.mail.ui.design.ShellAction(k, "today", onToday, strong = ym == YearMonth.now() && sel == today)
-                `in`.devh.mail.ui.design.ShellAction(k, "›", { onMonth(ym.plusMonths(1)) })
                 `in`.devh.mail.ui.design.ShellAction(k, "remind", onReminders)
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                `in`.devh.mail.ui.design.DText("$ cal " + ym.monthValue + " " + ym.year, 12.5f, k.dim, family = f)
-                `in`.devh.mail.ui.design.DText(ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + ym.year, 14f, k.fg, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), weight = 800, family = f, align = TextAlign.Center)
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    `in`.devh.mail.ui.design.ShellAction(k, "‹", { onMonth(ym.minusMonths(1)) })
+                    `in`.devh.mail.ui.design.DText(ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + ym.year, 14f, k.fg, Modifier.weight(1f), weight = 800, family = f, align = TextAlign.Center)
+                    `in`.devh.mail.ui.design.ShellAction(k, "›", { onMonth(ym.plusMonths(1)) })
+                }
                 Row(Modifier.fillMaxWidth()) {
                     (0 until 7).forEach { i ->
                         `in`.devh.mail.ui.design.DText(gridStart.plusDays(i.toLong()).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(2), 12.5f, k.dim, Modifier.weight(1f), family = f, align = TextAlign.Center)
@@ -246,8 +247,8 @@ private fun ShellMonth(
                             val busy = events?.any { it.onDay(d) } == true
                             val isSel = d == sel
                             Column(
-                                Modifier.weight(1f).height(40.dp).background(if (isSel) k.action else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable { onPick(d) }.padding(top = 4.dp),
+                                Modifier.weight(1f).height(48.dp).background(if (isSel) k.action else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { onPick(d) }.padding(top = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 val label = d.dayOfMonth.toString().padStart(2, ' ')
@@ -260,15 +261,15 @@ private fun ShellMonth(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(k.t.line))
+            Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(1.dp).background(k.t.line))
             val dayName = when (sel) { today -> "today"; today.plusDays(1) -> "tomorrow"; else -> DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(sel).lowercase() }
             `in`.devh.mail.ui.design.ShellComment(k, dayName)
             val day = events?.filter { it.onDay(sel) }?.sortedWith(compareBy({ !it.allDay }, { it.start }))
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 88.dp)) {
                 when {
                     err != null -> item { `in`.devh.mail.ui.design.ShellError(k, err, onRetry) }
                     day == null -> item { `in`.devh.mail.ui.design.DText("loading…", 13.5f, k.dim, Modifier.padding(20.dp), family = f) }
-                    day.isEmpty() -> item { `in`.devh.mail.ui.design.DText("  nothing planned", 13.5f, k.dim, Modifier.padding(horizontal = 20.dp), family = f) }
+                    day.isEmpty() -> item { `in`.devh.mail.ui.design.DText("nothing planned", 13.5f, k.dim, Modifier.padding(horizontal = 20.dp), family = f) }
                     else -> items(day, key = { it.id + it.start }) { e ->
                         val t = if (e.allDay) "all day" else "${timeText(context, e.start)}-${timeText(context, e.end)}"
                         val meta = listOfNotNull(t, e.location.takeIf { it.isNotBlank() }?.let { "@$it" }, if (e.repeats) "repeats" else null,
@@ -277,8 +278,8 @@ private fun ShellMonth(
                     }
                 }
             }
-            `in`.devh.mail.ui.design.ShellCommandBar(k, "new event") { onNew() }
         }
+        `in`.devh.mail.ui.design.ShellFab(k, "new event", onNew, Modifier.align(Alignment.BottomEnd).navigationBarsPadding())
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp)) { `in`.devh.mail.ui.design.DevmailSnackbar(it) }
     }
 }

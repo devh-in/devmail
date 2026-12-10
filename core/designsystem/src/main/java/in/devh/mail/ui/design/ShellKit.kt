@@ -67,6 +67,14 @@ fun ShellCommandBar(k: DK, label: String, onClick: () -> Unit) {
     }
 }
 
+/** The page's main action as a floating key in the bottom corner. The caller handles window insets. */
+@Composable
+fun ShellFab(k: DK, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.padding(16.dp).background(k.action).press(onClick, label).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        DText(":$label", 13.5f, k.onAction, weight = 700, family = k.family)
+    }
+}
+
 /** A text meter: `[#######.......] 48%`. */
 fun shellMeter(frac: Float, width: Int = 16): String {
     val n = (frac.coerceIn(0f, 1f) * width).toInt()

@@ -31,7 +31,6 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
     var folders by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     val bar = `in`.devh.mail.ui.theme.LocalThemeConfig.current.nav
-    val barApps = remember(bar, actions) { val all = shellApps(actions); bar.mapNotNull { k -> all.firstOrNull { it.key == k } } }
     var unreadOnly by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(model.tab) { if (model.tab != InboxTab.INBOX) unreadOnly = false }
     val shown = remember(model.threads, unreadOnly) { if (unreadOnly) model.threads.filter { !it.isRead } else model.threads }
@@ -108,7 +107,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 item { EmptyOrError(t, model.copy(threads = shown), mono) }
             }
         }
-        Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DText("›", 15f, t.acc, weight = 800, family = mono)
@@ -146,21 +145,24 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShellKey(":c compose", Modifier.weight(1f), t, actions.onCompose)
+                ShellKey(":c compose", Modifier.weight(1f), t, onClick = actions.onCompose)
                 Box(Modifier.weight(1f)) {
                     ShellKey(":f folders", Modifier.fillMaxWidth(), t) { folders = true }
                     FolderMenu(folders, { folders = false }, model, actions, listOf("settings" to actions.onSettings))
                 }
             }
-            // The user's bar (Mail is this screen), then everything else under :more.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val compact = barApps.size > 2
-                barApps.forEach { a -> ShellKey(if (compact) a.name else ":${a.short} ${a.name}", Modifier.weight(1f), t, a.go) }
-                ShellKey(if (compact) "⋯" else ":more", Modifier.weight(if (compact) 0.6f else 1f), t) { more = true }
-            }
         }
     }
-    if (more) ShellMoreSheet(t, actions, bar, onDismiss = { more = false })
+    if (more) ShellMoreSheet(t, shellApps { key ->
+        when (key) {
+            "chat" -> actions.onChat()
+            "meet" -> actions.onMeet()
+            "calendar" -> actions.onCalendar()
+            "drive" -> actions.onDrive()
+            "forms" -> actions.onForms()
+            "docs" -> actions.onDocs()
+        }
+    }, bar, actions.onNavChange, onDismiss = { more = false })
 }
 
 @Composable
@@ -172,8 +174,8 @@ private fun ShellChip(label: String, on: Boolean, t: DesignTokens, onClick: () -
 }
 
 @Composable
-private fun ShellKey(label: String, modifier: Modifier, t: DesignTokens, onClick: () -> Unit) {
-    Box(modifier.height(36.dp).border(1.dp, t.line).press(onClick), contentAlignment = Alignment.Center) {
-        DText(label, 12.5f, t.ink, family = JetBrainsMono)
+internal fun ShellKey(label: String, modifier: Modifier, t: DesignTokens, selected: Boolean = false, onClick: () -> Unit) {
+    Box(modifier.height(36.dp).then(if (selected) Modifier.background(t.ink) else Modifier.border(1.dp, t.line)).press(onClick), contentAlignment = Alignment.Center) {
+        DText(label, 12.5f, if (selected) t.bg else t.ink, family = JetBrainsMono)
     }
 }

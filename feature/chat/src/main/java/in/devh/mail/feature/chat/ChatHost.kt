@@ -473,17 +473,17 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
 
     val c = conv
     val title = c?.title(me) ?: "Chat"
+    val pal = rememberPal()
     val who = (typing[convId] ?: emptyMap()).filterKeys { it != me }.values.filter { it.until > System.currentTimeMillis() }
     val sub = when {
         who.isNotEmpty() -> if (c?.kind == "dm") "typing…" else "${who.joinToString(", ") { it.name.substringBefore(' ') }} typing…"
-        c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else c.other(me)?.email.orEmpty()
+        c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else if (pal.k != null) "Offline" else c.other(me)?.email.orEmpty()
         c != null -> c.members.joinToString(", ") { if (it.sub == me) "You" else it.name.substringBefore(' ') }
         else -> ""
     }
     val liveCall = msgs?.lastOrNull { it.kind == "call" }?.call()?.takeIf { it.state == "live" || it.state == "ringing" }
     val inThisCall = active?.chatConv == convId
 
-    val pal = rememberPal()
     if (pal.k != null) {
         val readUp = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
         fun send() {

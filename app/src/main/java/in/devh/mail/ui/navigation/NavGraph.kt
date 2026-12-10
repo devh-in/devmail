@@ -424,19 +424,19 @@ fun NavGraph(
                     }
                 }
                 val meetingPeek by `in`.devh.mail.feature.calls.rememberMeetingPeek(activeAccount?.id, peekCreds)
-                // Material: Chat and Meet are tabs of the inbox's main frame, not pushed screens.
+                // Chat and Meet are tabs of the inbox's main frame, not pushed screens.
                 val tabAcc = activeAccount
                 val material = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
                 val chatSession = remember(tabAcc?.id) { tabAcc?.let { devhSessionOf(appContext, it) } }
-                val chatUnread = if (material) `in`.devh.mail.feature.chat.rememberChatUnread(chatSession) else 0
-                val chatTab: @Composable (() -> Unit) -> Unit = { onMeet ->
+                val chatUnread = if (material) `in`.devh.mail.feature.chat.rememberChatUnread(chatSession) else 0 // Shell's key row has no badges
+                val chatTab: @Composable (() -> Unit, () -> Unit) -> Unit = { onMeet, back ->
                     if (tabAcc != null && chatSession != null) `in`.devh.mail.feature.chat.ChatHost(
-                        session = chatSession, account = tabAcc.email, startConv = null, onBack = {}, onMeet = onMeet
+                        session = chatSession, account = tabAcc.email, startConv = null, onBack = back, onMeet = onMeet
                     )
                 }
-                val meetTab: @Composable () -> Unit = {
+                val meetTab: @Composable (() -> Unit) -> Unit = { back ->
                     if (tabAcc != null && peekCreds != null) `in`.devh.mail.feature.calls.MeetHost(
-                        accountKey = tabAcc.id, credentials = peekCreds, startLink = null, onBack = {}
+                        accountKey = tabAcc.id, credentials = peekCreds, startLink = null, onBack = back
                     )
                 }
                 val tabCtx = LocalContext.current

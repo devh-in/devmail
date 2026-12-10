@@ -76,7 +76,7 @@ fun DField(
     value: String, onChange: (String) -> Unit, placeholder: String, ink: Color, dim: Color, family: FontFamily?,
     size: Float = 16f, weight: Int = 400, modifier: Modifier = Modifier, enabled: Boolean = true,
     password: Boolean = false, keyboard: KeyboardOptions = KeyboardOptions.Default, actions: KeyboardActions = KeyboardActions.Default,
-    cursor: Color = ink,
+    cursor: Color = ink, lines: Int = 1,
 ) {
     // Own the text + cursor locally and sync from outside only when the outside value really differs.
     // The plain String overload fights a ViewModel that updates a frame later, which drops characters and the cursor.
@@ -91,7 +91,7 @@ fun DField(
     ) {
         if (value.isEmpty()) DText(placeholder, size, dim, family = family, weight = weight)
         BasicTextField(
-            value = tfv, onValueChange = { tfv = it; if (it.text != value) onChange(it.text) }, singleLine = true, enabled = enabled,
+            value = tfv, onValueChange = { tfv = it; if (it.text != value) onChange(it.text) }, singleLine = lines == 1, maxLines = lines, enabled = enabled,
             textStyle = TextStyle(color = ink, fontFamily = family, fontSize = size.sp, fontWeight = FontWeight(weight)),
             cursorBrush = SolidColor(cursor), keyboardOptions = keyboard, keyboardActions = actions,
             visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else VisualTransformation.None,

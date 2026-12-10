@@ -1,5 +1,6 @@
 package `in`.devh.mail.feature.inbox.design
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,14 +18,44 @@ import `in`.devh.mail.ui.design.*
 /** One app on Shell's key row: its `:x` shortcut, name and action. */
 internal data class ShellApp(val key: String, val short: String, val name: String, val go: () -> Unit)
 
-internal fun shellApps(a: DesignInboxActions) = listOf(
-    ShellApp("chat", "t", "chat", a.onChat),
-    ShellApp("meet", "m", "meet", a.onMeet),
-    ShellApp("calendar", "k", "cal", a.onCalendar),
-    ShellApp("drive", "v", "drive", a.onDrive),
-    ShellApp("forms", "o", "forms", a.onForms),
-    ShellApp("docs", "d", "docs", a.onDocs),
-)
+internal fun shellApps(open: (String) -> Unit) = listOf(
+    Triple("chat", "t", "chat"),
+    Triple("meet", "m", "meet"),
+    Triple("calendar", "k", "cal"),
+    Triple("drive", "v", "drive"),
+    Triple("forms", "o", "forms"),
+    Triple("docs", "d", "docs"),
+).map { (key, short, name) -> ShellApp(key, short, name) { open(key) } }
+
+/** Shell's main frame: the key row stays at the bottom and only the page above it changes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ShellFrame(
+    tab: String, bar: List<String>, barsHidden: Boolean,
+    onTab: (String) -> Unit, onNavChange: (List<String>) -> Unit,
+    page: @Composable () -> Unit,
+) {
+    val dark = LocalDesignDark.current
+    val t = remember(dark) { designTokens(DesignStyle.SHELL, dark) }
+    var more by remember { mutableStateOf(false) }
+    val apps = shellApps(onTab)
+    // The keyboard covers the row, so drop it then; otherwise it takes the navigation bar inset from the page.
+    val showBar = !barsHidden && !WindowInsets.isImeVisible
+    Column(Modifier.fillMaxSize().background(t.bg)) {
+        Box(Modifier.weight(1f).then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) { page() }
+        if (showBar) Row(
+            Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            bar.ifEmpty { listOf("mail") }.forEach { key ->
+                val name = if (key == "mail") "mail" else apps.firstOrNull { it.key == key }?.name
+                if (name != null) ShellKey(name, Modifier.weight(1f), t, selected = key == tab) { onTab(key) }
+            }
+            ShellKey("⋯", Modifier.weight(.6f), t) { more = true }
+        }
+    }
+    if (more) ShellMoreSheet(t, apps, bar, onNavChange, onDismiss = { more = false })
+}
 
 /** Shell's bottom sheet: a square, bordered terminal pane rising from the bottom. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,9 +90,8 @@ private fun ShellLine(t: DesignTokens, text: String, on: Boolean = false, color:
 
 /** `:more`: the apps not on the key row, and the bar editor (Mail first, up to five, synced with the profile). */
 @Composable
-internal fun ShellMoreSheet(t: DesignTokens, actions: DesignInboxActions, bar: List<String>, onDismiss: () -> Unit) {
+internal fun ShellMoreSheet(t: DesignTokens, apps: List<ShellApp>, bar: List<String>, onNavChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
-    val apps = shellApps(actions)
     ShellSheet(t, onDismiss) {
         if (!editing) {
             DText("# apps", 13f, t.acc, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), weight = 800, family = JetBrainsMono)
@@ -96,7 +126,7 @@ internal fun ShellMoreSheet(t: DesignTokens, actions: DesignInboxActions, bar: L
                 Box(Modifier.weight(1f).height(40.dp).border(1.dp, t.line).press({ editing = false }), contentAlignment = Alignment.Center) {
                     DText(":q cancel", 13f, t.ink, family = JetBrainsMono)
                 }
-                Box(Modifier.weight(1f).height(40.dp).border(1.dp, t.ink).press({ actions.onNavChange(order.filter { it in chosen }); onDismiss() }), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(40.dp).border(1.dp, t.ink).press({ onNavChange(order.filter { it in chosen }); onDismiss() }), contentAlignment = Alignment.Center) {
                     DText(":w save", 13f, t.acc, weight = 800, family = JetBrainsMono)
                 }
             }

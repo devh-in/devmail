@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.design.*
@@ -46,7 +48,13 @@ internal fun DAvatar(p: Pal, c: Conv, me: String, online: Set<String>, size: Int
             Modifier.size(size.dp).clip(shape).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.background(p.tag)),
             contentAlignment = Alignment.Center
         ) {
-            if (c.kind == "dm") DText(initials(c.title(me)), (size * .34f), if (shell) p.action else p.onTag, weight = 700, family = p.family)
+            if (c.kind == "dm") {
+                DText(initials(c.title(me)), (size * .34f), if (shell) p.action else p.onTag, weight = 700, family = p.family)
+                // The person's devh picture over the initials; on 404 the initials stay.
+                DevhProfiles.avatarBySub(c.other(me)?.sub)?.let { url ->
+                    coil.compose.AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, onError = { DevhProfiles.miss(url) })
+                }
+            }
             else Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, Modifier.size((size * .46f).dp), tint = if (shell) p.action else p.onTag)
         }
         if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(p.bg).padding(2.dp).clip(CircleShape).background(p.fg))
@@ -93,13 +101,15 @@ internal fun DesignedConvList(
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(p, "chats", tab == 0) { tab = 0 }; Chip(p, "calls", tab == 1) { tab = 1 }
         }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize()) {
         val list = convs
         if (list == null) {
             Txt(p, error ?: "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp))
         } else {
             val shown = list.filter { q.isBlank() || it.title(me).contains(q, true) || it.members.any { m -> m.email.contains(q, true) } }
             val hits = if (tab == 0) rememberMessageSearch(q, search) else emptyList()
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = if (shell) 88.dp else 12.dp)) {
                 if (tab == 0) {
                     if (shown.isEmpty() && hits.isNullOrEmpty()) item { Txt(p, if (q.isBlank()) "No conversations yet. Start one." else if (hits == null) "searching…" else "Nothing matches.", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
                     if (!hits.isNullOrEmpty()) {
@@ -144,8 +154,10 @@ internal fun DesignedConvList(
                 }
             }
         }
-        if (shell) Box(Modifier.fillMaxWidth().background(p.action).press(onNew).padding(vertical = 14.dp), contentAlignment = Alignment.Center) { DText(if (tab == 0) ":new chat" else ":new call", 13.5f, p.onAction, weight = 700, family = p.family) }
-        else Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
+        }
+        if (shell) ShellFab(p.k!!, if (tab == 0) "new chat" else "new call", onNew, Modifier.align(Alignment.BottomEnd))
+        }
+        if (!shell) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.End) {
             Action(p, if (tab == 0) "New chat" else "New call", onNew, primary = true, modifier = Modifier.height(54.dp).widthIn(min = 120.dp))
         }
     }
@@ -181,7 +193,7 @@ internal fun DesignedConversation(
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = if (shell) 20.dp else 12.dp, end = if (shell) 12.dp else 16.dp).height(60.dp), verticalAlignment = Alignment.CenterVertically) {
             if (shell) DText("‹ q", 14f, p.fg, Modifier.press(onBack, "Back").padding(end = 12.dp, top = 12.dp, bottom = 12.dp), family = p.family)
             else Box(Modifier.size(40.dp).press(onBack, "Back"), Alignment.Center) { DText("←", 22f, p.fg, family = p.family) }
-            if (c != null && !shell) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
+            if (c != null) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
             Column(Modifier.weight(1f)) {
                 Txt(p, if (shell) "~/" + title.lowercase().replace(' ', '-') else title, if (shell) 16f else 17f, 800, maxLines = 1)
                 if (sub.isNotBlank()) Txt(p, sub, 12f, color = if (subLive) p.action else p.dim, maxLines = 1)
@@ -229,12 +241,16 @@ internal fun DesignedConversation(
         }
         err?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
         val canSend = text.isNotBlank() && !sending
-        if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            DText(">", 15f, p.action, weight = 800, family = p.family)
-            Spacer(Modifier.width(10.dp))
-            DField(text, onText, "message", p.fg, p.dim.copy(alpha = .55f), p.family, 14.5f, modifier = Modifier.weight(1f), cursor = p.action)
-            if (editing == null) { Action(p, "attach", onAttach); Spacer(Modifier.width(6.dp)) }
-            Action(p, if (editing != null) "save" else "send", onSend, primary = true, enabled = canSend)
+        if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, p.line).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DText(">", 15f, p.action, weight = 800, family = p.family)
+                DField(text, onText, "message", p.fg, p.dim.copy(alpha = .55f), p.family, 14.5f, modifier = Modifier.weight(1f).padding(vertical = 2.dp), cursor = p.action,
+                    lines = 6, keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            }
+            if (editing == null) Box(Modifier.size(44.dp).border(1.dp, p.line).press(onAttach, "Attach"), Alignment.Center) { Icon(Icons.Rounded.AttachFile, null, Modifier.size(18.dp), tint = p.fg) }
+            Box(Modifier.height(44.dp).then(if (canSend) Modifier.background(p.action).press(onSend, "Send") else Modifier.border(1.dp, p.line)).padding(horizontal = 14.dp), Alignment.Center) {
+                DText(if (editing != null) "save" else "send", 13f, if (canSend) p.onAction else p.dim, weight = 700, family = p.family)
+            }
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).heightIn(min = 50.dp).clip(p.pill).background(p.surface).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 DField(text, onText, "Message", p.fg, p.dim, p.family, 15.5f, modifier = Modifier.weight(1f))

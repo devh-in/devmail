@@ -91,14 +91,15 @@ fun InboxScreen(
     userProfile: UserProfile?,
     navActions: InboxNavActions,
     meetingPeek: `in`.devh.mail.model.MeetingPeek? = null,
-    chatTab: (@Composable (onMeet: () -> Unit) -> Unit)? = null,
-    meetTab: (@Composable () -> Unit)? = null,
+    chatTab: (@Composable (onMeet: () -> Unit, onBack: () -> Unit) -> Unit)? = null,
+    meetTab: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     chatUnread: Int = 0,
     /** Calendar, Drive, Forms and Docs as tabs of the frame; its argument goes back to Mail. */
     appTab: (@Composable (tab: String, onBack: () -> Unit) -> Unit)? = null,
 ) {
-    // Material: Mail, Chat and Meet are tabs of one frame with a drawer; Shell keeps its own layout.
-    val useFrame = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL && chatTab != null && meetTab != null
+    // Mail, Chat, Meet and the apps are tabs of one frame: a drawer and bar in Material, a key row in Shell.
+    val material = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
+    val useFrame = chatTab != null && meetTab != null
     var mainTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(MainTab.MAIL) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var barsHidden by remember { mutableStateOf(false) }
@@ -996,9 +997,26 @@ fun InboxScreen(
                 setBarsHidden = { barsHidden = it },
             )
         }
+        val onTab: (MainTab) -> Unit = { if (it == mainTab && it == MainTab.MAIL) viewModel.switchTab(InboxTab.INBOX); mainTab = it; barsHidden = false }
+        val toMail = { mainTab = MainTab.MAIL }
+        val page: @Composable (MainTab) -> Unit = { t ->
+            when (t) {
+                MainTab.MAIL -> mailScreen()
+                MainTab.CHAT -> chatTab!!({ mainTab = MainTab.MEET }, toMail)
+                MainTab.MEET -> meetTab!!(toMail)
+                // These hosts don't know about the floating glass bar: keep their FABs above it.
+                else -> androidx.compose.foundation.layout.Box(Modifier.padding(bottom = `in`.devh.mail.ui.design.LocalBarInset.current)) {
+                    appTab?.invoke(t.key, toMail)
+                }
+            }
+        }
         androidx.compose.runtime.CompositionLocalProvider(`in`.devh.mail.ui.design.LocalTopLevel provides chrome) {
-            MainFrame(
-                tab = mainTab, onTab = { if (it == mainTab && it == MainTab.MAIL) viewModel.switchTab(InboxTab.INBOX); mainTab = it; barsHidden = false },
+            if (!material) `in`.devh.mail.feature.inbox.design.ShellFrame(
+                tab = mainTab.key, bar = `in`.devh.mail.ui.theme.LocalThemeConfig.current.nav, barsHidden = barsHidden,
+                onTab = { key -> MainTab.of(key)?.let(onTab) }, onNavChange = { viewModel.setNav(it) },
+            ) { page(mainTab) }
+            else MainFrame(
+                tab = mainTab, onTab = onTab,
                 drawerState = drawerState, barsHidden = barsHidden,
                 onNavChange = { viewModel.setNav(it) },
                 mailUnread = unreadCount, chatUnread = chatUnread,
@@ -1019,17 +1037,7 @@ fun InboxScreen(
                         ),
                     )
                 },
-            ) { t ->
-                when (t) {
-                    MainTab.MAIL -> mailScreen()
-                    MainTab.CHAT -> chatTab!!({ mainTab = MainTab.MEET })
-                    MainTab.MEET -> meetTab!!()
-                    // These hosts don't know about the floating glass bar: keep their FABs above it.
-                    else -> androidx.compose.foundation.layout.Box(Modifier.padding(bottom = `in`.devh.mail.ui.design.LocalBarInset.current)) {
-                        appTab?.invoke(t.key) { mainTab = MainTab.MAIL }
-                    }
-                }
-            }
+            ) { t -> page(t) }
             accountOverlay()
         }
     } else mailScreen()
