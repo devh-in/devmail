@@ -1,5 +1,10 @@
 package `in`.devh.mail.feature.calls
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MoreVert
 import `in`.devh.mail.ui.design.dSurface
 import android.Manifest
 import android.content.Context
@@ -120,6 +125,9 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     var newMeeting by remember { mutableStateOf(false) }
     if (newMeeting) NewMeetingSheet(api, onDismiss = { newMeeting = false }, onStart = { code, title -> newMeeting = false; route = Route.Lobby(code, title) }, onOpenRoom = { id -> newMeeting = false; route = Route.Room(id) })
 
+    val topLevel = `in`.devh.mail.ui.design.LocalTopLevel.current
+    LaunchedEffect(route is Route.Home) { topLevel?.setBarsHidden(route !is Route.Home) }
+    DisposableEffect(topLevel) { onDispose { topLevel?.setBarsHidden(false) } }
     BackHandler(enabled = route != Route.Home) { route = if (route is Route.Lobby && (route as Route.Lobby).guestPin == null) Route.Home else Route.Home }
 
     when (val r = route) {
@@ -135,18 +143,21 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
             DesignMeetHomeHost(api, reload, user, session, onBack, onRoom = { route = Route.Room(it.id) }, onJoin = { code, title -> route = Route.Lobby(code, title) }, onNew = { newMeeting = true }, onSignOut = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } }, onOrg = { session.setActiveOrg(it); reload++ })
         } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0.dp),
             topBar = {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                    Spacer(Modifier.width(4.dp))
-                    `in`.devh.mail.ui.components.OverprintText("Meet", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                val topLevel = `in`.devh.mail.ui.design.LocalTopLevel.current
+                `in`.devh.mail.ui.design.TopLevelHeader("Meet", onBack = if (topLevel == null) onBack else null) {
                     val u = user
                     if (u != null && u.orgs.size > 1) OrgPicker(u, session.activeOrg ?: u.orgs.first().id) { session.setActiveOrg(it); reload++ }
-                    if (u != null) IconButton(onClick = { scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet."; } }) {
-                        Icon(Icons.Rounded.Logout, "Sign out of devh Meet")
+                    if (u != null) {
+                        var more by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton({ more = true }) { Icon(Icons.Rounded.MoreVert, "More") }
+                            `in`.devh.mail.ui.design.DevmailMenu(more, { more = false }) {
+                                DropdownMenuItem({ Text("Sign out of devh Meet") }, leadingIcon = { Icon(Icons.Rounded.Logout, null) },
+                                    onClick = { more = false; scope.launch { session.signOut(); user = null; authError = "Signed out of devh Meet." } })
+                            }
+                        }
                     }
                 }
             },
@@ -164,7 +175,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = { reload++ }) { Text("Try again") }
                     }
-                    user == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    user == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.align(Alignment.Center))
                     else -> MeetHome(
                         api, reload,
                         onOpenRoom = { route = Route.Room(it.id) },
@@ -202,75 +213,98 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
         }
     }
 
-    val ink = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var joinOpen by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    fun startOf(r: RoomSummary) = r.next?.startsAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = ink.ink, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Start or join a call", style = MaterialTheme.typography.headlineSmall, color = ink.onInk)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Instant rooms for your team, no install needed.", style = MaterialTheme.typography.bodyMedium, color = ink.onInk.copy(alpha = 0.66f))
-                    Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = onNew,
-                        enabled = !creating, shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.highlight, contentColor = ink.onHighlight),
-                        modifier = Modifier.fillMaxWidth().height(56.dp)
-                    ) { Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting", fontWeight = FontWeight.SemiBold) }
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextField(
-                            code, { code = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Meeting code or link") },
-                            shape = RoundedCornerShape(50),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = ink.onInk.copy(alpha = 0.10f), unfocusedContainerColor = ink.onInk.copy(alpha = 0.10f),
-                                focusedTextColor = ink.onInk, unfocusedTextColor = ink.onInk,
-                                focusedPlaceholderColor = ink.onInk.copy(alpha = 0.5f), unfocusedPlaceholderColor = ink.onInk.copy(alpha = 0.5f),
-                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = ink.highlight
-                            )
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        FilledTonalButton(
-                            enabled = code.isNotBlank(), shape = RoundedCornerShape(50),
-                            modifier = Modifier.height(56.dp),
-                            onClick = {
-                                val m = CALL_LINK.find(code)
-                                val c = m?.groupValues?.get(2) ?: code.trim().lowercase().replace(" ", "")
-                                onJoin(c, "")
-                            }
-                        ) { Text("Join") }
-                    }
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilledTonalButton(onClick = onNew, enabled = !creating, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(56.dp)) {
+                    Icon(Icons.Rounded.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New meeting", maxLines = 1)
+                }
+                OutlinedButton(onClick = { joinOpen = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(56.dp)) {
+                    Icon(Icons.Rounded.Keyboard, null); Spacer(Modifier.width(8.dp)); Text("Join a meeting", maxLines = 1)
                 }
             }
-            loadError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
-            Spacer(Modifier.height(8.dp))
-            Text("Your rooms", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            loadError?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
         }
         val list = rooms
         when {
-            list == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            list.isEmpty() -> item { Text("No rooms yet. Start a new meeting or enter a code above.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            else -> items(list, key = { it.id }) { r ->
-                Surface(onClick = { onOpenRoom(r) }, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${r.code}${if (r.members > 0) " · ${r.members} members" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            r.next?.let { Text("Next: ${fmtWhen(it.startsAt)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
-                        }
-                        if (r.live > 0) {
-                            Surface(shape = CircleShape, color = ink.highlight, contentColor = ink.onHighlight) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape)); Spacer(Modifier.width(6.dp))
-                                    Text("${r.live} live", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        FilledTonalButton(onClick = { onJoin(r.code, r.title) }, shape = RoundedCornerShape(50)) { Text("Join") }
+            list == null -> item { `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxWidth().padding(24.dp)) }
+            else -> {
+                val scheduled = list.filter { startOf(it) != null }.sortedBy { startOf(it) }
+                if (scheduled.isNotEmpty()) {
+                    item { MeetSection("Scheduled") }
+                    itemsIndexed(scheduled, key = { _, r -> "s" + r.id }) { i, r ->
+                        MeetCard(i, scheduled.size, onClick = { onOpenRoom(r) }, icon = Icons.Rounded.Event,
+                            title = r.next?.title?.ifBlank { null } ?: r.title,
+                            sub = fmtWhen(r.next!!.startsAt) + (r.next.durationMin.takeIf { it > 0 }?.let { " · $it min" } ?: "") + " · " + r.title,
+                            live = r.live, onJoin = { onJoin(r.code, r.title) })
                     }
                 }
+                item { MeetSection("Your rooms") }
+                if (list.isEmpty()) item {
+                    Text("No rooms yet. Start a new meeting, or join one with a code.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
+                }
+                itemsIndexed(list, key = { _, r -> "r" + r.id }) { i, r ->
+                    MeetCard(i, list.size, onClick = { onOpenRoom(r) }, icon = Icons.Rounded.Groups, title = r.title,
+                        sub = r.code + when (r.members) { 0 -> ""; 1 -> " · 1 member"; else -> " · ${r.members} members" },
+                        live = r.live, onJoin = { onJoin(r.code, r.title) })
+                }
             }
+        }
+    }
+    if (joinOpen) {
+        var code by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { joinOpen = false },
+            icon = { Icon(Icons.Rounded.Keyboard, null) },
+            title = { Text("Join a meeting") },
+            text = {
+                OutlinedTextField(code, { code = it }, singleLine = true, label = { Text("Meeting code or link") }, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                Button(enabled = code.isNotBlank(), onClick = {
+                    joinOpen = false
+                    val m = CALL_LINK.find(code)
+                    onJoin(m?.groupValues?.get(2) ?: code.trim().lowercase().replace(" ", ""), "")
+                }) { Text("Join") }
+            },
+            dismissButton = { TextButton({ joinOpen = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun MeetSection(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp))
+
+/** One card of a grouped list: big corners on the group's outer ends, small ones between. */
+@Composable
+private fun MeetCard(index: Int, count: Int, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, live: Int, onJoin: () -> Unit) {
+    val big = 24.dp; val small = 6.dp
+    val shape = RoundedCornerShape(
+        topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
+        bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
+    )
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = shape, color = c.surfaceContainer, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(`in`.devh.mail.ui.design.DevhShapes.avatar).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = c.onSecondaryContainer)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (live > 0) {
+                Surface(shape = CircleShape, color = c.errorContainer, contentColor = c.onErrorContainer, modifier = Modifier.padding(start = 8.dp)) {
+                    Text("$live live", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            FilledTonalButton(onClick = onJoin, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Join") }
         }
     }
 }

@@ -80,6 +80,7 @@ data class InboxNavActions(
     val onDrive: () -> Unit = {},
     val onJoinMeeting: (String) -> Unit = {},
     val onProfile: () -> Unit = {},
+    val onAppearance: () -> Unit = onSettings,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -88,8 +89,20 @@ fun InboxScreen(
     viewModel: InboxViewModel,
     userProfile: UserProfile?,
     navActions: InboxNavActions,
-    meetingPeek: `in`.devh.mail.model.MeetingPeek? = null
+    meetingPeek: `in`.devh.mail.model.MeetingPeek? = null,
+    chatTab: (@Composable (onMeet: () -> Unit) -> Unit)? = null,
+    meetTab: (@Composable () -> Unit)? = null,
+    chatUnread: Int = 0,
 ) {
+    // Material: Mail, Chat and Meet are tabs of one frame with a drawer; Shell keeps its own layout.
+    val useFrame = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL && chatTab != null && meetTab != null
+    var mainTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(MainTab.MAIL) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var barsHidden by remember { mutableStateOf(false) }
+    val frameScope = rememberCoroutineScope()
+    val navActions = if (useFrame) navActions.copy(onChat = { mainTab = MainTab.CHAT }, onCalls = { mainTab = MainTab.MEET }) else navActions
+    if (useFrame && drawerState.isOpen) BackHandler { frameScope.launch { drawerState.close() } }
+    else if (useFrame && mainTab != MainTab.MAIL) BackHandler { mainTab = MainTab.MAIL }
     val state by viewModel.state.collectAsState()
     val unifiedInboxEnabled by viewModel.unifiedInboxEnabled.collectAsState()
     val showWelcomePrompt by viewModel.showWelcomePrompt.collectAsState()
@@ -210,6 +223,43 @@ fun InboxScreen(
     }
 
 
+    val accountOverlay: @Composable () -> Unit = {
+        ModalOverlay(
+            activeModal = activeModal,
+            userProfile = userProfile,
+            accounts = accounts,
+            callbacks = ModalCallbacks(
+                onDismiss = { activeModal = null },
+                onSignOut = { activeModal = null; navActions.onSignOut() },
+                onSwitchAccount = { viewModel.switchAccount(it); activeModal = null },
+                onCycleAccount = { viewModel.switchAccount(it) },
+                onAddAccount = {
+                    when {
+                        accounts.size >= 10 -> coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Maximum limit of 10 accounts reached.")
+                        }
+                        accounts.size >= 3 -> showPerformanceWarningDialog = true
+                        else -> activeModal = ModalType.ADD_ACCOUNT
+                    }
+                },
+                onShowSwitchAccount = { activeModal = ModalType.SWITCH_ACCOUNT },
+                onBackToProfile = { activeModal = ModalType.PROFILE },
+                onSettings = { activeModal = null; navActions.onSettings() },
+                onNavigateToImapSetup = navActions.onNavigateToImapSetup,
+                onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) },
+                onCalls = { activeModal = null; navActions.onCalls() },
+                onChat = { activeModal = null; navActions.onChat() },
+                onDocs = { activeModal = null; navActions.onDocs() },
+                onCalendar = { activeModal = null; navActions.onCalendar() },
+                onForms = { activeModal = null; navActions.onForms() },
+                onDrive = { activeModal = null; navActions.onDrive() },
+                onProfile = { activeModal = null; navActions.onProfile() },
+            ),
+            unifiedInboxEnabled = unifiedInboxEnabled
+        )
+    }
+
+    val mailScreen: @Composable () -> Unit = {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) { `in`.devh.mail.ui.design.DevmailSnackbar(it) } },
@@ -276,10 +326,15 @@ fun InboxScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                        .padding(top = if (useFrame && !isBulkMode) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 ) {
 
-                    InboxSearchBar(
+                    if (useFrame && !isBulkMode) {
+                        `in`.devh.mail.ui.design.TopSearchBar(
+                            "Search in mail", searchFilters.query, { viewModel.updateSearch(searchFilters.copy(query = it)) },
+                            onSearch = { viewModel.searchServer(it) }, onFocus = { isSearchFocused = it },
+                        )
+                    } else InboxSearchBar(
                         userProfile = userProfile,
                         accounts = accounts,
                         query = searchFilters.query,
@@ -308,7 +363,19 @@ fun InboxScreen(
                         subtitle = headerSubtitle(unreadCount, userProfile?.email, currentThreads.size, immediateTab)
                     )
 
-                    AnimatedVisibility(
+                    if (useFrame) AnimatedVisibility(
+                        visible = !isSearchActive && !isBulkMode,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(folderTitle(immediateTab, unifiedInboxEnabled), style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            if (appSettings.showMarkAllRead && unreadCount > 0 && (immediateTab == InboxTab.INBOX || immediateTab == InboxTab.UNIFIED))
+                                TextButton(onClick = { viewModel.markAllAsRead() }) { Text("Mark all read") }
+                            else Spacer(Modifier.height(48.dp))
+                        }
+                    } else                     AnimatedVisibility(
                         visible = !isSearchActive && !isBulkMode && !isSearchFocused,
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
@@ -570,7 +637,7 @@ fun InboxScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .nestedScroll(NavigationBarState.navScrollConnection),
-                                        contentPadding = PaddingValues(bottom = navBarHeight + 168.dp)
+                                        contentPadding = PaddingValues(bottom = if (useFrame) 96.dp else navBarHeight + 168.dp)
                                     ) {
                                         if (outboxCount > 0 && !isSearchActive) item(key = "outbox_banner") {
                                             androidx.compose.material3.Surface(
@@ -799,6 +866,7 @@ fun InboxScreen(
                             .align(Alignment.BottomEnd)
                     ) {
                         BottomFabArea(
+                            framed = useFrame,
                             immediateTab = immediateTab,
                             appSettings = appSettings,
                             unifiedInboxEnabled = unifiedInboxEnabled,
@@ -890,39 +958,7 @@ fun InboxScreen(
             }
 
             
-            ModalOverlay(
-                activeModal = activeModal,
-                userProfile = userProfile,
-                accounts = accounts,
-                callbacks = ModalCallbacks(
-                    onDismiss = { activeModal = null },
-                    onSignOut = { activeModal = null; navActions.onSignOut() },
-                    onSwitchAccount = { viewModel.switchAccount(it); activeModal = null },
-                    onCycleAccount = { viewModel.switchAccount(it) },
-                    onAddAccount = {
-                        when {
-                            accounts.size >= 10 -> coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Maximum limit of 10 accounts reached.")
-                            }
-                            accounts.size >= 3 -> showPerformanceWarningDialog = true
-                            else -> activeModal = ModalType.ADD_ACCOUNT
-                        }
-                    },
-                    onShowSwitchAccount = { activeModal = ModalType.SWITCH_ACCOUNT },
-                    onBackToProfile = { activeModal = ModalType.PROFILE },
-                    onSettings = { activeModal = null; navActions.onSettings() },
-                    onNavigateToImapSetup = navActions.onNavigateToImapSetup,
-                    onToggleUnified = { viewModel.setUnifiedInboxEnabled(it) },
-                    onCalls = { activeModal = null; navActions.onCalls() },
-                    onChat = { activeModal = null; navActions.onChat() },
-                    onDocs = { activeModal = null; navActions.onDocs() },
-                    onCalendar = { activeModal = null; navActions.onCalendar() },
-                    onForms = { activeModal = null; navActions.onForms() },
-                    onDrive = { activeModal = null; navActions.onDrive() },
-                    onProfile = { activeModal = null; navActions.onProfile() },
-                ),
-                unifiedInboxEnabled = unifiedInboxEnabled
-            )
+            if (!useFrame) accountOverlay()
         }
             
             val toastState by viewModel.toastState.collectAsState()
@@ -933,6 +969,50 @@ fun InboxScreen(
                 )
             }
     }
+
+    }
+
+    if (useFrame) {
+        val chrome = remember(userProfile?.email, userProfile?.photoUrl, userProfile?.displayName) {
+            `in`.devh.mail.ui.design.TopLevelChrome(
+                onMenu = { frameScope.launch { drawerState.open() } },
+                onAvatar = { activeModal = ModalType.PROFILE },
+                name = userProfile?.displayName, email = userProfile?.email, photoUrl = userProfile?.photoUrl,
+                setBarsHidden = { barsHidden = it },
+            )
+        }
+        androidx.compose.runtime.CompositionLocalProvider(`in`.devh.mail.ui.design.LocalTopLevel provides chrome) {
+            MainFrame(
+                tab = mainTab, onTab = { if (it == mainTab && it == MainTab.MAIL) viewModel.switchTab(InboxTab.INBOX); mainTab = it; barsHidden = false },
+                drawerState = drawerState, barsHidden = barsHidden,
+                mailUnread = unreadCount, chatUnread = chatUnread,
+                drawer = {
+                    MailDrawer(
+                        current = if (mainTab == MainTab.MAIL) immediateTab else null,
+                        unifiedInboxEnabled = unifiedInboxEnabled, unread = unreadCount, scheduledCount = scheduledCount,
+                        account = userProfile?.email,
+                        actions = DrawerActions(
+                            onFolder = { mainTab = MainTab.MAIL; viewModel.switchTab(it); frameScope.launch { drawerState.close() } },
+                            onScheduled = { frameScope.launch { drawerState.close() }; navActions.onScheduledClick() },
+                            onCalendar = { frameScope.launch { drawerState.close() }; navActions.onCalendar() },
+                            onDrive = { frameScope.launch { drawerState.close() }; navActions.onDrive() },
+                            onForms = { frameScope.launch { drawerState.close() }; navActions.onForms() },
+                            onDocs = { frameScope.launch { drawerState.close() }; navActions.onDocs() },
+                            onSettings = { frameScope.launch { drawerState.close() }; navActions.onSettings() },
+                            onAppearance = { frameScope.launch { drawerState.close() }; navActions.onAppearance() },
+                        ),
+                    )
+                },
+            ) {
+                when (mainTab) {
+                    MainTab.MAIL -> mailScreen()
+                    MainTab.CHAT -> chatTab!!({ mainTab = MainTab.MEET })
+                    MainTab.MEET -> meetTab!!()
+                }
+            }
+            accountOverlay()
+        }
+    } else mailScreen()
 
     // ── Welcome to Devmail modal ────────────────────────────────────
 
@@ -1266,6 +1346,7 @@ fun InboxScreen(
 
 @Composable
 private fun BottomFabArea(
+    framed: Boolean,
     immediateTab: InboxTab,
     appSettings: `in`.devh.mail.core.data.settings.AppSettings,
     unifiedInboxEnabled: Boolean,
@@ -1279,6 +1360,26 @@ private fun BottomFabArea(
         InboxTab.SPAM -> DockAction.MOVE_SPAM_TO_TRASH
         InboxTab.TRASH -> DockAction.EMPTY_TRASH
         else -> DockAction.COMPOSE
+    }
+    if (framed) {
+        val run = {
+            when (action) {
+                DockAction.COMPOSE -> navActions.onCompose()
+                DockAction.MOVE_SPAM_TO_TRASH -> onMoveSpamToTrash()
+                DockAction.EMPTY_TRASH -> onEmptyTrash()
+            }
+        }
+        // Extended while the list rests at the top or scrolls back up; just the icon while reading down.
+        ExtendedFloatingActionButton(
+            onClick = run,
+            expanded = NavigationBarState.navLabelVisibility > 0.5f,
+            icon = { Icon(action.icon, contentDescription = null) },
+            text = { Text(action.label) },
+            containerColor = if (action.destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+            contentColor = if (action.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).padding(end = 16.dp, bottom = 16.dp)
+        )
+        return
     }
     MailNavigation(
         action = action,

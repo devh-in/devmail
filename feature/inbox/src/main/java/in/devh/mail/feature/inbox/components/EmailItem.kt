@@ -40,6 +40,11 @@ import `in`.devh.mail.ui.theme.cornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +98,9 @@ fun EmailItem(
     compactMode: Boolean = false,
     selection: SelectionState = SelectionState(),
     unreadPosition: UnreadPosition = UnreadPosition.SOLO,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStar: (() -> Unit)? = null,
+    attachments: List<String> = emptyList(),
 ) {
     val isUnread = !thread.isRead
     val senderInitial = displayName(thread.from).firstOrNull()?.uppercase() ?: "?"
@@ -151,10 +158,14 @@ fun EmailItem(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EmailItemSenderInfo(thread = thread, isUnread = isUnread, use24HourTime = use24HourTime)
-            EmailItemSubject(thread = thread, isUnread = isUnread)
-            if (showSnippet) {
-                EmailItemSnippet(thread = thread, compactMode = compactMode)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    EmailItemSubject(thread = thread, isUnread = isUnread)
+                    if (showSnippet) EmailItemSnippet(thread = thread, compactMode = compactMode)
+                }
+                StarButton(thread.isStarred, onStar)
             }
+            if (attachments.isNotEmpty()) AttachmentChips(attachments)
         }
     }
 }
@@ -166,10 +177,6 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isUnread) {
-            `in`.devh.mail.ui.components.OverprintDot(size = 14.dp)
-            Spacer(modifier = Modifier.width(6.dp))
-        }
         Text(
             text = displayName(thread.from),
             style = MaterialTheme.typography.titleSmall,
@@ -192,22 +199,17 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
             )
         }
         Spacer(modifier = Modifier.weight(1f))
-        if (thread.isStarred) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = "Starred",
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-        }
         Text(
             text = formatTimestamp(thread.date, use24HourTime),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
-            color = if (isUnread) MaterialTheme.colorScheme.primary
-            else DevmailTheme.extendedColors.onSurfaceMuted
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Normal,
+            color = if (isUnread) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (isUnread) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
 
@@ -232,6 +234,48 @@ private fun EmailItemSnippet(thread: EmailThread, compactMode: Boolean) {
         maxLines = if (compactMode) 1 else 2,
         overflow = TextOverflow.Ellipsis
     )
+}
+
+/** The trailing star: outline at rest, filled while starred. Tapping toggles it without opening the mail. */
+@Composable
+private fun StarButton(starred: Boolean, onStar: (() -> Unit)?) {
+    val c = MaterialTheme.colorScheme
+    if (onStar == null) {
+        if (starred) Icon(Icons.Rounded.Star, "Starred", Modifier.padding(start = 8.dp).size(20.dp), tint = c.primary)
+        return
+    }
+    androidx.compose.material3.IconButton(onClick = onStar, modifier = Modifier.size(40.dp)) {
+        Icon(
+            if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            contentDescription = if (starred) "Unstar" else "Star",
+            tint = if (starred) c.primary else c.onSurfaceVariant,
+        )
+    }
+}
+
+/** Up to two attachment names as outlined chips under the row, then "+N". */
+@Composable
+private fun AttachmentChips(names: List<String>) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        names.take(2).forEach { n ->
+            val ext = n.substringAfterLast('.', "").lowercase()
+            val icon = when (ext) {
+                "png", "jpg", "jpeg", "gif", "webp", "heic" -> Icons.Rounded.Image
+                "pdf" -> Icons.Rounded.PictureAsPdf
+                else -> Icons.Rounded.AttachFile
+            }
+            Row(
+                Modifier.widthIn(max = 150.dp).border(1.dp, c.outlineVariant, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, null, Modifier.size(16.dp), tint = c.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(n, style = MaterialTheme.typography.labelMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (names.size > 2) Text("+${names.size - 2}", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+    }
 }
 
 /** Rounded-square (squircle) avatar: tinted initial, or an ink check while selecting. */

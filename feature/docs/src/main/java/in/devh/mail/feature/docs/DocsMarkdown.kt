@@ -96,7 +96,7 @@ internal fun inline(text: String, link: Color, codeBg: Color, mono: FontFamily):
         when {
             g[1].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[2]) }
             g[3].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[4]) }
-            g[5].isNotEmpty() -> withStyle(SpanStyle(background = Color(0x66FFD84D))) { append(g[6]) }
+            g[5].isNotEmpty() -> withStyle(SpanStyle(background = link.copy(alpha = 0.22f))) { append(g[6]) }
             g[7].isNotEmpty() -> withStyle(SpanStyle(fontFamily = mono, background = codeBg)) { append(g[8]) }
             g[9].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[10]) }
             g[11].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[12]) }

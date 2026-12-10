@@ -74,7 +74,7 @@ fun EmptyStateView(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isError) MaterialTheme.colorScheme.error else ext.ink,
-                    contentColor = if (isError) MaterialTheme.colorScheme.onError else ext.highlight
+                    contentColor = if (isError) MaterialTheme.colorScheme.onError else ext.onInk
                 ),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 14.dp)
             ) {

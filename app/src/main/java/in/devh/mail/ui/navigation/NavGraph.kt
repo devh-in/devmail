@@ -113,7 +113,9 @@ sealed class Screen(val route: String) {
         }
     }
     object Scheduled : Screen("scheduled")
-    object Settings : Screen("settings")
+    object Settings : Screen("settings?section={section}") {
+        fun createRoute(section: String? = null): String = if (section == null) "settings" else "settings?section=$section"
+    }
     object Profile : Screen("profile")
     object Legal : Screen("legal/{type}") {
         fun createRoute(type: String) = "legal/$type"
@@ -412,6 +414,21 @@ fun NavGraph(
                     }
                 }
                 val meetingPeek by `in`.devh.mail.feature.calls.rememberMeetingPeek(activeAccount?.id, peekCreds)
+                // Material: Chat and Meet are tabs of the inbox's main frame, not pushed screens.
+                val tabAcc = activeAccount
+                val material = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
+                val chatSession = remember(tabAcc?.id) { tabAcc?.let { devhSessionOf(appContext, it) } }
+                val chatUnread = if (material) `in`.devh.mail.feature.chat.rememberChatUnread(chatSession) else 0
+                val chatTab: @Composable (() -> Unit) -> Unit = { onMeet ->
+                    if (tabAcc != null && chatSession != null) `in`.devh.mail.feature.chat.ChatHost(
+                        session = chatSession, account = tabAcc.email, startConv = null, onBack = {}, onMeet = onMeet
+                    )
+                }
+                val meetTab: @Composable () -> Unit = {
+                    if (tabAcc != null && peekCreds != null) `in`.devh.mail.feature.calls.MeetHost(
+                        accountKey = tabAcc.id, credentials = peekCreds, startLink = null, onBack = {}
+                    )
+                }
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
                 val isTablet = configuration.screenWidthDp >= 600
                 var selectedThreadId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -426,7 +443,9 @@ fun NavGraph(
                                 viewModel = vm,
                                 userProfile = activeAccount?.withDevhProfile(),
                                 meetingPeek = meetingPeek,
+                                chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread,
                                 navActions = InboxNavActions(
+                                    onAppearance = { navController.navigate(Screen.Settings.createRoute("appearance")) { launchSingleTop = true } },
                                     onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                                     onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
@@ -452,7 +471,7 @@ fun NavGraph(
                                         val isUnified = vm.currentTab.value == InboxTab.UNIFIED
                                         navController.navigate(Screen.Compose.createRoute(unified = isUnified)) { launchSingleTop = true }
                                     },
-                                    onSettings = { navController.navigate(Screen.Settings.route) { launchSingleTop = true } },
+                                    onSettings = { navController.navigate(Screen.Settings.createRoute()) { launchSingleTop = true } },
                                     onScheduledClick = { navController.navigate(Screen.Scheduled.route) { launchSingleTop = true } },
                                     onNavigateToImapSetup = { _, _ ->
                                         navController.navigate(Screen.ImapSetup.createRoute()) { launchSingleTop = true }
@@ -530,7 +549,9 @@ fun NavGraph(
                         viewModel    = vm,
                         userProfile  = activeAccount?.withDevhProfile(),
                         meetingPeek  = meetingPeek,
+                        chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread,
                         navActions = InboxNavActions(
+                            onAppearance = { navController.navigate(Screen.Settings.createRoute("appearance")) { launchSingleTop = true } },
                             onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                             onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
@@ -559,7 +580,7 @@ fun NavGraph(
                                 navController.navigate(Screen.Compose.createRoute(unified = isUnified)) { launchSingleTop = true }
                             },
                             onSettings = {
-                                navController.navigate(Screen.Settings.route) { launchSingleTop = true }
+                                navController.navigate(Screen.Settings.createRoute()) { launchSingleTop = true }
                             },
                             onScheduledClick = {
                                 navController.navigate(Screen.Scheduled.route) { launchSingleTop = true }
@@ -571,7 +592,7 @@ fun NavGraph(
                     )
                 }
             }
-            composable(Screen.Settings.route) {
+            composable(Screen.Settings.route, arguments = listOf(navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null })) { settingsEntry ->
                 val settingsViewModel: SettingsViewModel = hiltViewModel()
                 val ctx = LocalContext.current
                 SettingsScreen(
@@ -580,6 +601,7 @@ fun NavGraph(
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToLegal = { type -> openLegalUrl(ctx, type) },
                     onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
+                    initialSection = settingsEntry.arguments?.getString("section"),
                 )
             }
             composable(Screen.Profile.route) {

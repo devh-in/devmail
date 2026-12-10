@@ -90,6 +90,8 @@ internal fun SwipeableEmailItem(
         }
         scope.launch { dismissState.snapTo(SwipeToDismissBoxValue.Settled) }
     }
+    val attachments by androidx.compose.runtime.produceState(emptyList<String>(), thread.accountId, thread.latestMessageId) { value = viewModel.attachmentNames(thread) }
+    val onStar = { optIsStarred = !optIsStarred; viewModel.toggleStar(thread.threadId, thread.accountId) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -110,7 +112,8 @@ internal fun SwipeableEmailItem(
                     onRangeSelect = selection.onRangeSelect,
                     onAvatarLongClick = selection.onAvatarLongClick
                 ),
-                unreadPosition = unreadPosition
+                unreadPosition = unreadPosition,
+                attachments = attachments,
             )
         } else {
             SwipeToDismissBox(
@@ -136,16 +139,13 @@ internal fun SwipeableEmailItem(
                             onRangeSelect = selection.onRangeSelect,
                             onAvatarLongClick = selection.onAvatarLongClick
                         ),
-                        unreadPosition = unreadPosition
+                        unreadPosition = unreadPosition,
+                        onStar = onStar,
+                        attachments = attachments,
                     )
                 }
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 84.dp, end = 20.dp),
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-        )
     }
 }
 

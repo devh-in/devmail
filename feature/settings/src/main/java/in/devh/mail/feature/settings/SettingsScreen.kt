@@ -52,9 +52,12 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLegal: (String) -> Unit,
     onOpenProfile: () -> Unit = {},
+    initialSection: String? = null,
 ) {
-    var currentSection by remember { mutableStateOf<SettingsSection?>(null) }
-    BackHandler(currentSection != null) { currentSection = null }
+    // Opened straight at a section (the drawer's Appearance): backing out of it leaves Settings.
+    val direct = remember { initialSection?.let { n -> SettingsSection.entries.firstOrNull { it.name.equals(n, true) } } }
+    var currentSection by remember { mutableStateOf<SettingsSection?>(direct) }
+    BackHandler(currentSection != null) { if (direct != null && currentSection == direct) onNavigateBack() else currentSection = null }
 
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
@@ -67,7 +70,7 @@ fun SettingsScreen(
             )
             SettingsSection.APPEARANCE -> AppearanceSettingsScreen(
                 viewModel = viewModel,
-                onBack = { currentSection = null }
+                onBack = { if (direct == SettingsSection.APPEARANCE) onNavigateBack() else currentSection = null }
             )
             SettingsSection.INBOX -> InboxSettingsScreen(
                 viewModel = viewModel,

@@ -168,7 +168,7 @@ private fun BulkSelectionHeader(bulk: BulkSelectionState) {
             transitionSpec = { (fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.9f)) togetherWith fadeOut(tween(100)) }
         ) { count ->
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$count", style = MaterialTheme.typography.headlineMedium, color = ext.highlight)
+                Text("$count", style = MaterialTheme.typography.headlineMedium, color = ext.onInk)
                 Spacer(Modifier.width(8.dp))
                 Text("selected", style = MaterialTheme.typography.titleMedium, color = ext.onInk.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 4.dp))
             }
@@ -330,7 +330,7 @@ private fun AvatarButton(
                 contentAlignment = Alignment.Center) {
                 Text(userProfile?.displayName?.firstOrNull()?.uppercase() ?: "?",
                     style = MaterialTheme.typography.titleMedium,
-                    color = ext.highlight)
+                    color = ext.onInk)
             }
         }
     }

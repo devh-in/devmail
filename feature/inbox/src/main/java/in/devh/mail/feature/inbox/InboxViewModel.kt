@@ -636,6 +636,23 @@ class InboxViewModel @Inject constructor(
     fun unsnoozeThread(threadId: String, accountId: String? = null) {
         viewModelScope.launch { repository.unsnoozeThread(threadId, accountId) }
     }
+    private val attachmentCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** File names on a thread's newest message with files, for the chips under its row. Cached; empty when none or not synced. */
+    suspend fun attachmentNames(t: EmailThread): List<String> {
+        val k = t.accountId + "/" + t.latestMessageId
+        attachmentCache[k]?.let { return it }
+        val v = runCatching {
+            // The newest message in the thread that carries files (the inbox and sent copies can differ).
+            val emails = if (t.accountId.isNotBlank()) repository.getThreadEmailsFlow(t.threadId, t.accountId).first()
+                else listOfNotNull(repository.getEmailById(t.latestMessageId))
+            emails.sortedByDescending { it.date }.firstOrNull { it.attachments.isNotEmpty() }?.attachments
+                ?.map { it.name }?.filter { it.isNotBlank() }?.distinct()
+        }.getOrNull().orEmpty()
+        if (v.isNotEmpty()) attachmentCache[k] = v // empty may only mean the message isn't synced yet
+        return v
+    }
+
     fun toggleStar(threadId: String, accountId: String? = null) {
         viewModelScope.launch {
             val currentState = state.value as? InboxState.Success ?: return@launch

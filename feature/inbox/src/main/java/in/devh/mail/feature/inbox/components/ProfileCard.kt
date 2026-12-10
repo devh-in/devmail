@@ -256,12 +256,11 @@ private fun DesignProfileCard(
     val t = k.t; val f = k.family
     val ordered = listOf(me) + accounts.filter { it.id != me.id }
     val shell = k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
-    val deck = false
     val red = t.ink
     val frame = Modifier.fillMaxWidth(0.92f).let { if (shell) it.background(t.bg).border(1.dp, t.line) else it.clip(k.shape).background(t.line) }
     Column(frame.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
         if (shell) `in`.devh.mail.ui.design.DText("# accounts", 13f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), weight = 800, family = f)
-        else `in`.devh.mail.ui.design.DText("Accounts", if (deck) 26f else 22f, k.onSurface, Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.03f)
+        else `in`.devh.mail.ui.design.DText("Accounts", 22f, k.onSurface, Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.03f)
         ordered.forEach { a ->
             val cur = a.id == me.id
             val name = a.displayName.ifBlank { a.email.substringBefore('@') }
@@ -273,15 +272,15 @@ private fun DesignProfileCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (shell) `in`.devh.mail.ui.design.DText(if (cur) ">" else " ", 14f, t.acc, Modifier.width(18.dp), weight = 800, family = f)
-                else Box(Modifier.size(42.dp).clip(CircleShape).background(if (cur) (if (deck) t.bg else t.acc) else (t.line)), contentAlignment = Alignment.Center) {
-                    `in`.devh.mail.ui.design.DText(name.take(1).uppercase(), 16f, if (cur) (if (deck) androidx.compose.ui.graphics.Color.White else t.accInk) else k.onSurface, weight = 700, family = f)
+                else Box(Modifier.size(42.dp).clip(CircleShape).background(if (cur) t.acc else (t.line)), contentAlignment = Alignment.Center) {
+                    `in`.devh.mail.ui.design.DText(name.take(1).uppercase(), 16f, if (cur) t.accInk else k.onSurface, weight = 700, family = f)
                 }
                 Column(Modifier.weight(1f).padding(start = if (shell) 0.dp else 12.dp)) {
                     `in`.devh.mail.ui.design.DText(if (shell) a.email else name, 15f, k.onSurface, weight = if (cur) 700 else 500, family = f, maxLines = 1)
                     if (!shell) `in`.devh.mail.ui.design.DText(a.email, 12f, k.onSurfaceDim, Modifier.padding(top = 1.dp), family = f, maxLines = 1)
                     else if (a.displayName.isNotBlank()) `in`.devh.mail.ui.design.DText(a.displayName, 12f, k.onSurfaceDim, family = f, maxLines = 1)
                 }
-                if (cur && !shell) `in`.devh.mail.ui.design.DText("●", 12f, if (deck) t.bg else t.acc, family = f)
+                if (cur && !shell) `in`.devh.mail.ui.design.DText("●", 12f, t.acc, family = f)
             }
         }
         Box(Modifier.padding(horizontal = if (shell) 0.dp else 22.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(if (shell) t.line else k.onSurfaceDim.copy(alpha = .25f)))
@@ -299,8 +298,8 @@ private fun DesignProfileCard(
             Row(Modifier.fillMaxWidth().clickable { cb.onToggleUnified(!unified) }.padding(horizontal = if (shell) 18.dp else 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 `in`.devh.mail.ui.design.DText(if (shell) ":unified inbox" else "Unified inbox", if (shell) 14f else 16f, k.onSurface, Modifier.weight(1f), weight = if (shell) 700 else 600, family = f)
                 if (shell) `in`.devh.mail.ui.design.DText(if (unified) "[x]" else "[ ]", 14f, if (unified) t.acc else k.onSurfaceDim, weight = 800, family = f)
-                else Box(Modifier.size(width = 46.dp, height = 28.dp).clip(CircleShape).background(if (unified) (if (deck) t.bg else t.acc) else k.onSurfaceDim.copy(alpha = .3f)).padding(3.dp)) {
-                    Box(Modifier.align(if (unified) Alignment.CenterEnd else Alignment.CenterStart).size(22.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White))
+                else Box(Modifier.size(width = 46.dp, height = 28.dp).clip(CircleShape).background(if (unified) t.acc else k.onSurfaceDim.copy(alpha = .3f)).padding(3.dp)) {
+                    Box(Modifier.align(if (unified) Alignment.CenterEnd else Alignment.CenterStart).size(22.dp).clip(CircleShape).background(if (unified) t.accInk else k.onSurface))
                 }
             }
         }
