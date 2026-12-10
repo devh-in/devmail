@@ -482,7 +482,7 @@ private fun MoreSheet(st: CallUiState, client: CallClient, onShare: () -> Unit, 
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(REACTIONS) { e -> TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.react(e); onDismiss() }) { Text(e, fontSize = 26.sp) } }
+                items(REACTIONS) { e -> `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.react(e); onDismiss() }) { Text(e, fontSize = 26.sp) } }
             }
             ListItem(
                 headlineContent = { Text(if (st.hand) "Lower hand" else "Raise hand") },
@@ -603,7 +603,7 @@ private fun PeopleSheet(st: CallUiState, client: CallClient, onAdd: () -> Unit, 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("People (${st.peers.size + 1})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (st.isHost && st.peers.any { it.media.mic }) TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.muteAll() }) { Text("Mute all") }
+                    if (st.isHost && st.peers.any { it.media.mic }) `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { client.muteAll() }) { Text("Mute all") }
                 }
             }
             item { PeopleExtras(st, client, onAdd) }

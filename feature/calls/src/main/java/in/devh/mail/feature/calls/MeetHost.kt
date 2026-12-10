@@ -163,7 +163,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
                     }
                 }
             },
-            snackbarHost = { toast?.let { Snackbar(Modifier.padding(12.dp), action = { TextButton({ toast = null }) { Text("OK") } }) { Text(it) } } }
+            snackbarHost = { toast?.let { Snackbar(Modifier.padding(12.dp), action = { `in`.devh.mail.ui.design.DevmailTextButton({ toast = null }) { Text("OK") } }) { Text(it) } } }
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when {
@@ -194,7 +194,7 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
 @Composable
 private fun OrgPicker(user: DevhUser, active: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { open = true }) { Text(active) }
+    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { open = true }) { Text(active) }
     `in`.devh.mail.ui.design.DevmailMenu(open, { open = false }) {
         user.orgs.forEach { o -> DropdownMenuItem({ Text(o.id + if (o.owner) " (owner)" else "") }, onClick = { open = false; onPick(o.id) }) }
     }
@@ -273,7 +273,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
                     onJoin(m?.groupValues?.get(2) ?: code.trim().lowercase().replace(" ", ""), "")
                 }) { Text("Join") }
             },
-            dismissButton = { TextButton({ joinOpen = false }) { Text("Cancel") } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ joinOpen = false }) { Text("Cancel") } },
         )
     }
 }

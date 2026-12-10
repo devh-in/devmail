@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.chat
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -369,7 +370,7 @@ private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (Strin
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).heightIn(min = 400.dp, max = 640.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (group) "New group" else "New chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton({ group = !group; picked = emptyList() }) { Text(if (group) "One person" else "New group") }
+                `in`.devh.mail.ui.design.DevmailTextButton({ group = !group; picked = emptyList() }) { Text(if (group) "One person" else "New group") }
             }
             if (group) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Group name") }, shape = RoundedCornerShape(14.dp))
@@ -615,7 +616,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
         `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = { menuFor = null }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    QUICK.forEach { e -> TextButton({ scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null }) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
+                    QUICK.forEach { e -> `in`.devh.mail.ui.design.DevmailTextButton({ scope.launch { runCatching { store.api.react(m.id, e) } }; menuFor = null }) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
                 }
                 ListItem(headlineContent = { Text("Reply") }, leadingContent = { Icon(Icons.AutoMirrored.Rounded.Reply, null) }, modifier = Modifier.clickable { replyTo = m; editing = null; menuFor = null })
                 val f = m.file
@@ -714,6 +715,22 @@ private fun CallEntry(m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) ->
     val mine = cb.bySub == me
     val missed = cb.state == "missed" && !mine
     val on = cb.state == "live" || cb.state == "ringing"
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+            Row(Modifier.widthIn(min = 220.dp, max = 300.dp).border(1.dp, if (missed || on) k.fg else k.t.line).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    `in`.devh.mail.ui.design.DText((if (missed) "! " else if (on) "> " else "# ") + callText(cb, mine).lowercase(), 13.5f, k.fg, weight = if (missed || on) 800 else 400, family = k.family)
+                    `in`.devh.mail.ui.design.DText(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)) + if (!cb.direct && !mine) " · ${cb.byName}" else "", 12f, k.dim, family = k.family, maxLines = 1)
+                }
+                when {
+                    on && !inCall -> `in`.devh.mail.ui.design.ShellAction(k, if (cb.state == "ringing" && !mine) "answer" else "join", { onJoin(cb) }, strong = true)
+                    !on -> `in`.devh.mail.ui.design.ShellAction(k, if (mine) "call again" else "call back", { onCallBack(cb.video) }, strong = true)
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Surface(shape = RoundedCornerShape(18.dp), color = if (missed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)) {
             Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -726,7 +743,7 @@ private fun CallEntry(m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) ->
                 }
                 when {
                     on && !inCall -> Button({ onJoin(cb) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary), contentPadding = PaddingValues(horizontal = 14.dp)) { Text(if (cb.state == "ringing" && !mine) "Answer" else "Join") }
-                    !on -> TextButton({ onCallBack(cb.video) }) { Text(if (mine) "Call again" else "Call back") }
+                    !on -> `in`.devh.mail.ui.design.DevmailTextButton({ onCallBack(cb.video) }) { Text(if (mine) "Call again" else "Call back") }
                 }
             }
         }

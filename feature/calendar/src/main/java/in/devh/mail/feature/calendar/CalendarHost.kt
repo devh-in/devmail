@@ -186,7 +186,7 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
                     Text(ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + if (ym.year != Year.now().value) " ${ym.year}" else "",
                         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
-                TextButton({ month = YearMonth.now().toString(); selected = LocalDate.now().toString() }) { Text("Today") }
+                `in`.devh.mail.ui.design.DevmailTextButton({ month = YearMonth.now().toString(); selected = LocalDate.now().toString() }) { Text("Today") }
                 IconButton({ month = ym.minusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronLeft, "Previous month") }
                 IconButton({ month = ym.plusMonths(1).toString() }) { Icon(Icons.Rounded.ChevronRight, "Next month") }
                 IconButton({ settings = true }) { Icon(Icons.Rounded.NotificationsActive, "Reminders") }
@@ -211,7 +211,7 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
             when {
                 err != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(err!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    TextButton({ reload++ }) { Text("Try again") }
+                    `in`.devh.mail.ui.design.DevmailTextButton({ reload++ }) { Text("Try again") }
                 }
                 day == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxWidth().padding(24.dp))
                 day.isEmpty() -> Text("Nothing planned", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -479,17 +479,17 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
             },
             confirmButton = {
                 Row {
-                    if (e.repeats) TextButton({
+                    if (e.repeats) `in`.devh.mail.ui.design.DevmailTextButton({
                         deleting = false
                         scope.launch { runCatching { api.delete(e.id, e.start, notify, whenText(context, e.start, e.end, e.allDay, true)) }.fold({ onChanged("Deleted that time") }, { err = it.message }) }
                     }) { Text("This one") }
-                    TextButton({
+                    `in`.devh.mail.ui.design.DevmailTextButton({
                         deleting = false
                         scope.launch { runCatching { api.delete(e.id, null, notify, whenText(context, e.first, e.first.plusMillis(e.end.toEpochMilli() - e.start.toEpochMilli()), e.allDay, true)) }.fold({ onChanged("Deleted") }, { err = it.message }) }
                     }) { Text(if (e.repeats) "Every time" else "Delete", color = MaterialTheme.colorScheme.error) }
                 }
             },
-            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ deleting = false }) { Text("Cancel") } },
         )
     }
 }
@@ -612,8 +612,8 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
             @Composable fun WhenRow(label: String, d: LocalDate, t: LocalTime, setD: (LocalDate) -> Unit, setT: (LocalTime) -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(start = if (k == null) 36.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({ pickDate(d, setD) }, Modifier.weight(1f)) { Text(fmt.format(d), Modifier.fillMaxWidth()) }
-                    if (!allDay) TextButton({ pickTime(t, setT) }) {
+                    `in`.devh.mail.ui.design.DevmailTextButton({ pickDate(d, setD) }, Modifier.weight(1f)) { Text(fmt.format(d), Modifier.fillMaxWidth()) }
+                    if (!allDay) `in`.devh.mail.ui.design.DevmailTextButton({ pickTime(t, setT) }) {
                         Text(DateTimeFormatter.ofPattern(if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", Locale.getDefault()).format(t))
                     }
                 }
@@ -629,7 +629,7 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
             Box(Modifier.padding(start = if (k == null) 36.dp else 0.dp)) {
                 val repeat = REPEATS.first { it.first == freq }.second
                 if (k != null) ShellAction(k, "repeat: ${repeat.lowercase()}", { repeatMenu = true })
-                else TextButton({ repeatMenu = true }) {
+                else `in`.devh.mail.ui.design.DevmailTextButton({ repeatMenu = true }) {
                     Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(repeat)
                 }
@@ -732,7 +732,7 @@ private fun ReminderSheet(api: CalApi, onDismiss: () -> Unit, onSaved: (String) 
             Text("All-day events", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             Toggle(k, "Remind me on the day", allDay != null) { allDay = if (it) 540 else null }
             allDay?.let { at ->
-                TextButton({
+                `in`.devh.mail.ui.design.DevmailTextButton({
                     TimePickerDialog(context, { _, h, m -> allDay = h * 60 + m }, at / 60, at % 60, AndroidDateFormat.is24HourFormat(context)).show()
                 }) {
                     Text("At " + DateTimeFormatter.ofPattern(if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", Locale.getDefault()).format(LocalTime.of(at / 60, at % 60)))

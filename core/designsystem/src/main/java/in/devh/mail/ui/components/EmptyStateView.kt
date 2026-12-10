@@ -32,6 +32,10 @@ fun EmptyStateView(
     isError: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        `in`.devh.mail.ui.design.DesignMessage(k, title, subtitle, ctaText, onCtaClick, modifier)
+        return
+    }
     val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     Column(
         modifier = modifier

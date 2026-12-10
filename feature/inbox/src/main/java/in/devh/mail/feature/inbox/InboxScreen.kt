@@ -275,6 +275,7 @@ fun InboxScreen(
                 if (designStyle != `in`.devh.mail.ui.design.DesignStyle.MATERIAL) {
                     val st = state
                     val withFiles by viewModel.threadsWithAttachments.collectAsState()
+                    val lastSynced by viewModel.lastSyncedMillis.collectAsState()
                     `in`.devh.mail.feature.inbox.design.DesignInbox(
                         style = designStyle,
                         model = `in`.devh.mail.feature.inbox.design.DesignInboxModel(
@@ -294,8 +295,16 @@ fun InboxScreen(
                             unifiedInboxEnabled = unifiedInboxEnabled,
                             isLoading = st is InboxState.Loading,
                             errorMessage = (st as? InboxState.Error)?.message,
-                            lastSyncedMillis = null,
+                            lastSyncedMillis = lastSynced,
                             meeting = meetingPeek,
+                            offline = !onlineNow,
+                            outboxCount = outboxCount,
+                            outboxBusy = outboxBusy,
+                            scheduledCount = scheduledCount,
+                            downloading = syncState.backfillProgress.takeIf { syncState.isBackfilling },
+                            downloadError = syncState.backfillError,
+                            selecting = isBulkMode,
+                            selected = selectedThreadIds,
                         ),
                         actions = `in`.devh.mail.feature.inbox.design.DesignInboxActions(
                             onOpen = { navActions.onEmailClick(it.accountId, it.threadId, it.latestMessageId) },
@@ -320,6 +329,27 @@ fun InboxScreen(
                             onJoinMeeting = { navActions.onJoinMeeting(it) },
                             onEmptyTrash = { showEmptyTrashDialog = true },
                             onNavChange = { viewModel.setNav(it) },
+                            onServerSearch = { viewModel.searchServer(it) },
+                            onRetryOutbox = { viewModel.retryOutbox() },
+                            onDiscardOutbox = { viewModel.discardOutbox() },
+                            onScheduled = { navActions.onScheduledClick() },
+                            onMarkAllRead = { viewModel.markAllAsRead() },
+                            onSpamToTrash = { showMoveToTrashDialog = true },
+                            onCancelDownload = { viewModel.cancelBodyBackfill() },
+                            onStartSelect = { viewModel.startBulkSelect() },
+                            onToggleSelect = { viewModel.toggleThreadSelection(it.threadId) },
+                            onSelectAll = { list -> viewModel.selectThreads(list.map { it.threadId }) },
+                            onEndSelect = { viewModel.exitBulkSelectMode() },
+                            onBulk = { what -> when (what) {
+                                "archive" -> viewModel.bulkArchive()
+                                "delete" -> viewModel.bulkDelete()
+                                "read" -> viewModel.bulkMarkRead()
+                                "unread" -> viewModel.bulkMarkUnread()
+                                "star" -> viewModel.bulkToggleStar()
+                                "unarchive" -> viewModel.bulkUnarchive()
+                                "restore" -> viewModel.bulkRestore()
+                                "notspam" -> viewModel.bulkReportNotSpam()
+                            } },
                         ),
                     )
                 } else Column(
@@ -372,7 +402,7 @@ fun InboxScreen(
                             Text(folderTitle(immediateTab, unifiedInboxEnabled), style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             if (appSettings.showMarkAllRead && unreadCount > 0 && (immediateTab == InboxTab.INBOX || immediateTab == InboxTab.UNIFIED))
-                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.markAllAsRead() }) { Text("Mark all read") }
+                                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.markAllAsRead() }) { Text("Mark all read") }
                             else Spacer(Modifier.height(48.dp))
                         }
                     } else                     AnimatedVisibility(
@@ -656,8 +686,8 @@ fun InboxScreen(
                                                         modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer,
                                                         style = MaterialTheme.typography.bodyMedium
                                                     )
-                                                    androidx.compose.material3.TextButton(onClick = { viewModel.retryOutbox() }, enabled = !outboxBusy) { Text(if (outboxBusy) "Sending…" else "Retry") }
-                                                    androidx.compose.material3.TextButton(onClick = { viewModel.discardOutbox() }) { Text("Discard") }
+                                                    `in`.devh.mail.ui.design.DevmailTextButton(onClick = { viewModel.retryOutbox() }, enabled = !outboxBusy) { Text(if (outboxBusy) "Sending…" else "Retry") }
+                                                    `in`.devh.mail.ui.design.DevmailTextButton(onClick = { viewModel.discardOutbox() }) { Text("Discard") }
                                                 }
                                             }
                                         }
@@ -901,7 +931,7 @@ fun InboxScreen(
 
 
             AnimatedVisibility(
-                visible = isBulkMode,
+                visible = isBulkMode && designStyle == `in`.devh.mail.ui.design.DesignStyle.MATERIAL,
                 enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.9f),
                 exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.9f),
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -1229,7 +1259,7 @@ fun InboxScreen(
                 )
             },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showPerformanceWarningDialog = false
                     activeModal = ModalType.ADD_ACCOUNT
                 }) {
@@ -1237,7 +1267,7 @@ fun InboxScreen(
                 }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showPerformanceWarningDialog = false }) {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showPerformanceWarningDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -1250,12 +1280,12 @@ fun InboxScreen(
             title = { Text("Delete forever?", fontWeight = FontWeight.Bold) },
             text = { Text("This conversation will be permanently deleted. This can't be undone.") },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     threadToDeleteForever?.let { viewModel.deleteForever(it.threadId, it.accountId) }
                     threadToDeleteForever = null
                 }) { Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDeleteForever = null }) { Text("Cancel") } }
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDeleteForever = null }) { Text("Cancel") } }
         )
     }
 
@@ -1265,14 +1295,14 @@ fun InboxScreen(
             title = { Text("Empty trash?", fontWeight = FontWeight.Bold) },
             text = { Text("All messages in Trash will be permanently deleted. This can't be undone.") },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showEmptyTrashDialog = false
                     viewModel.emptyTrash()
                 }) {
                     Text("Delete forever", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showEmptyTrashDialog = false }) { Text("Cancel") } }
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showEmptyTrashDialog = false }) { Text("Cancel") } }
         )
     }
 
@@ -1286,7 +1316,7 @@ fun InboxScreen(
                 Text("All spam messages will be moved to the Trash folder. Undo available.")
             },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showMoveToTrashDialog = false
                     viewModel.moveSpamToTrash()
                 }) {
@@ -1294,7 +1324,7 @@ fun InboxScreen(
                 }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showMoveToTrashDialog = false }) {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showMoveToTrashDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -1331,11 +1361,11 @@ fun InboxScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDelete = null }) {
+                    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { threadToDelete = null }) {
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                         threadToDelete?.let { viewModel.deleteThread(it.threadId, it.accountId) }
                         threadToDelete = null
                     }) {
@@ -1637,7 +1667,7 @@ private fun SnoozePickerDialog(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 options.forEach { opt ->
-                    TextButton(
+                    `in`.devh.mail.ui.design.DevmailTextButton(
                         onClick = { onSnooze(opt.timestamp) },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = cornerShape(12.dp)
@@ -1647,7 +1677,7 @@ private fun SnoozePickerDialog(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+                    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
                 }
             }
         }
@@ -1969,12 +1999,12 @@ private fun BackfillProgressDialog(
         onDismissRequest = onDismiss,
         title = { androidx.compose.material3.Text("Downloading email content") },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onCancel) {
+            `in`.devh.mail.ui.design.DevmailTextButton(onClick = onCancel) {
                 androidx.compose.material3.Text("Cancel download")
             }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            `in`.devh.mail.ui.design.DevmailTextButton(onClick = onDismiss) {
                 androidx.compose.material3.Text("Close")
             }
         },
@@ -2125,7 +2155,7 @@ private fun TopAlertBanner(
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
-                    TextButton(
+                    `in`.devh.mail.ui.design.DevmailTextButton(
                         onClick = onUndo,
                         shape = cornerShape(24.dp),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),

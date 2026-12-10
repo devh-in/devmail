@@ -159,13 +159,13 @@ private fun ReauthDialog(
         },
         confirmButton = {
             Column {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     authManager.dismissReauth()
                     navController.navigate(Screen.ImapSetup.createRoute(reauth.email))
                 }) {
                     Text("Sign in")
                 }
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     scope.launch {
                         authManager.dismissReauth()
                         val accounts = authManager.getAccounts()
@@ -185,7 +185,7 @@ private fun ReauthDialog(
             }
         },
         dismissButton = {
-            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { authManager.dismissReauth() }) {
+            `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { authManager.dismissReauth() }) {
                 Text("Later")
             }
         }

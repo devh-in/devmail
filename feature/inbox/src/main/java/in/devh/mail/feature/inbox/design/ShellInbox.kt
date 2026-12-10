@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.inbox.design
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -65,6 +67,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
             ShellChip("starred", model.tab == InboxTab.STARRED, t) { unreadOnly = false; actions.onTab(InboxTab.STARRED) }
             ShellChip("attach", model.attachmentsOnly, t) { actions.onToggleAttachments() }
         }
+        ShellNotices(model, actions)
         RefreshBox(model, actions, Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 model.meeting?.let { mt ->
@@ -88,10 +91,16 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                     }
                     Row(
                         Modifier.fillMaxWidth().bTop(1.dp, t.line)
-                            .press({ actions.onOpen(m) }, onLong = { actions.onLongPress(m) })
+                            .press(
+                                { if (model.selecting) actions.onToggleSelect(m) else actions.onOpen(m) },
+                                onLong = { if (model.selecting) actions.onToggleSelect(m) else actions.onLongPress(m) },
+                            )
                             .padding(horizontal = 20.dp, vertical = 9.dp)
                     ) {
-                        Box(Modifier.width(20.dp)) { if (!m.isRead) DText("*", 13.5f, t.acc, weight = 800, family = mono, lh = 1.45f) }
+                        Box(Modifier.width(if (model.selecting) 34.dp else 20.dp)) {
+                            if (model.selecting) DText(if (m.threadId in model.selected) "[x]" else "[ ]", 13.5f, t.ink, weight = 800, family = mono, lh = 1.45f)
+                            else if (!m.isRead) DText("*", 13.5f, t.acc, weight = 800, family = mono, lh = 1.45f)
+                        }
                         Column(Modifier.weight(1f)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 DText(dayLabel(m.date, model.use24HourTime).lowercase(), 13.5f, t.dim, family = mono, lh = 1.45f)
@@ -108,7 +117,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
         }
         Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (model.selecting) ShellSelection(model, actions, shown) else Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DText("›", 15f, t.acc, weight = 800, family = mono)
                 Box(Modifier.weight(1f)) {
                     if (model.query.isEmpty()) DText("search or :command", 15f, t.ink.copy(alpha = 0.55f), family = mono, maxLines = 1)
@@ -134,9 +143,12 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                                     "r", "refresh", "sync" -> actions.onRefresh()
                                     "u", "unread" -> unreadOnly = true
                                     "a", "all" -> unreadOnly = false
+                                    "sch", "scheduled" -> actions.onScheduled()
+                                    "read", "readall" -> actions.onMarkAllRead()
+                                    "select" -> actions.onStartSelect()
                                 }
                                 actions.onQuery("")
-                            }
+                            } else if (q.isNotEmpty()) actions.onServerSearch(q)
                             focus.clearFocus()
                         }),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search or command" }
@@ -145,7 +157,13 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 ShellKey(":c", Modifier.width(44.dp).semantics { contentDescription = "Compose" }, t, onClick = actions.onCompose)
                 Box {
                     ShellKey(":f", Modifier.width(44.dp).semantics { contentDescription = "Folders" }, t) { folders = true }
-                    FolderMenu(folders, { folders = false }, model, actions, listOf("settings" to actions.onSettings))
+                    FolderMenu(folders, { folders = false }, model, actions, buildList {
+                        add((if (model.scheduledCount > 0) "scheduled (${model.scheduledCount})" else "scheduled") to actions.onScheduled)
+                        add("select" to actions.onStartSelect)
+                        if (model.unreadCount > 0 && (model.tab == InboxTab.INBOX || model.tab == InboxTab.UNIFIED)) add("mark all read" to actions.onMarkAllRead)
+                        if (model.tab == InboxTab.SPAM && model.threads.isNotEmpty()) add("move spam to trash" to actions.onSpamToTrash)
+                        add("settings" to actions.onSettings)
+                    })
                 }
             }
         }
@@ -160,6 +178,54 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
             "docs" -> actions.onDocs()
         }
     }, bar, actions.onNavChange, onDismiss = { more = false })
+}
+
+/** What the reader should not miss above the list: no network, unsent mail, a download in progress. */
+@Composable
+private fun ShellNotices(model: DesignInboxModel, actions: DesignInboxActions) {
+    val k = rememberDK() ?: return
+    @Composable
+    fun notice(text: String, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+        Row(Modifier.fillMaxWidth().bTop(1.dp, k.t.line).padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText(text, 12.5f, k.fg, Modifier.weight(1f).padding(vertical = 8.dp), weight = 700, family = k.family, lh = 1.4f)
+            trailing()
+        }
+    }
+    if (model.outboxCount > 0) notice("! ${model.outboxCount} message${if (model.outboxCount == 1) "" else "s"} not sent yet") {
+        ShellAction(k, if (model.outboxBusy) "sending…" else "retry", actions.onRetryOutbox, strong = true, enabled = !model.outboxBusy)
+        ShellAction(k, "discard", actions.onDiscardOutbox)
+    }
+    if (model.offline) notice("! offline. showing mail saved on this phone")
+    if (model.downloadError != null) notice("! ${model.downloadError}")
+    else model.downloading?.let { d ->
+        notice("> downloading ${d.folder?.lowercase() ?: "mail"} ${d.completed}/${d.total}") { ShellAction(k, "cancel", actions.onCancelDownload) }
+    }
+}
+
+/** The command line's place while mails are being picked. */
+@Composable
+private fun ShellSelection(model: DesignInboxModel, actions: DesignInboxActions, shown: List<`in`.devh.mail.data.model.EmailThread>) {
+    val k = rememberDK() ?: return
+    androidx.activity.compose.BackHandler(onBack = actions.onEndSelect)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DText("${model.selected.size} selected", 13.5f, k.fg, Modifier.weight(1f), weight = 800, family = k.family)
+            ShellAction(k, "all", { actions.onSelectAll(shown) })
+            ShellAction(k, "done", actions.onEndSelect, strong = true)
+        }
+        val any = model.selected.isNotEmpty()
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            buildList {
+                when (model.tab) {
+                    InboxTab.TRASH -> add("restore")
+                    InboxTab.ARCHIVED -> add("unarchive")
+                    InboxTab.SPAM -> add("notspam")
+                    else -> add("archive")
+                }
+                add("delete"); add("read"); add("unread"); add("star")
+            }.forEach { what -> ShellAction(k, if (what == "notspam") "not spam" else what, { actions.onBulk(what) }, strong = true, enabled = any) }
+        }
+    }
 }
 
 @Composable

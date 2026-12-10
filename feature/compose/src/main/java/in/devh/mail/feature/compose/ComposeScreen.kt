@@ -324,12 +324,12 @@ private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, u
             title = { Text("Confirm Send") },
             text = { Text("Are you sure you want to send this email?") },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.confirmSend() }) {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.confirmSend() }) {
                     Text("Send")
                 }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.dismissConfirmSend() }) {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.dismissConfirmSend() }) {
                     Text("Cancel")
                 }
             }
@@ -833,10 +833,10 @@ private fun ScheduleSendDialog(
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { step = 1 }) { Text("Next") }
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { step = 1 }) { Text("Next") }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -851,7 +851,7 @@ private fun ScheduleSendDialog(
                 }
             },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     val dateMillis = datePickerState.selectedDateMillis ?: System.currentTimeMillis()
                     val cal = java.util.Calendar.getInstance().apply {
                         timeInMillis = dateMillis
@@ -864,7 +864,7 @@ private fun ScheduleSendDialog(
                 }) { Text("Schedule") }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         )
     }
@@ -1036,7 +1036,7 @@ private fun FromFieldSection(
         }
         }
         Spacer(Modifier.width(8.dp))
-        TextButton(
+        `in`.devh.mail.ui.design.DevmailTextButton(
             shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onToggleCcBcc() },
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
         ) {

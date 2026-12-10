@@ -90,11 +90,11 @@ internal fun ProfileCard(
             title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
             text = { Text("${userProfile.email} will be removed from this device, along with its downloaded mail.") },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false; callbacks.onSignOut() }) {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false; callbacks.onSignOut() }) {
                     Text("Sign out", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false }) { Text("Cancel") } }
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmSignOut = false }) { Text("Cancel") } }
         )
     }
     val dk = `in`.devh.mail.ui.design.rememberDK()
@@ -203,6 +203,11 @@ private fun AccountRow(account: UserProfile, isCurrent: Boolean, onClick: () -> 
 
 @Composable
 private fun UnifiedRow(enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        `in`.devh.mail.ui.design.ShellToggle(k, "unified inbox: all accounts", enabled, Modifier.padding(horizontal = 20.dp), onToggle)
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

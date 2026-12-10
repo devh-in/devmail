@@ -181,7 +181,7 @@ private fun AppsSheet(current: MainTab, bar: List<MainTab>, onPick: (MainTab) ->
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            androidx.compose.material3.TextButton(onClick = onEdit, shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
+            `in`.devh.mail.ui.design.DevmailTextButton(onClick = onEdit, shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
                 Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Edit bar")
             }
         }
@@ -252,7 +252,7 @@ private fun BarEditorSheet(bar: List<MainTab>, onSave: (List<String>) -> Unit, o
             }
         }
         Row(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
-            androidx.compose.material3.TextButton(onClick = onDismiss, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text("Cancel") }
+            `in`.devh.mail.ui.design.DevmailTextButton(onClick = onDismiss, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text("Cancel") }
             Spacer(Modifier.width(8.dp))
             androidx.compose.material3.Button(
                 onClick = { onSave(order.filter { it in chosen }.map { it.key }) },

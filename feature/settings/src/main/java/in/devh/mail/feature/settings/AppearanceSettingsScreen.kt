@@ -327,8 +327,8 @@ private fun CustomSeedDialog(seed: String, onDismiss: () -> Unit, onPick: (Strin
                 }
             }
         },
-        confirmButton = { TextButton({ parsed?.let { onPick(`in`.devh.mail.core.data.settings.ThemePrefs.hexOf(it)) } }, enabled = parsed != null) { Text("Use") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ parsed?.let { onPick(`in`.devh.mail.core.data.settings.ThemePrefs.hexOf(it)) } }, enabled = parsed != null) { Text("Use") } },
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(onDismiss) { Text("Cancel") } },
     )
 }
 

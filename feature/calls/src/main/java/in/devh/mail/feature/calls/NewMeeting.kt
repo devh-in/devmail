@@ -94,7 +94,7 @@ internal fun NewMeetingSheet(api: CallsApi, onDismiss: () -> Unit, onStart: (cod
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ shareCallLink(context, link, m.title) }) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
                     OutlinedButton({ onOpenRoom(m.id) }) { Text("Invite people") }
-                    TextButton({ onStart(m.code, m.title) }) { Text("Join now") }
+                    `in`.devh.mail.ui.design.DevmailTextButton({ onStart(m.code, m.title) }) { Text("Join now") }
                 }
                 return@Column
             }

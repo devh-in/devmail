@@ -438,7 +438,9 @@ class EmailRepository(
             val existingThreadFlags = threadDao.getThreadFolderFlags(resolvedAccountId).associateBy { it.threadId }
             val existingLabels = emailDao.getLabelsForAccount(resolvedAccountId).associate { it.id to it.labels }
 
-            val entities = listResponse.threads.filter { it.threadId !in pendingThreadIds }.map { pt ->
+            // A search returns only the messages that matched, so it must not rewrite a thread we already hold.
+            val known = if (query.isNullOrBlank()) emptySet() else existingThreadReadStatuses.keys
+            val entities = listResponse.threads.filter { it.threadId !in pendingThreadIds && it.threadId !in known }.map { pt ->
                 buildThreadEntity(pt, resolvedAccountId, existingSnippets, existingThreadReadStatuses, existingEmailReadStatuses.keys, existingThreadFlags)
             }
             val allEmails = buildEmailEntities(listResponse, resolvedAccountId, existingEmailReadStatuses,

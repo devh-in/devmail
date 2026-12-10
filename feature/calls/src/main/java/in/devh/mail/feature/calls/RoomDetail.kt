@@ -146,14 +146,14 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
     if (confirmDelete) `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete this room?") }, text = { Text("The meeting ID stops working and history is lost.") },
-        confirmButton = { TextButton({ confirmDelete = false; run({ api.deleteRoom(roomId) }) { onBack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } }
+        confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ confirmDelete = false; run({ api.deleteRoom(roomId) }) { onBack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ confirmDelete = false }) { Text("Cancel") } }
     )
     chatLog?.let { (whenText, msgs) ->
         `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { chatLog = null }, title = { Text("Chat · $whenText") },
             text = { if (msgs.isEmpty()) Text("No messages") else Column { msgs.takeLast(40).forEach { Text("${it.first}: ${it.second}", style = MaterialTheme.typography.bodySmall) } } },
-            confirmButton = { TextButton({ chatLog = null }) { Text("Close") } }
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ chatLog = null }) { Text("Close") } }
         )
     }
 }
@@ -189,7 +189,7 @@ private fun MemberMenu(open: Boolean, dismiss: () -> Unit, m: Member, roomId: St
 @Composable
 private fun SectionAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val dk = `in`.devh.mail.ui.design.rememberDK()
-    if (dk == null) TextButton(onClick) { Icon(icon, null); Text(label.replaceFirstChar { it.uppercase() }) }
+    if (dk == null) `in`.devh.mail.ui.design.DevmailTextButton(onClick) { Icon(icon, null); Text(label.replaceFirstChar { it.uppercase() }) }
     else DAct(dk, if (dk.sharp) ":$label" else "+ ${label.replaceFirstChar { it.uppercase() }}", onClick)
 }
 
@@ -330,8 +330,8 @@ private fun AddMemberDialog(api: CallsApi, existing: Set<String>, onDismiss: () 
                 }
             }
         },
-        confirmButton = { if (tab == 1) TextButton(enabled = email.contains("@"), onClick = { onAdd { id -> api.addExternalMember(id, name.ifBlank { email.substringBefore("@") }, email.trim()) } }) { Text("Invite") } },
-        dismissButton = { TextButton(onDismiss) { Text("Close") } }
+        confirmButton = { if (tab == 1) `in`.devh.mail.ui.design.DevmailTextButton(enabled = email.contains("@"), onClick = { onAdd { id -> api.addExternalMember(id, name.ifBlank { email.substringBefore("@") }, email.trim()) } }) { Text("Invite") } },
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(onDismiss) { Text("Close") } }
     )
 }
 
@@ -382,26 +382,26 @@ private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (St
             }
         },
         confirmButton = {
-            TextButton(enabled = (duration.toIntOrNull() ?: 0) > 0, onClick = {
+            `in`.devh.mail.ui.design.DevmailTextButton(enabled = (duration.toIntOrNull() ?: 0) > 0, onClick = {
                 onSave(title.trim(), ZonedDateTime.of(date, time, ZoneId.systemDefault()), duration.toInt(), notes.trim(), notify)
             }) { Text("Schedule") }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(onDismiss) { Text("Cancel") } }
     )
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
-            confirmButton = { TextButton({ state.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(ZoneId.of("UTC")).toLocalDate() }; pickDate = false }) { Text("OK") } },
-            dismissButton = { TextButton({ pickDate = false }) { Text("Cancel") } }
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ state.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(ZoneId.of("UTC")).toLocalDate() }; pickDate = false }) { Text("OK") } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ pickDate = false }) { Text("Cancel") } }
         ) { DatePicker(state) }
     }
     if (pickTime) {
         val state = rememberTimePickerState(time.hour, time.minute, true)
         `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { pickTime = false },
-            confirmButton = { TextButton({ time = LocalTime.of(state.hour, state.minute); pickTime = false }) { Text("OK") } },
-            dismissButton = { TextButton({ pickTime = false }) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ time = LocalTime.of(state.hour, state.minute); pickTime = false }) { Text("OK") } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ pickTime = false }) { Text("Cancel") } },
             text = { TimePicker(state) }
         )
     }

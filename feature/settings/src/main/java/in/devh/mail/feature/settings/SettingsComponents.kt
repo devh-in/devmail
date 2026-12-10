@@ -409,7 +409,7 @@ internal fun FontSizeRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Slider(
+            `in`.devh.mail.ui.design.DevmailSlider(
                 value = currentScale.ordinal.toFloat(),
                 onValueChange = { onScaleChanged(FontScale.entries[it.toInt()]) },
                 valueRange = 0f..4f,
@@ -520,7 +520,7 @@ internal fun NavSizeRow(
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             )
-            Slider(
+            `in`.devh.mail.ui.design.DevmailSlider(
                 value = scale,
                 onValueChange = onScaleChanged,
                 valueRange = 0.6f..1.4f,
@@ -600,7 +600,7 @@ internal fun SwipeThresholdRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp)
             )
-            Slider(
+            `in`.devh.mail.ui.design.DevmailSlider(
                 value = steps.indexOfFirst { it >= threshold - 0.01f }.coerceAtLeast(0).toFloat(),
                 onValueChange = { onThresholdChanged(steps[it.toInt().coerceIn(0, steps.lastIndex)]) },
                 valueRange = 0f..(steps.lastIndex.toFloat()),
@@ -867,7 +867,7 @@ internal fun TemplatesCard(viewModel: SettingsViewModel) {
             )
         }
         CardDivider()
-        TextButton(
+        `in`.devh.mail.ui.design.DevmailTextButton(
             shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                 editingIndex = -1
                 nameInput = ""
@@ -985,13 +985,18 @@ private fun TemplateEditorDialog(
         onDismiss = onDismiss,
         title = if (state.editingIndex >= 0) "Edit Template" else "New Template",
         actions = {
-            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+            `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             Spacer(modifier = Modifier.width(8.dp))
-            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onSave) { Text("Save") }
+            `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onSave) { Text("Save") }
         }
     ) {
         Spacer(modifier = Modifier.height(8.dp))
-        Column(
+        val k = `in`.devh.mail.ui.design.rememberDK()
+        if (k != null) Column(Modifier.padding(horizontal = 24.dp)) {
+            `in`.devh.mail.ui.design.ShellInput(k, "name", state.nameInput, onNameChange)
+            `in`.devh.mail.ui.design.ShellInput(k, "subject", state.subjectInput, onSubjectChange)
+            `in`.devh.mail.ui.design.ShellInput(k, "body", state.bodyInput, onBodyChange, single = false)
+        } else Column(
             modifier = Modifier.padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {

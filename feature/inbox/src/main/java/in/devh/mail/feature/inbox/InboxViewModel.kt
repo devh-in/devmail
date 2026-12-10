@@ -101,6 +101,8 @@ class InboxViewModel @Inject constructor(
     val showWelcomePrompt = _showWelcomePrompt.asStateFlow()
     private val _outboxCount = MutableStateFlow(0)
     val outboxCount: StateFlow<Int> = _outboxCount.asStateFlow()
+    private val _lastSyncedMillis = MutableStateFlow<Long?>(null)
+    val lastSyncedMillis: StateFlow<Long?> = _lastSyncedMillis.asStateFlow()
     private val _outboxBusy = MutableStateFlow(false)
     val outboxBusy: StateFlow<Boolean> = _outboxBusy.asStateFlow()
 
@@ -468,12 +470,15 @@ class InboxViewModel @Inject constructor(
             val query = currentServerQuery
             val accountId = _activeAccountId.value
             val result = if (_currentTab.value == InboxTab.UNIFIED) {
-                repository.refreshInbox(InboxTab.INBOX, accountId = accountId)
+                repository.refreshInbox(InboxTab.INBOX, query = query, accountId = accountId)
             } else {
                 repository.refreshInbox(_currentTab.value, query = query, accountId = accountId)
             }
             result.onSuccess { token ->
                 updatePageToken(token)
+                _lastSyncedMillis.value = System.currentTimeMillis()
+                // the server's hits are saved now: search again so they show
+                if (query != null && _searchFilters.value.query.isNotBlank()) updateSearch(_searchFilters.value)
                 // Body backfill is handled by DeepSyncService (initial sync) and
                 // EmailSyncWorker (periodic). Triggering here on every pull-to-refresh
                 // caused the banner to restart with a new total (70→94→76).
@@ -509,6 +514,7 @@ class InboxViewModel @Inject constructor(
     fun updateSearch(filters: SearchFilters) {
         _searchFilters.value = filters
         if (filters.query.isBlank()) {
+            currentServerQuery = null
             _searchResults.value = emptyList()
             return
         }
@@ -526,6 +532,7 @@ class InboxViewModel @Inject constructor(
         }
     }
     fun clearSearch() {
+        currentServerQuery = null
         _searchFilters.value = SearchFilters()
         _searchResults.value = emptyList()
     }
@@ -671,12 +678,6 @@ class InboxViewModel @Inject constructor(
         pendingHideIdsSnapshot[threadId] = true
         _toastState.value = ToastState(threadId, message, type)
         pendingActionJobs[threadId]?.cancel()
-        if (pendingActionJobs.size >= 30) {
-            pendingActionJobs.entries.take(10).forEach { (key, job) ->
-                job.cancel()
-                pendingActionJobs.remove(key)
-            }
-        }
         pendingActionJobs[threadId] = viewModelScope.launch {
             try {
                 delay(4000)
@@ -792,6 +793,9 @@ class InboxViewModel @Inject constructor(
         _lastSelectedThreadId.value = threadId
         _selectedThreadIds.value = setOf(threadId)
     }
+    /** Selection with nothing picked yet, for designs that start it from a menu. */
+    fun startBulkSelect() { _isBulkSelectMode.value = true }
+
     fun exitBulkSelectMode() {
         _isBulkSelectMode.value = false
         _lastSelectedThreadId.value = null
@@ -829,9 +833,14 @@ class InboxViewModel @Inject constructor(
         _selectedThreadIds.value = emptySet()
         _isBulkSelectMode.value = false
     }
+    /** Select exactly these: "all" for a design that is showing a filtered list. */
+    fun selectThreads(ids: List<String>) { _selectedThreadIds.value = ids.toSet() }
+
     private fun selectedThreads(): List<EmailThread> {
         val ids = _selectedThreadIds.value
-        return (state.value as? InboxState.Success)?.threads.orEmpty().filter { it.threadId in ids }
+        // search results can hold threads the folder list doesn't
+        return ((state.value as? InboxState.Success)?.threads.orEmpty() + _searchResults.value)
+            .filter { it.threadId in ids }.distinctBy { it.accountId to it.threadId }
     }
     fun bulkArchive() {
         val threads = selectedThreads()

@@ -174,7 +174,7 @@ private fun BulkSelectionHeader(bulk: BulkSelectionState) {
                 Text("selected", style = MaterialTheme.typography.titleMedium, color = ext.onInk.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 4.dp))
             }
         }
-        TextButton(
+        `in`.devh.mail.ui.design.DevmailTextButton(
             shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = if (bulk.selectedCount < bulk.totalCount) bulk.onSelectAll else bulk.onDeselectAll,
             colors = ButtonDefaults.textButtonColors(contentColor = ext.onInk)
         ) { Text(if (bulk.selectedCount < bulk.totalCount) "Select all" else "Clear") }

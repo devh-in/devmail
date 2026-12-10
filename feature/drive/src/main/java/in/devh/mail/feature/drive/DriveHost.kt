@@ -465,7 +465,7 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                             if (sk != null) { `in`.devh.mail.ui.design.ShellError(sk, err!!) { reload++ }; return@item }
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(err!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                                TextButton({ reload++ }) { Text("Try again") }
+                                `in`.devh.mail.ui.design.DevmailTextButton({ reload++ }) { Text("Try again") }
                             }
                         }
                         items == null -> item("loading") { `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxWidth().padding(32.dp)) }
@@ -509,7 +509,7 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton({ d.job?.cancel(); download = null }) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ d.job?.cancel(); download = null }) { Text("Cancel") } },
         )
     }
 
@@ -541,8 +541,8 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
             onDismissRequest = { deleting = null },
             title = { Text("Delete forever?") },
             text = { Text("“${n.name}” will be deleted for good. This can't be undone.") },
-            confirmButton = { TextButton({ deleting = null; mutate("Deleted ${n.name}") { api.deleteForever(n.id) } }) { Text("Delete forever", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ deleting = null; mutate("Deleted ${n.name}") { api.deleteForever(n.id) } }) { Text("Delete forever", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ deleting = null }) { Text("Cancel") } },
         )
     }
 
@@ -551,8 +551,8 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
             onDismissRequest = { emptyTrash = false },
             title = { Text("Empty trash?") },
             text = { Text("Everything in the trash will be deleted for good. This can't be undone.") },
-            confirmButton = { TextButton({ emptyTrash = false; mutate("Trash emptied") { api.emptyTrash() } }) { Text("Empty trash", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ emptyTrash = false }) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ emptyTrash = false; mutate("Trash emptied") { api.emptyTrash() } }) { Text("Empty trash", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ emptyTrash = false }) { Text("Cancel") } },
         )
     }
 
@@ -595,11 +595,11 @@ private fun Breadcrumbs(tab: Tab, stack: List<Crumb>, onPick: (Int) -> Unit) {
     val scroll = rememberScrollState()
     LaunchedEffect(stack.size) { scroll.animateScrollTo(scroll.maxValue) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton({ onPick(-1) }) { Text(if (tab == Tab.SHARED) "Shared" else "My files") }
+        `in`.devh.mail.ui.design.DevmailTextButton({ onPick(-1) }) { Text(if (tab == Tab.SHARED) "Shared" else "My files") }
         stack.forEachIndexed { i, c ->
             Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             val last = i == stack.lastIndex
-            TextButton({ if (!last) onPick(i) }, enabled = true) {
+            `in`.devh.mail.ui.design.DevmailTextButton({ if (!last) onPick(i) }, enabled = true) {
                 Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp),
                     fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
@@ -780,8 +780,8 @@ private fun NameDialog(title: String, initial: String, confirm: String, selectBa
             OutlinedTextField(v, { v = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
                 isError = v.text.contains('/'), supportingText = if (v.text.contains('/')) ({ Text("Names can't contain /") }) else null)
         },
-        confirmButton = { TextButton({ onDone(v.text.trim()) }, enabled = ok) { Text(confirm) } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ onDone(v.text.trim()) }, enabled = ok) { Text(confirm) } },
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -968,7 +968,7 @@ private fun ShareSheet(api: DriveApi, n: DNode, onDismiss: () -> Unit, say: (Str
                             }
                             var menu by remember { mutableStateOf(false) }
                             Box {
-                                TextButton({ menu = true }) { Text(if (s.role == "editor") "Can edit" else "Can view"); Icon(Icons.Rounded.ArrowDropDown, null) }
+                                `in`.devh.mail.ui.design.DevmailTextButton({ menu = true }) { Text(if (s.role == "editor") "Can edit" else "Can view"); Icon(Icons.Rounded.ArrowDropDown, null) }
                                 `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
                                     `in`.devh.mail.ui.design.DevmailMenuItem("Can view") { menu = false; if (s.role != "viewer") save(d.shares.map { if (it.sub == s.sub) it.copy(role = "viewer") else it }) }
                                     `in`.devh.mail.ui.design.DevmailMenuItem("Can edit") { menu = false; if (s.role != "editor") save(d.shares.map { if (it.sub == s.sub) it.copy(role = "editor") else it }) }
@@ -1009,10 +1009,10 @@ private fun ShareSheet(api: DriveApi, n: DNode, onDismiss: () -> Unit, say: (Str
                                 Text("$exp · opened ${l.opened} time${if (l.opened == 1L) "" else "s"}", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row {
-                                    TextButton({ copy(l.url) }) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
-                                    TextButton({ send(l.url) }) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
+                                    `in`.devh.mail.ui.design.DevmailTextButton({ copy(l.url) }) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
+                                    `in`.devh.mail.ui.design.DevmailTextButton({ send(l.url) }) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
                                     Spacer(Modifier.weight(1f))
-                                    TextButton({ exec { api.deleteLink(l.token) } }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                    `in`.devh.mail.ui.design.DevmailTextButton({ exec { api.deleteLink(l.token) } }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                                 }
                             }
                         }
@@ -1110,7 +1110,7 @@ private fun MoveSheet(api: DriveApi, n: DNode, onDismiss: () -> Unit, onMove: (C
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onDismiss) { Text("Cancel") }
+                `in`.devh.mail.ui.design.DevmailTextButton(onDismiss) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
                 Button({ onMove(here) }, enabled = here?.id != n.parent) { Text("Move here") }
             }
@@ -1144,7 +1144,7 @@ private fun ImagePreview(api: DriveApi, loader: ImageLoader, n: DNode, onClose: 
             "loading" -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             "error" -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Couldn't show this image", color = Color.White)
-                TextButton(onOpenWith) { Text("Open with another app") }
+                `in`.devh.mail.ui.design.DevmailTextButton(onOpenWith) { Text("Open with another app") }
             }
         }
         Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {

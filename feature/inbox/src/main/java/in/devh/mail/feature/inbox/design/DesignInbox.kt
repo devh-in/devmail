@@ -65,6 +65,14 @@ internal data class DesignInboxModel(
     val errorMessage: String?,
     val lastSyncedMillis: Long?,
     val meeting: `in`.devh.mail.model.MeetingPeek? = null,
+    val offline: Boolean = false,
+    val outboxCount: Int = 0,
+    val outboxBusy: Boolean = false,
+    val scheduledCount: Int = 0,
+    val downloading: `in`.devh.mail.core.data.repository.BodyBackfillState? = null,
+    val downloadError: String? = null,
+    val selecting: Boolean = false,
+    val selected: Set<String> = emptySet(),
 )
 
 internal class DesignInboxActions(
@@ -91,6 +99,19 @@ internal class DesignInboxActions(
     val onEmptyTrash: () -> Unit = {},
     /** The bottom bar / key row, saved with the theme (synced to the profile). */
     val onNavChange: (List<String>) -> Unit = {},
+    val onServerSearch: (String) -> Unit = {},
+    val onRetryOutbox: () -> Unit = {},
+    val onDiscardOutbox: () -> Unit = {},
+    val onScheduled: () -> Unit = {},
+    val onMarkAllRead: () -> Unit = {},
+    val onSpamToTrash: () -> Unit = {},
+    val onCancelDownload: () -> Unit = {},
+    val onStartSelect: () -> Unit = {},
+    val onToggleSelect: (EmailThread) -> Unit = {},
+    val onSelectAll: (List<EmailThread>) -> Unit = {},
+    val onEndSelect: () -> Unit = {},
+    /** "archive", "delete", "read", "unread", "star", "unarchive", "restore", "notspam" on the selection. */
+    val onBulk: (String) -> Unit = {},
 )
 
 // ── shared helpers ────────────────────────────────────────────────────────────────────────────

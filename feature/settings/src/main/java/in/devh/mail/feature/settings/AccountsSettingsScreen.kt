@@ -119,7 +119,7 @@ private fun ImapAccountDetailDialog(
         text = {
             AccountDetailContent(account, reauthInfo?.email == account.email, ImapAccountConfig.devh(account.email))
         },
-        confirmButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Close") } }
+        confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Close") } }
     )
 }
 

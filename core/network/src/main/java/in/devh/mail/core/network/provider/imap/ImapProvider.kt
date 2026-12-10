@@ -136,7 +136,19 @@ class ImapProvider(
             val fetchResult: FetchResult?
             var nextToken: String? = null
 
-            if (sinceDate != null) {
+            if (!query.isNullOrBlank()) {
+                // shortcut: the newest 50 hits, no paging; add it if people need to dig further back
+                val term = jakarta.mail.search.OrTerm(arrayOf(
+                    jakarta.mail.search.SubjectTerm(query), jakarta.mail.search.FromStringTerm(query), jakarta.mail.search.BodyTerm(query),
+                ))
+                val hits = imapFolder.search(
+                    if (folder == EmailFolder.STARRED) jakarta.mail.search.AndTerm(term, jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), true)) else term
+                )
+                if (hits.isEmpty()) return@withStore ProviderThreadListResult(emptyList(), null)
+                val batch = hits.takeLast(50)
+                imapFolder.fetch(batch.toTypedArray(), threadFetchProfile())
+                fetchResult = FetchResult(batch, hits.size)
+            } else if (sinceDate != null) {
                 // Incremental: only fetch messages newer than sinceDate (with 1 day buffer for date truncation)
                 val buffer = 24L * 60 * 60 * 1000
                 val dateTerm = jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.GE, java.util.Date(sinceDate - buffer))

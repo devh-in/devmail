@@ -168,7 +168,7 @@ private fun ScheduledMessageItem(
             }
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(
+                `in`.devh.mail.ui.design.DevmailTextButton(
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = true },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -186,13 +186,13 @@ private fun ScheduledMessageItem(
             title = { Text("Cancel scheduled email?") },
             text = { Text("This will delete the scheduled message and it won't be sent.") },
             confirmButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     showCancelConfirm = false
                     onCancel()
                 }) { Text("Cancel Schedule", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = false }) { Text("Keep") }
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showCancelConfirm = false }) { Text("Keep") }
             }
         )
     }

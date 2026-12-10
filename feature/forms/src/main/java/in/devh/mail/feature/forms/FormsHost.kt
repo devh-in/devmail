@@ -196,7 +196,7 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
                         Text("No forms yet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
                         Text("Create forms on the web; their responses show up here.", textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                        TextButton({ openUrl(context, "$FORMS_BASE/forms") }) { Text("Open devh Forms") }
+                        `in`.devh.mail.ui.design.DevmailTextButton({ openUrl(context, "$FORMS_BASE/forms") }) { Text("Open devh Forms") }
                     }
                     shown.isEmpty() -> Message("No forms match")
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = if (sk != null) PaddingValues(top = 6.dp, bottom = 32.dp) else PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 32.dp)) {
@@ -221,7 +221,7 @@ private fun Message(text: String, error: Boolean = false, onRetry: (() -> Unit)?
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, textAlign = TextAlign.Center, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        onRetry?.let { TextButton(it) { Text("Try again") } }
+        onRetry?.let { `in`.devh.mail.ui.design.DevmailTextButton(it) { Text("Try again") } }
     }
 }
 
@@ -391,7 +391,7 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp).clickable { copyText(context, s.title, s.link) })
                         }
                         when {
-                            s.isDraft -> TextButton({ openUrl(context, "$FORMS_BASE/forms/$id/edit") }) { Text("Publish on web") }
+                            s.isDraft -> `in`.devh.mail.ui.design.DevmailTextButton({ openUrl(context, "$FORMS_BASE/forms/$id/edit") }) { Text("Publish on web") }
                             else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Switch(s.isOpen, { confirmToggle = true }, enabled = s.canChange && !toggling)
                                 Text("Accepting", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -420,8 +420,8 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
             onDismissRequest = { confirmToggle = false },
             title = { Text(if (open) "Open the form?" else "Close the form?") },
             text = { Text(if (open) "People with the link can send responses again." else "People with the link will see that the form is closed. You keep all responses.") },
-            confirmButton = { TextButton({ confirmToggle = false; setOpen(open) }) { Text(if (open) "Open" else "Close") } },
-            dismissButton = { TextButton({ confirmToggle = false }) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ confirmToggle = false; setOpen(open) }) { Text(if (open) "Open" else "Close") } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton({ confirmToggle = false }) { Text("Cancel") } },
         )
     }
 }
@@ -527,7 +527,7 @@ private fun Responses(api: FormsApi, f: FormDetail, reload: Int) {
                 if (next != null) {
                     LaunchedEffect(next, items.size) { more() }
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        if (loadingMore) CircularProgressIndicator(Modifier.size(24.dp)) else TextButton(::more) { Text("Load more") }
+                        if (loadingMore) CircularProgressIndicator(Modifier.size(24.dp)) else `in`.devh.mail.ui.design.DevmailTextButton(::more) { Text("Load more") }
                     }
                 }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }

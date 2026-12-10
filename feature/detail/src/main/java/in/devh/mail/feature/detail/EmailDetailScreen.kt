@@ -368,13 +368,21 @@ private fun DetailContent(
             val emails = s.emails
             val items = s.items
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                if (s.isRefreshing) {
+                val k = `in`.devh.mail.ui.design.rememberDK()
+                if (s.isRefreshing && k != null) {
+                    `in`.devh.mail.ui.design.DText("> refreshing…", 12.5f, k.dim, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), family = k.family)
+                } else if (s.isRefreshing) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                if (s.refreshError != null) {
+                if (s.refreshError != null && k != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        `in`.devh.mail.ui.design.DText("! ${s.refreshError}", 12.5f, k.fg, Modifier.weight(1f), weight = 700, family = k.family, maxLines = 2)
+                        `in`.devh.mail.ui.design.ShellAction(k, "retry", onRetry, strong = true)
+                    }
+                } else if (s.refreshError != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -396,7 +404,7 @@ private fun DetailContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onRetry) { Text("Retry") }
+                        `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onRetry) { Text("Retry") }
                     }
                 }
                 // Crossfade between the loading placeholder and the actual thread content
@@ -918,7 +926,7 @@ private fun MessageBodyContent(
     if (rawBodyIsHtml && bodyIsHtml && appIsDark && config.emailTheme == EmailTheme.AUTO) {
         val label = if (darkMailOn) "Dark mail: on" else "Dark mail: off"
         if (!DesignTextAction(label, "◐") { darkLocal = !darkMailOn }) {
-            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { darkLocal = !darkMailOn }, modifier = Modifier.padding(start = 16.dp)) {
+            `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { darkLocal = !darkMailOn }, modifier = Modifier.padding(start = 16.dp)) {
                 Icon(Icons.Rounded.DarkMode, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
@@ -975,7 +983,9 @@ private fun MessageBodyContent(
     if (callLink != null) JoinCallBanner(callLink)
     if (config.deferHeavy) {
         Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            val dk = `in`.devh.mail.ui.design.rememberDK()
+            if (dk != null) `in`.devh.mail.ui.design.DText("loading…", 13f, dk.dim, family = dk.family)
+            else androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         }
     } else {
         EmailWebViewCard(
@@ -1187,7 +1197,7 @@ private fun BodyViewModeSwitch(selected: BodyViewMode, onSelect: (BodyViewMode) 
 @Composable
 private fun QuotedTextToggle(showQuotedText: Boolean, onToggle: () -> Unit) {
     if (DesignTextAction(if (showQuotedText) "Hide quoted text" else "Show quoted text", if (showQuotedText) "-" else "+", onToggle)) return
-    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onToggle, modifier = Modifier.padding(start = 16.dp)) {
+    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onToggle, modifier = Modifier.padding(start = 16.dp)) {
         Icon(
             imageVector = if (showQuotedText) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
             contentDescription = null,
@@ -1211,7 +1221,7 @@ private fun DeveloperCopyButton(email: Email) {
             clipboard.setPrimaryClip(ClipData.newPlainText("email_body", email.body))
             android.widget.Toast.makeText(context, "Raw body copied", android.widget.Toast.LENGTH_SHORT).show()
         }) return
-    TextButton(
+    `in`.devh.mail.ui.design.DevmailTextButton(
         shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("email_body", email.body))
@@ -1367,7 +1377,7 @@ private fun EmailWebViewCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                    `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                         loadError = null
                         isLoaded = false
                         renderGeneration++
@@ -1423,15 +1433,15 @@ private fun LinkPreviewDialog(
                 }
             }
         },
-        dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Row {
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Link", uri.toString()))
                     Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
                 }) { Text("Copy") }
-                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onOpen, enabled = supported) { Text("Open") }
+                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onOpen, enabled = supported) { Text("Open") }
             }
         }
     )

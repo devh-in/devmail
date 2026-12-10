@@ -159,14 +159,14 @@ private fun CallStarter() {
     }
     joining?.let { job ->
         `in`.devh.mail.ui.design.DevmailAlertDialog(
-            onDismissRequest = {}, title = { Text("Joining call…") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton({ job.cancel(); joining = null }) { Text("Cancel") } }
+            onDismissRequest = {}, title = { Text("Joining call…") }, text = { val k = rememberDK(); if (k != null) DText("connecting…", 13f, k.dim, family = k.family) else LinearProgressIndicator(Modifier.fillMaxWidth()) },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ job.cancel(); joining = null }) { Text("Cancel") } }
         )
     }
     error?.let {
         `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { error = null }, title = { Text("Couldn't join") }, text = { Text(it) },
-            confirmButton = { TextButton({ error = null }) { Text("OK") } }
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton({ error = null }) { Text("OK") } }
         )
     }
 }
@@ -362,7 +362,7 @@ internal fun RingingStrip(st: CallUiState, client: CallClient, modifier: Modifie
             Icon(Icons.Rounded.RingVolume, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Spacer(Modifier.width(8.dp))
             Text("Ringing ${names.take(3).joinToString(", ")}${if (names.size > 3) " +${names.size - 3}" else ""}", color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            TextButton({ scope.launch { ringing.forEach { runCatching { client.cancelRing(it.id) } } } }) { Text("Stop") }
+            `in`.devh.mail.ui.design.DevmailTextButton({ scope.launch { ringing.forEach { runCatching { client.cancelRing(it.id) } } } }) { Text("Stop") }
         }
     }
 }
@@ -395,9 +395,9 @@ internal fun KnockBanner(st: CallUiState, client: CallClient, onMore: () -> Unit
                 Text(if (st.waiting.size == 1) "${w.name} wants to join" else "${st.waiting.size} people want to join", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (w.guest) "Guest" else w.email.ifBlank { "Outside your organization" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            if (st.waiting.size > 1) TextButton(onMore) { Text("See all") }
+            if (st.waiting.size > 1) `in`.devh.mail.ui.design.DevmailTextButton(onMore) { Text("See all") }
             else {
-                TextButton({ client.deny(w.id) }) { Text("Deny") }
+                `in`.devh.mail.ui.design.DevmailTextButton({ client.deny(w.id) }) { Text("Deny") }
                 Button({ client.admit(w.id) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Admit") }
             }
         }
@@ -460,7 +460,7 @@ internal fun PeopleExtras(st: CallUiState, client: CallClient, onAdd: () -> Unit
         if (st.isHost && st.waiting.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                 Text("Waiting to join (${st.waiting.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (st.waiting.size > 1) TextButton({ st.waiting.forEach { client.admit(it.id) } }) { Text("Admit all") }
+                if (st.waiting.size > 1) `in`.devh.mail.ui.design.DevmailTextButton({ st.waiting.forEach { client.admit(it.id) } }) { Text("Admit all") }
             }
             st.waiting.forEach { w ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -470,7 +470,7 @@ internal fun PeopleExtras(st: CallUiState, client: CallClient, onAdd: () -> Unit
                         Text(w.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (w.guest) "Guest" else w.email, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton({ client.deny(w.id) }) { Text("Deny") }
+                    `in`.devh.mail.ui.design.DevmailTextButton({ client.deny(w.id) }) { Text("Deny") }
                     FilledTonalButton({ client.admit(w.id) }) { Text("Admit") }
                 }
             }
@@ -486,8 +486,8 @@ internal fun PeopleExtras(st: CallUiState, client: CallClient, onAdd: () -> Unit
                         Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(ringStateText(p.state), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (p.state == "ringing") TextButton({ scope.launch { runCatching { client.cancelRing(r.id) } } }) { Text("Stop") }
-                    else if (p.state in setOf("declined", "missed", "cancelled")) TextButton({ scope.launch { runCatching { client.ring(listOf(p.sub)) } } }) { Text("Ring again") }
+                    if (p.state == "ringing") `in`.devh.mail.ui.design.DevmailTextButton({ scope.launch { runCatching { client.cancelRing(r.id) } } }) { Text("Stop") }
+                    else if (p.state in setOf("declined", "missed", "cancelled")) `in`.devh.mail.ui.design.DevmailTextButton({ scope.launch { runCatching { client.ring(listOf(p.sub)) } } }) { Text("Ring again") }
                 }
             }
         }

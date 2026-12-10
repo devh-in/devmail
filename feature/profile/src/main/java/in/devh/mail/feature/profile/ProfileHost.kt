@@ -229,8 +229,8 @@ private fun ConfirmRevoke(d: Device, onDismiss: () -> Unit, onConfirm: () -> Uni
             onDismissRequest = onDismiss,
             title = { Text(title) },
             text = { Text(body) },
-            confirmButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onConfirm) { Text("Sign out", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+            confirmButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onConfirm) { Text("Sign out", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
         )
     }
 }
@@ -265,8 +265,8 @@ private fun MaterialProfile(m: ProfileModel, a: ProfileActions) {
                             LinearProgressIndicator(progress = { up }, modifier = Modifier.padding(top = 14.dp).width(160.dp))
                             Text(if (up >= 1f) "Processing…" else "Uploading ${(up * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                         } else Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onPick) { Text(if (m.me?.avatar != null) "Change picture" else "Add picture") }
-                            if (m.me?.avatar != null) TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onRemovePicture) { Text("Remove") }
+                            `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onPick) { Text(if (m.me?.avatar != null) "Change picture" else "Add picture") }
+                            if (m.me?.avatar != null) `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onRemovePicture) { Text("Remove") }
                         }
                         m.avatarError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp)) }
                     }
@@ -279,7 +279,7 @@ private fun MaterialProfile(m: ProfileModel, a: ProfileActions) {
                         ) {
                             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onRefresh) { Text("Retry") }
+                                `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = a.onRefresh) { Text("Retry") }
                             }
                         }
                     }
@@ -325,7 +325,7 @@ private fun MaterialProfile(m: ProfileModel, a: ProfileActions) {
                             Column(horizontalAlignment = Alignment.End) {
                                 if (d.current) Text("This device", style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                                 if (m.revoking == d.id) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                else TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { a.onRevoke(d) }, enabled = m.revoking == null) { Text("Revoke", color = scheme.error) }
+                                else `in`.devh.mail.ui.design.DevmailTextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { a.onRevoke(d) }, enabled = m.revoking == null) { Text("Revoke", color = scheme.error) }
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
