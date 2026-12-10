@@ -388,7 +388,17 @@ class EmailRepository(
     // Never drop a queued message automatically; the inbox shows it with Retry / Discard.
     private val PENDING_SEND_MAX_RETRIES = Int.MAX_VALUE
 
-    suspend fun refreshInbox(tab: InboxTab, pageToken: String? = null, query: String? = null, accountId: String? = null): Result<String?> = refreshMutex.withLock {
+    private val _lastSyncedMillis = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+    /** When mail was last fetched from the server, by the screen, a push, the periodic worker or a deep sync. */
+    val lastSyncedMillis: kotlinx.coroutines.flow.StateFlow<Long?> = _lastSyncedMillis.asStateFlow()
+
+    suspend fun refreshInbox(tab: InboxTab, pageToken: String? = null, query: String? = null, accountId: String? = null): Result<String?> =
+        refreshLocked(tab, pageToken, query, accountId).also {
+            // A search or an older page says nothing about whether new mail has been fetched.
+            if (it.isSuccess && query.isNullOrBlank() && pageToken == null) _lastSyncedMillis.value = System.currentTimeMillis()
+        }
+
+    private suspend fun refreshLocked(tab: InboxTab, pageToken: String?, query: String?, accountId: String?): Result<String?> = refreshMutex.withLock {
         return try {
             val resolvedProvider = if (accountId != null) getProviderForAccount(accountId) else getActiveProvider()
             if (resolvedProvider == null) return Result.failure(Exception(NO_ACTIVE_PROVIDER))
@@ -499,6 +509,7 @@ class EmailRepository(
             deepSyncFolderPages(provider, EmailFolder.TRASH, sinceDate, accountId, bodyFetchLimit)
             deepSyncFolderPages(provider, EmailFolder.DRAFT, sinceDate, accountId, bodyFetchLimit)
             _syncProgress.value = DeepSyncProgress(1f, EmailFolder.DRAFT.displayName)
+            _lastSyncedMillis.value = System.currentTimeMillis()
         } catch (e: kotlinx.coroutines.CancellationException) {
             // User cancelled (notification action) — propagate without setting
             // the fake 100% state; the finally still clears syncProgress.

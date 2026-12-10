@@ -102,8 +102,7 @@ class InboxViewModel @Inject constructor(
     val showWelcomePrompt = _showWelcomePrompt.asStateFlow()
     private val _outboxCount = MutableStateFlow(0)
     val outboxCount: StateFlow<Int> = _outboxCount.asStateFlow()
-    private val _lastSyncedMillis = MutableStateFlow<Long?>(null)
-    val lastSyncedMillis: StateFlow<Long?> = _lastSyncedMillis.asStateFlow()
+    val lastSyncedMillis: StateFlow<Long?> = repository.lastSyncedMillis
     private val _outboxBusy = MutableStateFlow(false)
     val outboxBusy: StateFlow<Boolean> = _outboxBusy.asStateFlow()
 
@@ -475,7 +474,6 @@ class InboxViewModel @Inject constructor(
             }
             result.onSuccess { token ->
                 updatePageToken(token)
-                _lastSyncedMillis.value = System.currentTimeMillis()
                 // Body backfill is handled by DeepSyncService (initial sync) and
                 // EmailSyncWorker (periodic). Triggering here on every pull-to-refresh
                 // caused the banner to restart with a new total (70→94→76).

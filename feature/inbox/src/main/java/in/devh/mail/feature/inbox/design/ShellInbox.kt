@@ -39,6 +39,10 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
     val today = LocalDate.now()
     val listState = rememberLazyListState()
     LoadMoreEffect(listState, actions.onLoadMore)
+    // A keyed list holds on to its first visible row, so mail added above it (new, or back after a search) stays off screen.
+    // If the list was at the top, keep it at the top.
+    val firstRow = shown.firstOrNull()?.let { it.accountId + it.threadId }
+    remember(firstRow) { if (!listState.canScrollBackward) listState.requestScrollToItem(0) }
     val synced = model.lastSyncedMillis?.let { hhmm(it, model.use24HourTime) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
