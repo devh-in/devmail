@@ -179,28 +179,31 @@ private fun EmailItemSenderInfo(thread: EmailThread, isUnread: Boolean, use24Hou
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = displayName(thread.from),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isUnread) 1f else 0.78f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        if (thread.messageCount > 1) {
-            Spacer(modifier = Modifier.width(8.dp))
+        // Name and count take all the spare width, so the time always sits at the row's end.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "${thread.messageCount}",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
-                    .padding(horizontal = 7.dp, vertical = 1.dp)
+                text = displayName(thread.from),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isUnread) 1f else 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (thread.messageCount > 1) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "${thread.messageCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                        .padding(horizontal = 7.dp, vertical = 1.dp)
+                )
+            }
         }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
         // The unread dot leads the time, so every row's time ends at the same edge.
         if (isUnread) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))

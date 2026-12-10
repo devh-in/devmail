@@ -1391,7 +1391,13 @@ class EmailRepository(
         return id
     }
 
-    suspend fun completePendingSend(id: String): Result<Unit> {
+    /** One send at a time: the undo countdown, the sync worker, startup recovery and Retry can all reach
+     *  the same row, and the row stays until the server has accepted it. */
+    private val pendingSendMutex = Mutex()
+
+    suspend fun completePendingSend(id: String): Result<Unit> = pendingSendMutex.withLock { deliverPendingSend(id) }
+
+    private suspend fun deliverPendingSend(id: String): Result<Unit> {
         val entity = pendingSendDao.getById(id) ?: return Result.success(Unit)
         val attachments = parseStoredAttachments(entity.attachmentsJson)
         val result = sendEmail(
@@ -1437,6 +1443,8 @@ class EmailRepository(
      *  countdown in InboxViewModel is only a fast path). */
     suspend fun drainPendingSendsForAccount(accountId: String) {
         for (entity in pendingSendDao.getAllForAccount(accountId)) {
+            // A row this young may still be inside its undo window (30s at most).
+            if (System.currentTimeMillis() - entity.createdAt < 35_000) continue
             completePendingSend(entity.id)
         }
     }

@@ -1425,7 +1425,7 @@ private fun BottomFabArea(
             text = { Text(action.label) },
             containerColor = if (action.destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
             contentColor = if (action.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).padding(end = 16.dp, bottom = 16.dp + `in`.devh.mail.ui.design.LocalBarInset.current)
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).navigationBarsPadding().padding(end = 16.dp, bottom = 16.dp + `in`.devh.mail.ui.design.LocalBarInset.current)
         )
         return
     }
