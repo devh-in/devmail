@@ -25,12 +25,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.feature.calls.DevhSession
+import `in`.devh.mail.ui.design.DField
+import `in`.devh.mail.ui.design.DK
+import `in`.devh.mail.ui.design.DText
+import `in`.devh.mail.ui.design.DesignButton
+import `in`.devh.mail.ui.design.DesignChip
+import `in`.devh.mail.ui.design.DesignRow
+import `in`.devh.mail.ui.design.ShellAction
+import `in`.devh.mail.ui.design.ShellHeader
+import `in`.devh.mail.ui.design.bBottom
+import `in`.devh.mail.ui.design.press
+import `in`.devh.mail.ui.design.rememberDK
 import kotlinx.coroutines.launch
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -367,9 +380,25 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
     var err by remember { mutableStateOf<String?>(null) }
     var status by remember(e.id) { mutableStateOf(e.myStatus) }
     var deleting by remember { mutableStateOf(false) }
+    val k = rememberDK()
+    fun rsvp(answer: String) {
+        busy = true; err = null
+        scope.launch {
+            runCatching { api.rsvp(e.id, answer) }.fold({ status = answer }, { err = it.message })
+            busy = false
+        }
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (k == null) 20.dp else 0.dp).padding(bottom = 24.dp)) {
+            if (k != null) {
+                DText(e.title, 18f, k.fg, Modifier.padding(top = 14.dp, bottom = 4.dp), weight = 800, family = k.family)
+                DText(whenText(context, e.start, e.end, e.allDay), 13.5f, k.dim, family = k.family)
+                repeatText(e)?.let { DText(it, 13f, k.dim, family = k.family) }
+                if (e.editable) Row {
+                    ShellAction(k, "edit", onEdit, strong = true)
+                    ShellAction(k, "delete", { deleting = true })
+                }
+            } else Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 8.dp).size(14.dp).clip(RoundedCornerShape(4.dp)).background(colorOf(e.color)))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(e.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -384,19 +413,22 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
             Spacer(Modifier.height(12.dp))
             if (e.url.isNotBlank()) {
                 val call = e.url.contains("calls.devh.in")
-                if (call) Button({ onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth()) {
+                if (call && k != null) DesignButton(k, "join call", { onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth())
+                else if (call) Button({ onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Join call")
                 } else Info(Icons.Rounded.Link, e.url, Modifier.clickable { onOpenLink(e.url) }, link = true)
             }
-            if (e.location.isNotBlank()) Info(Icons.Rounded.Place, e.location)
+            if (e.location.isNotBlank()) Info(Icons.Rounded.Place, e.location, mark = "@")
             if (!e.mine) Info(Icons.Rounded.Person, "Organized by " + e.ownerName.ifBlank { e.ownerEmail })
             if (e.description.isNotBlank()) Info(Icons.Rounded.Notes, e.description)
             if (e.guests.isNotEmpty()) {
-                Text("${e.guests.size} guest${if (e.guests.size == 1) "" else "s"}" + " · " +
-                    listOf("yes" to "going", "maybe" to "maybe", "no" to "no", "needs" to "awaiting").mapNotNull { (k, l) -> e.guests.count { it.status == k }.takeIf { it > 0 }?.let { "$it $l" } }.joinToString(", "),
-                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                val tally = "${e.guests.size} guest${if (e.guests.size == 1) "" else "s"}" + " · " +
+                    listOf("yes" to "going", "maybe" to "maybe", "no" to "no", "needs" to "awaiting").mapNotNull { (s, l) -> e.guests.count { it.status == s }.takeIf { it > 0 }?.let { "$it $l" } }.joinToString(", ")
+                if (k != null) DText("# $tally", 12.5f, k.dim, Modifier.padding(top = 12.dp, bottom = 4.dp), weight = 700, family = k.family)
+                else Text(tally, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 e.guests.forEach { g ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (k != null) DText("${when (g.status) { "yes" -> "[y]"; "no" -> "[n]"; "maybe" -> "[?]"; else -> "[ ]" }} ${g.name.ifBlank { g.email }}", 13.5f, k.fg, Modifier.padding(vertical = 4.dp), family = k.family, maxLines = 1)
+                    else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val (icon, tint) = when (g.status) {
                             "yes" -> Icons.Rounded.CheckCircle to `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.positive
                             "no" -> Icons.Rounded.Cancel to MaterialTheme.colorScheme.error
@@ -412,16 +444,12 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
                 }
             }
             if (!e.mine && status != null) {
-                Text("Going?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                if (k != null) DText("# going?", 12.5f, k.dim, Modifier.padding(top = 16.dp, bottom = 4.dp), weight = 700, family = k.family)
+                else Text("Going?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("yes" to "Yes", "maybe" to "Maybe", "no" to "No").forEach { (k, l) ->
-                        FilterChip(selected = status == k, enabled = !busy, label = { Text(l) }, onClick = {
-                            busy = true; err = null
-                            scope.launch {
-                                runCatching { api.rsvp(e.id, k) }.fold({ status = k }, { err = it.message })
-                                busy = false
-                            }
-                        })
+                    listOf("yes" to "Yes", "maybe" to "Maybe", "no" to "No").forEach { (answer, l) ->
+                        if (k != null) DesignChip(k, l.lowercase(), status == answer, { if (!busy) rsvp(answer) })
+                        else FilterChip(selected = status == answer, enabled = !busy, label = { Text(l) }, onClick = { rsvp(answer) })
                     }
                 }
             }
@@ -434,15 +462,13 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
 
     if (deleting) {
         var notify by remember { mutableStateOf(e.guests.isNotEmpty()) }
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(if (e.repeats) "Delete repeating event" else "Delete event?") },
             text = {
                 Column {
                     Text(if (e.repeats) "Delete only this time, or every time?" else "\"${e.title}\" will be removed.")
-                    if (e.guests.isNotEmpty()) Row(Modifier.padding(top = 8.dp).clickable { notify = !notify }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(notify, { notify = it }); Text("Email the guests")
-                    }
+                    if (e.guests.isNotEmpty()) Toggle(k, "Email the guests", notify, Modifier.padding(top = 8.dp)) { notify = it }
                 }
             },
             confirmButton = {
@@ -462,8 +488,32 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
     }
 }
 
+/** An on/off line: `[x] label` in Shell, a switch row on Material. */
 @Composable
-private fun Info(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier, link: Boolean = false) {
+private fun Toggle(k: DK?, label: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    if (k != null) DText("${if (on) "[x]" else "[ ]"} $label", 14f, k.fg, modifier.fillMaxWidth().press({ onChange(!on) }).padding(vertical = 12.dp), family = k.family)
+    else Row(modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f)); Switch(on, onChange)
+    }
+}
+
+/** A Shell form field: a dim `# label` over a ruled line. */
+@Composable
+private fun ShellInput(k: DK, label: String, value: String, onChange: (String) -> Unit, single: Boolean = true, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, onDone: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        DText("# $label", 12.5f, k.dim, family = k.family, weight = 700)
+        DField(value, onChange, "", k.fg, k.dim, k.family, 14f, modifier = Modifier.fillMaxWidth().bBottom(1.dp, k.t.line).semantics { contentDescription = label },
+            lines = if (single) 1 else 5, keyboard = keyboard, actions = androidx.compose.foundation.text.KeyboardActions(onDone = onDone?.let { f -> { f() } }))
+    }
+}
+
+@Composable
+private fun Info(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier, link: Boolean = false, mark: String = "#") {
+    val k = rememberDK()
+    if (k != null) {
+        DText("$mark $text", 13.5f, k.fg, modifier.fillMaxWidth().padding(vertical = 6.dp), weight = if (link) 800 else 400, family = k.family, lh = 1.4f)
+        return
+    }
     Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
         Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium,
@@ -538,9 +588,13 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
         }
     }
 
+    val k = rememberDK()
     Scaffold(
         topBar = {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (k != null) ShellHeader(k, if (existing == null) "~/cal/new" else "~/cal/edit", onClose) {
+                ShellAction(k, if (saving) "saving…" else "save", ::save, strong = true, enabled = !saving)
+            }
+            else Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClose) { Icon(Icons.Rounded.Close, "Cancel") }
                 Text(if (existing == null) "New event" else "Edit event", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 Button(::save, enabled = !saving, modifier = Modifier.padding(end = 8.dp)) { Text(if (saving) "Saving…" else "Save") }
@@ -548,17 +602,19 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = { Text("Title") }, singleLine = true,
+            if (k != null) ShellInput(k, "title", title, { title = it })
+            else OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = { Text("Title") }, singleLine = true,
                 textStyle = MaterialTheme.typography.titleLarge, shape = RoundedCornerShape(14.dp))
             err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { allDay = !allDay }, verticalAlignment = Alignment.CenterVertically) {
+            if (k != null) Toggle(k, "all day", allDay, Modifier.padding(top = 8.dp)) { allDay = it }
+            else Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { allDay = !allDay }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("All day", Modifier.weight(1f).padding(start = 12.dp))
                 Switch(allDay, { allDay = it })
             }
             val fmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())
             @Composable fun WhenRow(label: String, d: LocalDate, t: LocalTime, setD: (LocalDate) -> Unit, setT: (LocalTime) -> Unit) {
-                Row(Modifier.fillMaxWidth().padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = if (k == null) 36.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton({ pickDate(d, setD) }, Modifier.weight(1f)) { Text(fmt.format(d), Modifier.fillMaxWidth()) }
                     if (!allDay) TextButton({ pickTime(t, setT) }) {
@@ -574,20 +630,29 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
                 sTime = t; val ne = sDate.atTime(t).plusMinutes(mins); eDate = ne.toLocalDate(); eTime = ne.toLocalTime()
             })
             WhenRow("Ends", eDate, eTime, { eDate = it }, { eTime = it })
-            Box(Modifier.padding(start = 36.dp)) {
-                TextButton({ repeatMenu = true }) {
+            Box(Modifier.padding(start = if (k == null) 36.dp else 0.dp)) {
+                val repeat = REPEATS.first { it.first == freq }.second
+                if (k != null) ShellAction(k, "repeat: ${repeat.lowercase()}", { repeatMenu = true })
+                else TextButton({ repeatMenu = true }) {
                     Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text(REPEATS.first { it.first == freq }.second)
+                    Text(repeat)
                 }
-                DropdownMenu(repeatMenu, { repeatMenu = false }) {
-                    REPEATS.forEach { (k, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { freq = k; repeatMenu = false }) }
+                `in`.devh.mail.ui.design.DevmailMenu(repeatMenu, { repeatMenu = false }) {
+                    REPEATS.forEach { (value, l) -> `in`.devh.mail.ui.design.DevmailMenuItem(l) { freq = value; repeatMenu = false } }
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Field(Icons.Rounded.Place, location, { location = it }, "Location")
-            Field(Icons.Rounded.Link, url, { url = it }, "Link (a devh Calls link joins in the app)")
-            Field(Icons.Rounded.Notes, description, { description = it }, "Description", single = false)
-            Row(Modifier.fillMaxWidth().padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (k != null) {
+                ShellInput(k, "location", location, { location = it })
+                ShellInput(k, "link (a devh Calls link joins in the app)", url, { url = it })
+                ShellInput(k, "description", description, { description = it }, single = false)
+            } else {
+                Field(Icons.Rounded.Place, location, { location = it }, "Location")
+                Field(Icons.Rounded.Link, url, { url = it }, "Link (a devh Calls link joins in the app)")
+                Field(Icons.Rounded.Notes, description, { description = it }, "Description", single = false)
+            }
+            // Shell is black and white, so event colours would be six identical dots: the saved one is kept.
+            if (k == null) Row(Modifier.fillMaxWidth().padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 COLORS.forEach { (id, _) ->
                     Box(
                         Modifier.size(28.dp).clip(CircleShape).background(colorOf(id))
@@ -597,26 +662,33 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val email = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Done)
+            if (k != null) ShellInput(k, "add guests by email", guest, { guest = it }, keyboard = email, onDone = { addGuest(guest) })
+            else Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Group, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(guest, { guest = it }, Modifier.weight(1f).padding(start = 12.dp), placeholder = { Text("Add guests by email") }, singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardOptions = email,
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { addGuest(guest) }),
                     trailingIcon = { if (guest.isNotBlank()) IconButton({ addGuest(guest) }) { Icon(Icons.Rounded.Add, "Add") } })
             }
             val q = guest.trim().lowercase()
             if (q.isNotEmpty()) members.filter { m -> guests.none { it.first.equals(m.email, true) } && (m.email.lowercase().contains(q) || m.name.lowercase().contains(q)) }.take(5).forEach { m ->
-                ListItem(headlineContent = { Text(m.name) }, supportingContent = { Text(m.email) }, modifier = Modifier.padding(start = 24.dp).clickable { addGuest(m.email, m.name) })
+                if (k != null) DesignRow(k, "+ ${m.name}", { addGuest(m.email, m.name) }, detail = m.email)
+                else ListItem(headlineContent = { Text(m.name) }, supportingContent = { Text(m.email) }, modifier = Modifier.padding(start = 24.dp).clickable { addGuest(m.email, m.name) })
             }
-            FlowRow(Modifier.padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(start = if (k == null) 36.dp else 0.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 guests.forEach { g ->
-                    InputChip(selected = false, onClick = { guests.remove(g) }, label = { Text(g.second.ifBlank { g.first }) },
+                    if (k != null) DText("[${g.second.ifBlank { g.first }} ×]", 13.5f, k.fg, Modifier.press({ guests.remove(g) }, "Remove ${g.first}").padding(vertical = 8.dp), family = k.family)
+                    else InputChip(selected = false, onClick = { guests.remove(g) }, label = { Text(g.second.ifBlank { g.first }) },
                         trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(16.dp)) })
                 }
             }
-            if (guests.isNotEmpty() || existing?.guests?.isNotEmpty() == true) Row(Modifier.padding(start = 24.dp).clickable { notify = !notify }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(notify, { notify = it }); Text("Email invitations from my mailbox")
+            if (guests.isNotEmpty() || existing?.guests?.isNotEmpty() == true) {
+                if (k != null) Toggle(k, "Email invitations from my mailbox", notify) { notify = it }
+                else Row(Modifier.padding(start = 24.dp).clickable { notify = !notify }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(notify, { notify = it }); Text("Email invitations from my mailbox")
+                }
             }
             Spacer(Modifier.height(80.dp))
         }
@@ -644,21 +716,25 @@ private fun ReminderSheet(api: CalApi, onDismiss: () -> Unit, onSaved: (String) 
     var allDay by remember { mutableStateOf<Int?>(540) }
     var err by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { api.reminders() }.fold({ lead = it.first; allDay = it.second }, { err = it.message }) }
+    val k = rememberDK()
+    fun save() {
+        val l = lead ?: return
+        scope.launch { runCatching { api.setReminders(l, allDay) }.fold({ onSaved("Reminders saved") }, { err = it.message ?: "Couldn't save" }) }
+    }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (k == null) 20.dp else 0.dp).padding(bottom = 24.dp)) {
             Text("Reminders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text("Sent as notifications to all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Events", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             if (lead == null && err == null) CircularProgressIndicator(Modifier.padding(8.dp))
             LEAD_OPTIONS.forEach { (m, label) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { lead = m }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (k != null) DesignRow(k, label, { lead = m }, selected = lead == m)
+                else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { lead = m }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(lead == m, { lead = m }); Text(label)
                 }
             }
             Text("All-day events", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-            Row(Modifier.fillMaxWidth().clickable { allDay = if (allDay == null) 540 else null }, verticalAlignment = Alignment.CenterVertically) {
-                Text("Remind me on the day", Modifier.weight(1f)); Switch(allDay != null, { allDay = if (it) 540 else null })
-            }
+            Toggle(k, "Remind me on the day", allDay != null) { allDay = if (it) 540 else null }
             allDay?.let { at ->
                 TextButton({
                     TimePickerDialog(context, { _, h, m -> allDay = h * 60 + m }, at / 60, at % 60, AndroidDateFormat.is24HourFormat(context)).show()
@@ -667,10 +743,8 @@ private fun ReminderSheet(api: CalApi, onDismiss: () -> Unit, onSaved: (String) 
                 }
             }
             err?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-            Button({
-                val l = lead ?: return@Button
-                scope.launch { runCatching { api.setReminders(l, allDay) }.fold({ onSaved("Reminders saved") }, { err = it.message ?: "Couldn't save" }) }
-            }, enabled = lead != null, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) { Text("Save") }
+            if (k != null) DesignButton(k, "save", ::save, Modifier.fillMaxWidth().padding(top = 16.dp), enabled = lead != null)
+            else Button(::save, enabled = lead != null, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) { Text("Save") }
             Spacer(Modifier.navigationBarsPadding())
         }
     }

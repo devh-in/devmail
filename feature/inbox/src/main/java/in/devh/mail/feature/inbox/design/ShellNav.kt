@@ -44,7 +44,7 @@ internal fun ShellFrame(
     Column(Modifier.fillMaxSize().background(t.bg)) {
         Box(Modifier.weight(1f).then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) { page() }
         if (showBar) Row(
-            Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().bTop(1.dp, t.line).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             bar.ifEmpty { listOf("mail") }.forEach { key ->

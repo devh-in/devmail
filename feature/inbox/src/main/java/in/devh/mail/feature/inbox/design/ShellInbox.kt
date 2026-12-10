@@ -107,12 +107,12 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                 item { EmptyOrError(t, model.copy(threads = shown), mono) }
             }
         }
-        Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DText("›", 15f, t.acc, weight = 800, family = mono)
                 Box(Modifier.weight(1f)) {
-                    if (model.query.isEmpty()) DText("search, or : for commands", 15f, t.ink.copy(alpha = 0.55f), family = mono)
+                    if (model.query.isEmpty()) DText("search or :command", 15f, t.ink.copy(alpha = 0.55f), family = mono, maxLines = 1)
                     BasicTextField(
                         value = model.query, onValueChange = actions.onQuery, singleLine = true,
                         textStyle = TextStyle(color = t.ink, fontFamily = mono, fontSize = 15.sp),
@@ -143,11 +143,9 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search or command" }
                     )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShellKey(":c compose", Modifier.weight(1f), t, onClick = actions.onCompose)
-                Box(Modifier.weight(1f)) {
-                    ShellKey(":f folders", Modifier.fillMaxWidth(), t) { folders = true }
+                ShellKey(":c", Modifier.width(44.dp).semantics { contentDescription = "Compose" }, t, onClick = actions.onCompose)
+                Box {
+                    ShellKey(":f", Modifier.width(44.dp).semantics { contentDescription = "Folders" }, t) { folders = true }
                     FolderMenu(folders, { folders = false }, model, actions, listOf("settings" to actions.onSettings))
                 }
             }
