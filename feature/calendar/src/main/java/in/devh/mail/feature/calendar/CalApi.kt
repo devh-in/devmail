@@ -90,7 +90,7 @@ class CalApi(val session: DevhSession) {
     }
 
     suspend fun events(from: Instant, to: Instant): List<Occ> =
-        JSONArray(call("GET", "/api/events?from=${enc(from.toString())}&to=${enc(to.toString())}")).objects().map(::occOf)
+        JSONArray(session.keep("cal" + "/api/events?from=${enc(from.toString())}&to=${enc(to.toString())}") { call("GET", "/api/events?from=${enc(from.toString())}&to=${enc(to.toString())}") }).objects().map(::occOf)
 
     suspend fun event(id: String): Occ = occOf(JSONObject(call("GET", "/api/events/$id")))
 

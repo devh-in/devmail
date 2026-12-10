@@ -87,6 +87,7 @@ class AuthManager(
         val target = allAccounts.find { it.id == accountId } ?: return
         try { pushNotificationManager.unregisterForPushNotifications(target) } catch (e: Exception) { android.util.Log.w(TAG, "push unregister failed during removeAccount for ${target.id}", e) }
         accountManager.removeAccount(accountId)
+        dropLists(accountId)
         try { NotificationChannelManager.deleteChannel(context, target.id) } catch (e: Exception) { android.util.Log.w(TAG, "notification channel delete failed during removeAccount for ${target.id}", e) }
         try {
             database.emailDao().clearForAccount(accountId)
@@ -116,6 +117,7 @@ class AuthManager(
             android.util.Log.w("AuthManager", "push unregister failed during signOut for ${active.id}", e)
         }
         accountManager.removeAccount(active.id)
+        dropLists(active.id)
         try { NotificationChannelManager.deleteChannel(context, active.id) } catch (e: Exception) {
             android.util.Log.w(TAG, "notification channel delete failed during signOut for ${active.id}", e)
         }
@@ -145,8 +147,11 @@ class AuthManager(
             }
         }
         accountManager.clearAll()
+        dropLists("")
         _isSignedIn.value = false
         _userProfile = null
     }
+    /** The devh screens keep their last lists on disk, per account ("" is every account). */
+    private fun dropLists(accountId: String) { java.io.File(context.cacheDir, "lists/$accountId").deleteRecursively() }
     fun isUserSignedIn(): Boolean = _isSignedIn.value
 }

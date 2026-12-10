@@ -98,9 +98,9 @@ class FormsApi(val session: DevhSession) {
         }
     }
 
-    suspend fun forms(): List<FormSummary> = JSONArray(call("GET", "/api/forms")).objects().map(::summaryOf)
+    suspend fun forms(): List<FormSummary> = JSONArray(session.keep("forms" + "/api/forms") { call("GET", "/api/forms") }).objects().map(::summaryOf)
 
-    suspend fun folders(): List<Folder> = JSONArray(call("GET", "/api/folders")).objects().map { Folder(it.optString("id"), it.optString("name")) }
+    suspend fun folders(): List<Folder> = JSONArray(session.keep("forms" + "/api/folders") { call("GET", "/api/folders") }).objects().map { Folder(it.optString("id"), it.optString("name")) }
 
     suspend fun form(id: String): FormDetail = detailOf(JSONObject(call("GET", "/api/forms/$id")))
 

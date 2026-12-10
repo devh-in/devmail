@@ -97,12 +97,12 @@ class CallsApi(val session: DevhSession) {
             }
         }
 
-    suspend fun rooms(): List<RoomSummary> = JSONArray(call("GET", "/api/rooms")).objects().map(::summary)
+    suspend fun rooms(): List<RoomSummary> = JSONArray(session.keep("calls" + "/api/rooms") { call("GET", "/api/rooms") }).objects().map(::summary)
 
     suspend fun createRoom(title: String, description: String = "", access: String = "invited"): RoomSummary =
         summary(JSONObject(call("POST", "/api/rooms", JSONObject().put("title", title).put("description", description).put("access", access))))
 
-    suspend fun room(id: String): RoomDetail = detail(JSONObject(call("GET", "/api/rooms/${enc(id)}")))
+    suspend fun room(id: String): RoomDetail = detail(JSONObject(session.keep("calls" + "/api/rooms/${enc(id)}") { call("GET", "/api/rooms/${enc(id)}") }))
 
     suspend fun updateRoom(id: String, title: String? = null, description: String? = null, access: String? = null) {
         val b = JSONObject()

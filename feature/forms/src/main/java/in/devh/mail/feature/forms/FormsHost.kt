@@ -116,6 +116,10 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
 
     LaunchedEffect(reload) {
         err = null
+        if (forms == null) {
+            api.session.cached { api.forms() }?.let { forms = it }
+            api.session.cached { api.folders() }?.let { folders = it }
+        }
         runCatching { api.forms() }.fold({ forms = it; lastResponse.clear() }, { err = it.message ?: "Couldn't load your forms" })
         runCatching { api.folders() }.onSuccess { folders = it }
         refreshing = false

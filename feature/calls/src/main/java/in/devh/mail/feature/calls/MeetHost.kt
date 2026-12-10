@@ -107,8 +107,9 @@ private fun MeetHostContent(accountKey: String, credentials: DevhCredentials, st
     val inPip by CallManager.inPip.collectAsState()
 
     LaunchedEffect(session, reload) {
-        authError = null; user = null
-        runCatching { session.me() }.fold({ user = it }, { authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
+        authError = null; user = session.cachedUser
+        // Offline with a saved sign-in: stay on what we have rather than showing a sign-in error.
+        runCatching { session.me() }.fold({ user = it }, { if (user == null || it is DevhAuthException) authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
     }
 
     // Join links opened from mail or the browser.
@@ -208,6 +209,7 @@ private fun MeetHome(api: CallsApi, reloadKey: Int, onOpenRoom: (RoomSummary) ->
     var loadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(reloadKey) {
+        if (rooms == null) api.session.cached { api.rooms() }?.let { rooms = it }
         while (true) {
             runCatching { api.rooms() }.fold({ rooms = it; loadError = null }, { loadError = it.message })
             kotlinx.coroutines.delay(15_000)
@@ -455,6 +457,7 @@ private fun DesignMeetHomeHost(
     var loadError by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
+        if (rooms == null) api.session.cached { api.rooms() }?.let { rooms = it }
         while (true) {
             runCatching { api.rooms() }.fold({ rooms = it; loadError = null }, { loadError = it.message })
             kotlinx.coroutines.delay(15_000)

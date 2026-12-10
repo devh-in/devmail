@@ -57,6 +57,12 @@ class DevhSession private constructor(
     private val prefs get() = TokenStore.get(context)
     private fun k(name: String) = "$accountKey.$name"
 
+    private val lists = ListCache(java.io.File(context.cacheDir, "lists/$accountKey"))
+    /** Keeps a list request's answer for next time (per org). */
+    suspend fun keep(key: String, fetch: suspend () -> String): String = lists.keep("$activeOrg|$key", fetch)
+    /** The same request's last answer, without the network; null when there is none. */
+    suspend fun <T> cached(block: suspend () -> T): T? = lists.cached(block)
+
     val activeOrg: String? get() = prefs.getString(k("org"), null)
     fun setActiveOrg(id: String?) { prefs.edit().apply { if (id == null) remove(k("org")) else putString(k("org"), id) }.apply() }
 
@@ -159,6 +165,7 @@ class DevhSession private constructor(
     }
 
     private fun clearLocal() {
+        lists.clear()
         prefs.edit().remove(k("access")).remove(k("refresh")).remove(k("exp")).remove(k("user")).apply()
     }
 

@@ -103,7 +103,7 @@ class DocsApi(val session: DevhSession) {
     private fun <T> JSONArray.map(f: (JSONObject) -> T) = (0 until length()).mapNotNull { optJSONObject(it) }.map(f)
 
     suspend fun pages(): Pages {
-        val j = JSONObject(call("GET", "/api/docs"))
+        val j = JSONObject(session.keep("docs" + "/api/docs") { call("GET", "/api/docs") })
         return Pages(j.optJSONArray("pages")?.map(::page).orEmpty(), j.optJSONArray("linked")?.map(::page).orEmpty())
     }
 
@@ -144,7 +144,7 @@ class DocsApi(val session: DevhSession) {
     suspend fun restore(id: String) { call("POST", "/api/docs/${enc(id)}/restore") }
 
     suspend fun trashList(): List<TrashItem> =
-        JSONArray(call("GET", "/api/trash")).map { TrashItem(it.getString("id"), it.optString("title"), it.optString("icon"), it.optString("trashed")) }
+        JSONArray(session.keep("docs" + "/api/trash") { call("GET", "/api/trash") }).map { TrashItem(it.getString("id"), it.optString("title"), it.optString("icon"), it.optString("trashed")) }
 
     suspend fun access(id: String): AccessInfo {
         val j = JSONObject(call("GET", "/api/docs/${enc(id)}/access"))

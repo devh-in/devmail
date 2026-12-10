@@ -43,7 +43,10 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
     fun <T> run(block: suspend () -> T, ok: (T) -> Unit = {}) {
         scope.launch { runCatching { block() }.fold({ error = null; ok(it) }, { error = it.message }) }
     }
-    LaunchedEffect(roomId) { run({ api.room(roomId) }) { room = it } }
+    LaunchedEffect(roomId) {
+        api.session.cached { api.room(roomId) }?.let { room = it }
+        run({ api.room(roomId) }) { room = it }
+    }
 
     val r = room
     val isHost = r?.summary?.role == "owner" || r?.summary?.role == "host"

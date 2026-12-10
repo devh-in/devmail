@@ -98,10 +98,12 @@ class ChatApi(val session: DevhSession) {
         }
     }
 
-    suspend fun convs(): List<Conv> = JSONArray(call("GET", "/api/convs")).objects().map(::convOf)
+    suspend fun convs(): List<Conv> = JSONArray(session.keep("chat" + "/api/convs") { call("GET", "/api/convs") }).objects().map(::convOf)
     suspend fun conv(id: String): Conv = convOf(JSONObject(call("GET", "/api/convs/$id")))
     suspend fun messages(id: String, before: Long? = null, limit: Int = 50): Pair<List<Msg>, Boolean> {
-        val o = JSONObject(call("GET", "/api/convs/$id/messages?limit=$limit" + (before?.let { "&before=$it" } ?: "")))
+        val path = "/api/convs/$id/messages?limit=$limit" + (before?.let { "&before=$it" } ?: "")
+        // Only the newest page is kept for next time.
+        val o = JSONObject(if (before == null) session.keep("chat$path") { call("GET", path) } else call("GET", path))
         return o.optJSONArray("messages").objects().map(::msgOf) to o.optBoolean("more")
     }
     suspend fun send(id: String, body: String, replyTo: Long?): Msg =

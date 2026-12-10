@@ -215,7 +215,7 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
         if (searching) {
             if (query.isBlank()) { listing = Listing(null, "owner", emptyList(), emptyList()); return@LaunchedEffect }
             delay(300)
-        }
+        } else if (listing == null) api.session.cached { api.list(folderId, tab.view) }?.let { listing = it }
         runCatching {
             if (searching) api.list(null, "search", query.trim()) else api.list(folderId, tab.view)
         }.fold({ l ->

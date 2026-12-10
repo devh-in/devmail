@@ -79,6 +79,7 @@ class ChatStore private constructor(val api: ChatApi) {
     }
 
     suspend fun refresh() {
+        if (_convs.value == null) api.session.cached { api.convs() }?.let { if (_convs.value == null) setConvs(it) }
         if (me.isEmpty()) me = runCatching { api.session.me().sub }.getOrDefault("")
         runCatching { api.convs() }.fold({ setConvs(it); error.value = null }, { error.value = it.message })
     }
@@ -200,10 +201,20 @@ class ChatStore private constructor(val api: ChatApi) {
 
     // ── actions ──
 
+    /** Chats showing messages from disk: the next answer replaces them (merging could leave a gap). */
+    private val stale = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     suspend fun load(conv: String) {
+        if (_messages.value[conv] == null) api.session.cached { api.messages(conv) }?.let { (list, more) ->
+            if (_messages.value[conv] == null) {
+                stale += conv
+                _messages.update { it + (conv to list.sortedBy { m -> m.id }) }
+                _more.update { it + (conv to more) }
+            }
+        }
         runCatching { api.messages(conv) }.onSuccess { (list, more) ->
             // Keep older pages already loaded.
-            val had = _messages.value[conv].orEmpty()
+            val had = if (stale.remove(conv)) emptyList() else _messages.value[conv].orEmpty()
             val oldest = list.minOfOrNull { it.id } ?: Long.MAX_VALUE
             val older = if (had.any { it.id >= oldest }) had.filter { it.id < oldest } else emptyList()
             _messages.update { it + (conv to (older + list).sortedBy { m -> m.id }) }

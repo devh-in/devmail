@@ -45,8 +45,9 @@ private fun DocsHostContent(accountKey: String, credentials: DevhCredentials, st
     var admin by remember { mutableStateOf(false) }
 
     LaunchedEffect(session, reload) {
-        authError = null; ready = false
-        runCatching { session.me() }.fold({ ready = true; isAdmin = it.kind != "user" }, { authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
+        val known = session.cachedUser
+        authError = null; ready = known != null; isAdmin = known != null && known.kind != "user"
+        runCatching { session.me() }.fold({ ready = true; isAdmin = it.kind != "user" }, { if (!ready || it is DevhAuthException) authError = (it as? DevhAuthException)?.message ?: it.message ?: "Couldn't sign in" })
     }
 
     val id = open
@@ -89,6 +90,10 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
     var tick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(tick) {
+        if (pages == null) {
+            api.session.cached { api.pages() }?.let { pages = it }
+            api.session.cached { api.trashList() }?.let { trash = it }
+        }
         runCatching { api.pages() }.fold({ pages = it; error = null }, { error = it.message })
         runCatching { api.trashList() }.onSuccess { trash = it }
     }

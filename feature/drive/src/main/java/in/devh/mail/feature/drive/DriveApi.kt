@@ -108,7 +108,7 @@ class DriveApi(val session: DevhSession) {
     /** A folder's contents (`parent`), or a view: mine, shared, recent, trash, search (with [q]). */
     suspend fun list(parent: String?, view: String = "mine", q: String? = null): Listing {
         val path = if (parent != null) "/api/nodes?parent=${enc(parent)}" else "/api/nodes?view=${enc(view)}" + (q?.let { "&q=${enc(it)}" } ?: "")
-        val o = JSONObject(call("GET", path))
+        val o = JSONObject(if (q == null) session.keep("drive$path") { call("GET", path) } else call("GET", path))
         return Listing(
             folder = o.optJSONObject("folder")?.let(::nodeOf), role = o.optString("role", "owner"),
             path = o.optJSONArray("path").objects().map { Crumb(it.optString("id"), it.optString("name")) },

@@ -143,8 +143,14 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
 
     val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
     val gridStart = ym.atDay(1).let { d -> d.minusDays(((d.dayOfWeek.value - firstDow.value + 7) % 7).toLong()) }
+    var shownMonth by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(month, reload) {
         err = null
+        // A newly shown month starts from disk; a reload after a change must not flash the old events.
+        if (shownMonth != month) {
+            api.session.cached { api.events(gridStart.startInstant(), gridStart.plusDays(42).startInstant()) }?.let { events = it }
+            shownMonth = month
+        }
         runCatching { api.events(gridStart.startInstant(), gridStart.plusDays(42).startInstant()) }
             .fold({ events = it }, { err = it.message ?: "Couldn't load the calendar" })
     }
