@@ -75,7 +75,7 @@ class ChatStore private constructor(val api: ChatApi) {
 
     @Synchronized fun release() {
         users--
-        if (users <= 0) { users = 0; ws?.close(1000, null); ws = null; _connected.value = false }
+        if (users <= 0) { users = 0; ws?.close(1000, null); ws = null; offline() }
     }
 
     suspend fun refresh() {
@@ -92,7 +92,7 @@ class ChatStore private constructor(val api: ChatApi) {
     @Synchronized private fun foreground(on: Boolean) {
         if (users <= 0) return
         if (on) { connect(); scope.launch { refresh() } }
-        else { ws?.close(1000, null); ws = null; _connected.value = false }
+        else { ws?.close(1000, null); ws = null; offline() }
     }
 
     private fun connect() {
@@ -119,9 +119,11 @@ class ChatStore private constructor(val api: ChatApi) {
 
     private fun dropped(s: WebSocket) {
         if (ws !== s) return
-        ws = null; _connected.value = false
+        ws = null; offline()
         later()
     }
+
+    private fun offline() { _connected.value = false; _online.value = emptySet() }
 
     private fun later() {
         if (users <= 0) return

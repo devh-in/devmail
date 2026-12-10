@@ -476,7 +476,9 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     val c = conv
     val title = c?.title(me) ?: "Chat"
     val who = (typing[convId] ?: emptyMap()).filterKeys { it != me }.values.filter { it.until > System.currentTimeMillis() }
+    val connected by store.connected.collectAsState()
     val sub = when {
+        !connected -> "connecting…"
         who.isNotEmpty() -> if (c?.kind == "dm") "typing…" else "${who.joinToString(", ") { it.name.substringBefore(' ') }} typing…"
         c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else c.other(me)?.email.orEmpty()
         c != null -> c.members.joinToString(", ") { if (it.sub == me) "You" else it.name.substringBefore(' ') }
@@ -500,7 +502,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             }
         }
         DesignedConversation(
-            pal, c, title, sub, who.isNotEmpty() || sub == "Online", msgs, more[convId] == true, me, online, readUp, inThisCall, liveCall, list,
+            pal, c, title, sub, connected && (who.isNotEmpty() || sub == "Online"), msgs, more[convId] == true, me, online, readUp, inThisCall, liveCall, list,
             text, { text = it; if (it.isNotBlank()) store.typing(convId) }, replyTo, editing, { replyTo = null; if (editing != null) { editing = null; text = "" } }, err, sending, ::send,
             onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
             onJoin = { cb -> joinCall(cb, account, convId, me) },
@@ -526,7 +528,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 if (c != null) Avatar(c, me, online, 40)
                 Column(Modifier.weight(1f).clickable(enabled = c != null) { info = true }.padding(start = 10.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = if (who.isNotEmpty() || sub == "Online") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = if (connected && (who.isNotEmpty() || sub == "Online")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (c?.kind != "thread") {
                     IconButton({ onCall(false) }, enabled = !inThisCall) { Icon(Icons.Rounded.Call, "Voice call") }

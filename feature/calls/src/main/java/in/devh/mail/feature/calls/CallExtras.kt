@@ -1,5 +1,10 @@
 package `in`.devh.mail.feature.calls
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -94,30 +99,39 @@ private fun CallStarter() {
     val req by CallManager.requests.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<JoinRequest?>(null) }
+    var joining by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
     fun go(r: JoinRequest) {
-        scope.launch {
-            val session = CallManager.sessions?.of(r.account)
-            if (session == null) { error = "Sign in to devh to join calls"; return@launch }
-            val api = CallsApi(session)
-            runCatching {
-                var code = r.code
-                var title = r.title
-                if (r.chatConv != null) {
-                    val out = ChatCalls.place(session, r.chatConv, r.video)
-                    code = out
+        joining?.cancel()
+        joining = scope.launch {
+            try {
+                withTimeout(30_000) {
+                    val session = CallManager.sessions?.of(r.account)
+                    if (session == null) { error = "Sign in to devh to join calls"; return@withTimeout }
+                    val api = CallsApi(session)
+                    var code = r.code
+                    var title = r.title
+                    if (r.chatConv != null) code = ChatCalls.place(session, r.chatConv, r.video)
+                    r.ring?.let { runCatching { api.answerRing(it, true) } }
+                    val info = api.joinInfo(code)
+                    ensureActive() // cancelled while a request was in flight
+                    if (title.isBlank()) title = info.title
+                    val media = LocalMedia(context.applicationContext)
+                    val client = CallClient(
+                        context.applicationContext, api, media, info.code, title = title, roomId = info.roomId,
+                        isDirect = info.kind == "direct", chatConv = info.chat ?: r.chatConv, peerName = info.peerName,
+                    )
+                    CallManager.begin(context.applicationContext, client, micOn = has(context, Manifest.permission.RECORD_AUDIO), camOn = r.video && has(context, Manifest.permission.CAMERA))
                 }
-                r.ring?.let { runCatching { api.answerRing(it, true) } }
-                val info = api.joinInfo(code)
-                if (title.isBlank()) title = info.title
-                val media = LocalMedia(context.applicationContext)
-                val client = CallClient(
-                    context.applicationContext, api, media, info.code, title = title, roomId = info.roomId,
-                    isDirect = info.kind == "direct", chatConv = info.chat ?: r.chatConv, peerName = info.peerName,
-                )
-                CallManager.begin(context.applicationContext, client, micOn = has(context, Manifest.permission.RECORD_AUDIO), camOn = r.video && has(context, Manifest.permission.CAMERA))
-            }.onFailure { error = it.message ?: "Couldn't join the call" }
+            } catch (e: TimeoutCancellationException) {
+                error = "The call didn't connect. Check your connection and try again."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "Couldn't join the call"
+            }
+            joining = null
         }
     }
 
@@ -134,6 +148,12 @@ private fun CallStarter() {
             if (android.os.Build.VERSION.SDK_INT >= 31 && !has(context, Manifest.permission.BLUETOOTH_CONNECT)) add(Manifest.permission.BLUETOOTH_CONNECT)
         }
         if (need.isEmpty()) go(r) else { pending = r; perms.launch(need.toTypedArray()) }
+    }
+    joining?.let { job ->
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
+            onDismissRequest = {}, title = { Text("Joining call…") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+            confirmButton = { TextButton({ job.cancel(); joining = null }) { Text("Cancel") } }
+        )
     }
     error?.let {
         `in`.devh.mail.ui.design.DevmailAlertDialog(

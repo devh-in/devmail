@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
         val P = `in`.devh.mail.push.IncomingCalls
         val calls = `in`.devh.mail.feature.calls.CallManager
         i?.getStringExtra(P.EXTRA_TAG)?.let { `in`.devh.mail.push.PushNotifications.dismiss(this, it) }
+        // Reopening from recents redelivers the old intent: don't answer or place that call again.
+        if (i != null && i.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (i?.action) {
             P.ACTION_ANSWER -> {
                 val code = i.getStringExtra(P.EXTRA_CODE) ?: return

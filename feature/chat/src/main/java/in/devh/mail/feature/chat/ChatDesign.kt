@@ -58,7 +58,7 @@ internal fun DAvatar(p: Pal, c: Conv, me: String, online: Set<String>, size: Int
             }
             else Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, Modifier.size((size * .46f).dp), tint = if (shell) p.action else p.onTag)
         }
-        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(p.bg).padding(2.dp).clip(CircleShape).background(p.fg))
+        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(shape).background(p.bg).padding(2.dp).clip(shape).background(p.fg))
     }
 }
 
@@ -134,6 +134,7 @@ internal fun DesignedConvList(
                         ChatRow(p, { onOpen(c.id) }, { DAvatar(p, c, me, online) }, {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Txt(p, c.title(me), if (shell) 14f else 16f, if (unread) 800 else 600, maxLines = 1, modifier = Modifier.weight(1f))
+                                if (shell && c.other(me)?.sub in online) DText("● online", 11f, p.fg, Modifier.padding(horizontal = 8.dp), weight = 800, family = p.family)
                                 Txt(p, whenShort(c.last?.created ?: c.lastAt), 12f, color = if (unread) p.action else p.dim)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +199,7 @@ internal fun DesignedConversation(
             if (c != null) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
             Column(Modifier.weight(1f).then(if (c != null) Modifier.press(onInfo, "Conversation info") else Modifier)) {
                 Txt(p, if (shell) "~/" + title.lowercase().replace(' ', '-') else title, if (shell) 16f else 17f, 800, maxLines = 1)
-                if (sub.isNotBlank()) Txt(p, sub, 12f, color = if (subLive) p.action else p.dim, maxLines = 1)
+                if (sub.isNotBlank()) Txt(p, if (shell && sub == "Online") "● online" else sub, 12f, if (subLive) 800 else 400, color = if (subLive) p.action else p.dim, maxLines = 1)
             }
             if (c?.kind != "thread") {
                 Action(p, "Call", { onCall(false) }, enabled = !inThisCall); Action(p, "Video", { onCall(true) }, enabled = !inThisCall)
