@@ -179,6 +179,15 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 DevmailTheme(theme.toConfig(settings.useSystemFont)) {
+                    // Status / nav bar icons follow the app's light or dark, not the system's.
+                    val lightBars = !`in`.devh.mail.ui.design.LocalDesignDark.current
+                    val view = androidx.compose.ui.platform.LocalView.current
+                    androidx.compose.runtime.SideEffect {
+                        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                            isAppearanceLightStatusBars = lightBars
+                            isAppearanceLightNavigationBars = lightBars
+                        }
+                    }
                     Box(modifier = Modifier.fillMaxSize()) {
                         NavGraph(
                             authManager = authManager,
