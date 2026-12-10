@@ -57,7 +57,6 @@ fun FormsHost(session: DevhSession, onBack: () -> Unit, initialFormId: String? =
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { FormsContent(session, onBack, initialFormId) }
 }
 
-private val GREEN = Color(0xFF16A34A)
 
 private fun relative(t: Instant?): String =
     t?.let { DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString() } ?: ""
@@ -124,8 +123,23 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
         return
     }
 
+    val sk = `in`.devh.mail.ui.design.rememberDK()
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+            if (sk != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    `in`.devh.mail.ui.design.ShellHeader(sk, "~/forms", onBack) {
+                        `in`.devh.mail.ui.design.ShellAction(sk, "/", { searching = !searching; if (!searching) query = "" }, strong = searching)
+                        `in`.devh.mail.ui.design.ShellAction(sk, "web", { openUrl(context, "$FORMS_BASE/forms") })
+                    }
+                    if (searching) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        `in`.devh.mail.ui.design.DText("/ ", 15f, sk.fg, weight = 800, family = sk.family)
+                        `in`.devh.mail.ui.design.DField(query, { query = it }, "search forms", sk.fg, sk.dim, sk.family, 15f, modifier = Modifier.weight(1f))
+                    }
+                }
+                return@Scaffold
+            }
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 if (searching) {
@@ -141,14 +155,12 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, label = { Text(f.label) }) }
-                if (folders.isNotEmpty()) {
-                    VerticalDivider(Modifier.height(32.dp).align(Alignment.CenterVertically))
-                    folders.forEach { fo ->
-                        FilterChip(folder == fo.id, { folder = if (folder == fo.id) null else fo.id }, label = { Text(fo.name) },
-                            leadingIcon = { Icon(Icons.Rounded.Folder, null, Modifier.size(16.dp)) })
-                    }
+            `in`.devh.mail.ui.design.DevhFilterTabs(StatusFilter.entries.map { it.label }, StatusFilter.entries.indexOf(filter), { filter = StatusFilter.entries[it] })
+            if (folders.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = if (sk != null) 20.dp else 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                folders.forEach { fo ->
+                    if (sk != null) `in`.devh.mail.ui.design.DesignChip(sk, fo.name.lowercase() + "/", folder == fo.id, { folder = if (folder == fo.id) null else fo.id })
+                    else FilterChip(folder == fo.id, { folder = if (folder == fo.id) null else fo.id }, label = { Text(fo.name) },
+                        leadingIcon = { Icon(Icons.Rounded.Folder, null, Modifier.size(16.dp)) })
                 }
             }
             val q = query.trim().lowercase()
@@ -165,7 +177,8 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
             PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize()) {
                 when {
                     err != null && forms == null -> Message(err!!, error = true) { reload++ }
-                    shown == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    shown == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxSize())
+                    forms!!.isEmpty() && sk != null -> `in`.devh.mail.ui.design.ShellComment(sk, "no forms yet. create them on the web; responses show up here")
                     forms!!.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Rounded.Assignment, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("No forms yet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
@@ -174,7 +187,7 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
                         TextButton({ openUrl(context, "$FORMS_BASE/forms") }) { Text("Open devh Forms") }
                     }
                     shown.isEmpty() -> Message("No forms match")
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 32.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = if (sk != null) PaddingValues(top = 6.dp, bottom = 32.dp) else PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 32.dp)) {
                         items(shown, key = { it.id }) { f ->
                             if (f.submissions > 0 && !lastResponse.containsKey(f.id)) LaunchedEffect(f.id) {
                                 runCatching { api.submissions(f.id, limit = 1).items.firstOrNull()?.created }.onSuccess { lastResponse[f.id] = it }
@@ -190,6 +203,10 @@ private fun FormsContent(session: DevhSession, onBack: () -> Unit, initialFormId
 
 @Composable
 private fun Message(text: String, error: Boolean = false, onRetry: (() -> Unit)? = null) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        if (error) `in`.devh.mail.ui.design.ShellError(k, text, onRetry) else `in`.devh.mail.ui.design.ShellComment(k, text.lowercase())
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, textAlign = TextAlign.Center, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         onRetry?.let { TextButton(it) { Text("Try again") } }
@@ -198,8 +215,12 @@ private fun Message(text: String, error: Boolean = false, onRetry: (() -> Unit)?
 
 @Composable
 private fun StatusPill(status: String) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        `in`.devh.mail.ui.design.DText(when (status) { "published" -> "[open]"; "closed" -> "[closed]"; else -> "[draft]" }, 12f, if (status == "published") k.fg else k.dim, weight = 800, family = k.family)
+        return
+    }
     val (label, color) = when (status) {
-        "published" -> "Open" to GREEN
+        "published" -> "Open" to `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.positive
         "closed" -> "Closed" to MaterialTheme.colorScheme.error
         else -> "Draft" to MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -209,6 +230,11 @@ private fun StatusPill(status: String) {
 
 @Composable
 private fun FormRow(f: FormSummary, last: Instant?, folderName: String?, onClick: () -> Unit) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        val meta = listOfNotNull("${f.submissions} resp", last?.let { "last ${relative(it)}" }, folderName?.let { it.lowercase() + "/" }, f.role?.takeIf { it != "owner" }?.let { "shared" }).joinToString("  ")
+        `in`.devh.mail.ui.design.ShellLine(k, when { f.isOpen -> "+"; f.isDraft -> "~"; else -> "x" }, f.title, meta, onClick, bold = f.isOpen) { StatusPill(f.status) }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp),
@@ -279,9 +305,44 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
     }
 
     val s = form?.summary
+    val sk = `in`.devh.mail.ui.design.rememberDK()
     Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snack) { `in`.devh.mail.ui.design.DevmailSnackbar(it) } },
         topBar = {
+            if (sk != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    `in`.devh.mail.ui.design.ShellHeader(sk, "~/forms/" + (s?.slug ?: "…").lowercase(), onBack) {
+                        if (s != null) {
+                            `in`.devh.mail.ui.design.ShellAction(sk, "share", { shareText(context, s.title, s.link) })
+                            Box {
+                                `in`.devh.mail.ui.design.ShellAction(sk, "⋮", { menu = true })
+                                `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
+                                    `in`.devh.mail.ui.design.DevmailMenuItem("Copy link") { menu = false; copyText(context, s.title, s.link) }
+                                    `in`.devh.mail.ui.design.DevmailMenuItem("Open form") { menu = false; openUrl(context, s.link) }
+                                    if (!exporting && s.submissions > 0) `in`.devh.mail.ui.design.DevmailMenuItem("Export CSV") { menu = false; export() }
+                                    `in`.devh.mail.ui.design.DevmailMenuItem("Edit on web") { menu = false; openUrl(context, "$FORMS_BASE/forms/$id/edit") }
+                                    `in`.devh.mail.ui.design.DevmailMenuItem("Refresh") { menu = false; reload++ }
+                                }
+                            }
+                        }
+                    }
+                    if (s != null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                `in`.devh.mail.ui.design.DText(s.title, 15f, sk.fg, weight = 800, family = sk.family, maxLines = 1)
+                                `in`.devh.mail.ui.design.DText("${s.submissions} responses  " + s.link.removePrefix("https://"), 12.5f, sk.dim, family = sk.family, maxLines = 1)
+                            }
+                            when {
+                                s.isDraft -> `in`.devh.mail.ui.design.ShellAction(sk, "publish on web", { openUrl(context, "$FORMS_BASE/forms/$id/edit") }, strong = true)
+                                else -> `in`.devh.mail.ui.design.ShellAction(sk, if (s.isOpen) "x accepting" else "  closed", { confirmToggle = true }, strong = s.isOpen, enabled = s.canChange && !toggling)
+                            }
+                        }
+                        `in`.devh.mail.ui.design.DevhTabs(listOf("responses", "summary"), tab, { tab = it })
+                    }
+                }
+                return@Scaffold
+            }
             Column(Modifier.statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -324,10 +385,7 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
                             }
                         }
                     }
-                    TabRow(tab, containerColor = Color.Transparent, modifier = Modifier.padding(top = 8.dp)) {
-                        Tab(tab == 0, { tab = 0 }, text = { Text("Responses") })
-                        Tab(tab == 1, { tab = 1 }, text = { Text("Summary") })
-                    }
+                    `in`.devh.mail.ui.design.DevhTabs(listOf("Responses", "Summary"), tab, { tab = it }, Modifier.padding(top = 8.dp))
                 }
             }
         },
@@ -336,7 +394,7 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
             val f = form
             when {
                 f == null && err != null -> Message(err!!, error = true) { reload++ }
-                f == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                f == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxSize())
                 tab == 0 -> Responses(api, f, reload)
                 else -> Summary(api, f, reload)
             }
@@ -345,7 +403,7 @@ private fun FormScreen(api: FormsApi, id: String, onBack: () -> Unit) {
 
     if (confirmToggle && s != null) {
         val open = !s.isOpen
-        AlertDialog(
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { confirmToggle = false },
             title = { Text(if (open) "Open the form?" else "Close the form?") },
             text = { Text(if (open) "People with the link can send responses again." else "People with the link will see that the form is closed. You keep all responses.") },
@@ -429,11 +487,13 @@ private fun Responses(api: FormsApi, f: FormDetail, reload: Int) {
 
     when {
         !loaded && err != null -> Message(err!!, error = true) { retry++ }
-        !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        !loaded -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxSize())
         items.isEmpty() -> Message(if (f.summary.isOpen) "No responses yet. Share the link to collect some." else "No responses yet")
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             items(items, key = { it.id }) { r ->
                 val (title, rest) = previewOf(f, r)
+                val rk = `in`.devh.mail.ui.design.rememberDK()
+                if (rk != null) { `in`.devh.mail.ui.design.ShellLine(rk, ">", title, listOf(relative(r.created), if (r.edited) "edited" else "", rest).filter { it.isNotBlank() }.joinToString("  "), { open = r }); return@items }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer).clickable { open = r }.padding(14.dp),
@@ -520,7 +580,7 @@ private fun Summary(api: FormsApi, f: FormDetail, reload: Int) {
     val d = data
     when {
         d == null && err != null -> Message(err!!, error = true) { retry++ }
-        d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        d == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxSize())
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

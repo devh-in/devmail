@@ -29,7 +29,6 @@ import java.util.Date
 
 // Chat in the Shell, Deck and Day designs. Everything reads colours, type and shapes from the same Pal the Docs screens use.
 
-private val ONLINE = Color(0xFF2FB463)
 private fun Pal.shell() = k?.style == DesignStyle.SHELL
 private fun Pal.field() = if (k == null) fg.copy(alpha = .08f) else line
 private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
@@ -50,7 +49,7 @@ internal fun DAvatar(p: Pal, c: Conv, me: String, online: Set<String>, size: Int
             if (c.kind == "dm") DText(initials(c.title(me)), (size * .34f), if (shell) p.action else p.onTag, weight = 700, family = p.family)
             else Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, Modifier.size((size * .46f).dp), tint = if (shell) p.action else p.onTag)
         }
-        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(p.bg).padding(2.dp).clip(CircleShape).background(ONLINE))
+        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(p.bg).padding(2.dp).clip(CircleShape).background(p.fg))
     }
 }
 
@@ -92,7 +91,7 @@ internal fun DesignedConvList(
             DField(q, { q = it }, if (shell) "search chats" else "Search", p.fg, p.dim.copy(alpha = if (shell) .55f else 1f), p.family, 15f, modifier = Modifier.weight(1f), cursor = if (shell) p.action else p.fg)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(p, "Chats", tab == 0) { tab = 0 }; Chip(p, "Calls", tab == 1) { tab = 1 }
+            Chip(p, "chats", tab == 0) { tab = 0 }; Chip(p, "calls", tab == 1) { tab = 1 }
         }
         val list = convs
         if (list == null) {
@@ -192,9 +191,9 @@ internal fun DesignedConversation(
             }
         }
         if (shell) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
-        if (liveCall != null && !inThisCall) Row(Modifier.fillMaxWidth().background(ONLINE).press({ onCall(liveCall.video) }).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            DText(if (liveCall.state == "ringing" && liveCall.bySub != me) "${liveCall.byName.substringBefore(' ')} is calling" else "Call in progress", 14f, Color.White, Modifier.weight(1f), weight = 700, family = p.family)
-            DText("Join", 14f, Color.White, weight = 800, family = p.family)
+        if (liveCall != null && !inThisCall) Row(Modifier.fillMaxWidth().background(p.action).press({ onCall(liveCall.video) }).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText(if (liveCall.state == "ringing" && liveCall.bySub != me) "${liveCall.byName.substringBefore(' ')} is calling" else "Call in progress", 14f, p.onAction, Modifier.weight(1f), weight = 700, family = p.family)
+            DText("[ join ]", 14f, p.onAction, weight = 800, family = p.family)
         }
         // messages
         if (msgs == null) Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Txt(p, "loading…", 14f, dim = true) }
@@ -335,14 +334,14 @@ private fun CallCard(p: Pal, m: Msg, me: String, inCall: Boolean, onJoin: (CallB
     val mine = cb.bySub == me
     val missed = cb.state == "missed" && !mine
     val on = cb.state == "live" || cb.state == "ringing"
-    val accent = when { missed -> if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action; on -> ONLINE; else -> p.action }
+    val accent = when { missed -> if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action; on -> p.action; else -> p.action }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Row(
             Modifier.widthIn(min = 230.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, if (missed) accent else p.line) else Modifier.clip(p.card).background(p.surface)).padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(38.dp).clip(if (shell) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(accent), Alignment.Center) {
-                Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, Modifier.size(20.dp), tint = Color.White)
+                Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, Modifier.size(20.dp), tint = p.onAction)
             }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Txt(p, callText(cb, mine), 14f, 700)

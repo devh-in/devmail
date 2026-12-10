@@ -1,0 +1,74 @@
+package `in`.devh.mail.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+// Shared pieces for the Shell layouts of Calendar, Drive and Forms, in the voice of Shell mail and
+// chat: a `~/path` header, ruled log lines, `# comments`, `[actions]` and a `:command` bar.
+
+/** `‹ q  ~/drive/photos` with text actions on the right. [path] is shown as given (already lowercased). */
+@Composable
+fun ShellHeader(k: DK, path: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) DText("‹ q", 14f, k.fg, Modifier.press(onBack, "Back").padding(end = 14.dp, top = 12.dp, bottom = 12.dp), family = k.family)
+        DText(path, 20f, k.fg, Modifier.weight(1f), weight = 800, family = k.family, maxLines = 1)
+        trailing()
+    }
+}
+
+/** A text action in a Shell header or row: `[label]` bold when [strong], dim otherwise. */
+@Composable
+fun ShellAction(k: DK, label: String, onClick: () -> Unit, strong: Boolean = false, enabled: Boolean = true) {
+    DText(if (strong) "[$label]" else label, 13f, (if (strong) k.fg else k.dim).copy(alpha = if (enabled) 1f else .4f),
+        Modifier.then(if (enabled) Modifier.press(onClick, label) else Modifier).padding(horizontal = 8.dp, vertical = 10.dp),
+        weight = if (strong) 800 else 400, family = k.family)
+}
+
+/** One ruled log line: a fixed-width [mark], the [title] and a dim [meta] line, then [trailing]. */
+@Composable
+fun ShellLine(k: DK, mark: String, title: String, meta: String?, onClick: (() -> Unit)?, bold: Boolean = false, onLong: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().bTop(1.dp, k.t.line).then(if (onClick != null) Modifier.press(onClick, onLong = onLong) else Modifier).padding(start = 20.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        DText(mark, 13.5f, k.fg, Modifier.width(22.dp), weight = 800, family = k.family, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            DText(title, 13.5f, k.fg, weight = if (bold) 800 else 400, family = k.family, maxLines = 1)
+            if (!meta.isNullOrBlank()) DText(meta, 12.5f, k.dim, family = k.family, maxLines = 1)
+        }
+        trailing()
+    }
+}
+
+/** `# a comment`, dim: section labels, notes and empty states. */
+@Composable
+fun ShellComment(k: DK, text: String, modifier: Modifier = Modifier) {
+    DText("# $text", 12.5f, k.dim, modifier.padding(horizontal = 20.dp, vertical = 10.dp), weight = 700, family = k.family, lh = 1.4f)
+}
+
+/** `! error` and a retry. */
+@Composable
+fun ShellError(k: DK, text: String, onRetry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        DText("! $text", 13.5f, k.fg, weight = 800, family = k.family)
+        if (onRetry != null) ShellAction(k, "retry", onRetry, strong = true)
+    }
+}
+
+/** Full-width inverted command bar at the bottom: `:new event`. */
+@Composable
+fun ShellCommandBar(k: DK, label: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().background(k.action).press(onClick, label).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        DText(":$label", 13.5f, k.onAction, weight = 700, family = k.family)
+    }
+}
+
+/** A text meter: `[#######.......] 48%`. */
+fun shellMeter(frac: Float, width: Int = 16): String {
+    val n = (frac.coerceIn(0f, 1f) * width).toInt()
+    return "[" + "#".repeat(n) + ".".repeat(width - n) + "]"
+}

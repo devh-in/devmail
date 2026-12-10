@@ -40,11 +40,21 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-private val COLORS = listOf(
-    "" to ("Teal" to Color(0xFF0D9488)), "blue" to ("Blue" to Color(0xFF3B82F6)), "purple" to ("Purple" to Color(0xFF8B5CF6)),
-    "orange" to ("Orange" to Color(0xFFF97316)), "red" to ("Red" to Color(0xFFEF4444)), "gray" to ("Gray" to Color(0xFF9CA3AF)),
-)
-private fun colorOf(id: String) = (COLORS.firstOrNull { it.first == id } ?: COLORS[0]).second.second
+/** Event colours by stored id, drawn from the theme's roles (so they follow the seed / wallpaper; ink in Shell). */
+private val COLORS = listOf("" to "Default", "blue" to "Blue", "purple" to "Purple", "orange" to "Orange", "red" to "Red", "gray" to "Gray")
+@Composable
+private fun colorOf(id: String): Color {
+    val c = MaterialTheme.colorScheme
+    if (`in`.devh.mail.ui.design.isShell) return c.onSurface
+    return when (id) {
+        "blue" -> c.secondary
+        "purple" -> c.tertiary
+        "orange" -> c.onSecondaryContainer
+        "red" -> c.error
+        "gray" -> c.outline
+        else -> c.primary
+    }
+}
 private val REPEATS = listOf(null to "Doesn't repeat", "daily" to "Every day", "weekly" to "Every week", "monthly" to "Every month", "yearly" to "Every year")
 
 private val zone: ZoneId get() = ZoneId.systemDefault()
@@ -137,8 +147,17 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
         CalRoute.Month -> Unit
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
+    val sk = `in`.devh.mail.ui.design.rememberDK()
+    if (sk != null) ShellMonth(
+        sk, ym, gridStart, sel, events, err, snack, onBack,
+        onToday = { month = YearMonth.now().toString(); selected = LocalDate.now().toString() },
+        onMonth = { month = it.toString() },
+        onReminders = { settings = true },
+        onPick = { d -> selected = d.toString(); if (YearMonth.from(d) != ym) month = YearMonth.from(d).toString() },
+        onOpen = { open = it }, onNew = { route = CalRoute.Edit(null, sel) }, onRetry = { reload++ },
+    )
+    else Scaffold(
+        snackbarHost = { SnackbarHost(snack) { `in`.devh.mail.ui.design.DevmailSnackbar(it) } },
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -153,7 +172,7 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
             }
         },
         floatingActionButton = {
-            FloatingActionButton({ route = CalRoute.Edit(null, sel) }) { Icon(Icons.Rounded.Add, "New event") }
+            MediumFloatingActionButton({ route = CalRoute.Edit(null, sel) }) { Icon(Icons.Rounded.Add, "New event", Modifier.size(FloatingActionButtonDefaults.MediumIconSize)) }
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -173,7 +192,7 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
                     Text(err!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     TextButton({ reload++ }) { Text("Try again") }
                 }
-                day == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                day == null -> `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxWidth().padding(24.dp))
                 day.isEmpty() -> Text("Nothing planned", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp)) {
                     items(day, key = { it.id + it.start }) { e -> EventRow(e) { open = e } }
@@ -188,6 +207,78 @@ private fun CalendarContent(session: DevhSession, startEvent: String?, onBack: (
         Details(api, e, onDismiss = { open = null }, onOpenLink = onOpenLink,
             onEdit = { open = null; route = CalRoute.Edit(e, e.start.local().toLocalDate()) },
             onChanged = { msg -> open = null; reload++; scope.launch { snack.showSnackbar(msg) } })
+    }
+}
+
+/** Calendar in Shell: the month as `cal` prints it, the day as a log, `:new event` at the bottom. */
+@Composable
+private fun ShellMonth(
+    k: `in`.devh.mail.ui.design.DK, ym: YearMonth, gridStart: LocalDate, sel: LocalDate, events: List<Occ>?, err: String?, snack: SnackbarHostState,
+    onBack: () -> Unit, onToday: () -> Unit, onMonth: (YearMonth) -> Unit, onReminders: () -> Unit, onPick: (LocalDate) -> Unit,
+    onOpen: (Occ) -> Unit, onNew: () -> Unit, onRetry: () -> Unit,
+) {
+    val context = LocalContext.current
+    val f = k.family
+    val today = LocalDate.now()
+    Box(Modifier.fillMaxSize().background(k.t.bg)) {
+        Column(Modifier.fillMaxSize()) {
+            `in`.devh.mail.ui.design.ShellHeader(k, "~/cal/" + ym.toString(), onBack) {
+                `in`.devh.mail.ui.design.ShellAction(k, "‹", { onMonth(ym.minusMonths(1)) })
+                `in`.devh.mail.ui.design.ShellAction(k, "today", onToday, strong = ym == YearMonth.now() && sel == today)
+                `in`.devh.mail.ui.design.ShellAction(k, "›", { onMonth(ym.plusMonths(1)) })
+                `in`.devh.mail.ui.design.ShellAction(k, "remind", onReminders)
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                `in`.devh.mail.ui.design.DText("$ cal " + ym.monthValue + " " + ym.year, 12.5f, k.dim, family = f)
+                `in`.devh.mail.ui.design.DText(ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + ym.year, 14f, k.fg, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), weight = 800, family = f, align = TextAlign.Center)
+                Row(Modifier.fillMaxWidth()) {
+                    (0 until 7).forEach { i ->
+                        `in`.devh.mail.ui.design.DText(gridStart.plusDays(i.toLong()).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(2), 12.5f, k.dim, Modifier.weight(1f), family = f, align = TextAlign.Center)
+                    }
+                }
+                val weeks = ((ChronoUnit.DAYS.between(gridStart, ym.atEndOfMonth()) / 7) + 1).toInt()
+                (0 until weeks).forEach { w ->
+                    Row(Modifier.fillMaxWidth()) {
+                        (0 until 7).forEach { i ->
+                            val d = gridStart.plusDays((w * 7 + i).toLong())
+                            val inMonth = YearMonth.from(d) == ym
+                            val busy = events?.any { it.onDay(d) } == true
+                            val isSel = d == sel
+                            Column(
+                                Modifier.weight(1f).height(40.dp).background(if (isSel) k.action else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { onPick(d) }.padding(top = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                val label = d.dayOfMonth.toString().padStart(2, ' ')
+                                `in`.devh.mail.ui.design.DText(if (d == today && !isSel) "[$label]" else label, 13.5f,
+                                    when { isSel -> k.onAction; inMonth -> k.fg; else -> k.dim.copy(alpha = .5f) },
+                                    weight = if (d == today || isSel || busy) 800 else 400, family = f)
+                                `in`.devh.mail.ui.design.DText(if (busy) "·" else " ", 12f, if (isSel) k.onAction else k.fg, weight = 800, family = f)
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(k.t.line))
+            val dayName = when (sel) { today -> "today"; today.plusDays(1) -> "tomorrow"; else -> DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(sel).lowercase() }
+            `in`.devh.mail.ui.design.ShellComment(k, dayName)
+            val day = events?.filter { it.onDay(sel) }?.sortedWith(compareBy({ !it.allDay }, { it.start }))
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    err != null -> item { `in`.devh.mail.ui.design.ShellError(k, err, onRetry) }
+                    day == null -> item { `in`.devh.mail.ui.design.DText("loading…", 13.5f, k.dim, Modifier.padding(20.dp), family = f) }
+                    day.isEmpty() -> item { `in`.devh.mail.ui.design.DText("  nothing planned", 13.5f, k.dim, Modifier.padding(horizontal = 20.dp), family = f) }
+                    else -> items(day, key = { it.id + it.start }) { e ->
+                        val t = if (e.allDay) "all day" else "${timeText(context, e.start)}-${timeText(context, e.end)}"
+                        val meta = listOfNotNull(t, e.location.takeIf { it.isNotBlank() }?.let { "@$it" }, if (e.repeats) "repeats" else null,
+                            if (e.myStatus == "needs") "! reply" else null, if (e.myStatus == "no") "declined" else null).joinToString("  ")
+                        `in`.devh.mail.ui.design.ShellLine(k, if (e.myStatus == "needs") "?" else if (e.myStatus == "no") "x" else "*", e.title, meta, { onOpen(e) }, bold = e.myStatus == "needs")
+                    }
+                }
+            }
+            `in`.devh.mail.ui.design.ShellCommandBar(k, "new event") { onNew() }
+        }
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp)) { `in`.devh.mail.ui.design.DevmailSnackbar(it) }
     }
 }
 
@@ -305,9 +396,9 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
                 e.guests.forEach { g ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val (icon, tint) = when (g.status) {
-                            "yes" -> Icons.Rounded.CheckCircle to Color(0xFF16A34A)
+                            "yes" -> Icons.Rounded.CheckCircle to `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.positive
                             "no" -> Icons.Rounded.Cancel to MaterialTheme.colorScheme.error
-                            "maybe" -> Icons.Rounded.Help to Color(0xFFF59E0B)
+                            "maybe" -> Icons.Rounded.Help to `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.caution
                             else -> Icons.Rounded.Schedule to MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Icon(icon, g.status, Modifier.size(18.dp), tint = tint)
@@ -495,9 +586,9 @@ private fun Editor(api: CalApi, existing: Occ?, day: LocalDate, onClose: () -> U
             Field(Icons.Rounded.Link, url, { url = it }, "Link (a devh Calls link joins in the app)")
             Field(Icons.Rounded.Notes, description, { description = it }, "Description", single = false)
             Row(Modifier.fillMaxWidth().padding(start = 36.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                COLORS.forEach { (id, v) ->
+                COLORS.forEach { (id, _) ->
                     Box(
-                        Modifier.size(28.dp).clip(CircleShape).background(v.second)
+                        Modifier.size(28.dp).clip(CircleShape).background(colorOf(id))
                             .then(if (color == id) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
                             .clickable { color = id }
                     )

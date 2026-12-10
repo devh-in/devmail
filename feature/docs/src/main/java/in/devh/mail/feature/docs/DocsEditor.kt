@@ -44,10 +44,11 @@ private val TOKEN = Regex("""(//[^\n]*|#[^\n]*|/\*[\s\S]*?\*/|--[^\n]*)|("(?:\\.
 
 internal class CodeColors(val comment: Color, val string: Color, val number: Color, val keyword: Color)
 
+@androidx.compose.runtime.Composable
 internal fun codeColors(p: Pal) = CodeColors(
     comment = p.dim,
-    string = if (p.bg.luminance() > .5f) Color(0xFF2E7D32) else Color(0xFF98C379),
-    number = if (p.bg.luminance() > .5f) Color(0xFFB45309) else Color(0xFFE5C07B),
+    string = if (p.k != null) p.fg else androidx.compose.material3.MaterialTheme.colorScheme.tertiary,
+    number = if (p.k != null) p.fg else androidx.compose.material3.MaterialTheme.colorScheme.secondary,
     keyword = p.action.takeIf { it.luminance() in .08f..0.85f } ?: p.fg,
 )
 
@@ -73,8 +74,7 @@ internal fun highlightCode(text: String, lang: String, c: CodeColors, offset: In
 }
 
 /** Editor-side highlighting: headings, emphasis, links, quotes, fenced code. Length-preserving, so the caret mapping is the identity. */
-private class MdHighlight(val p: Pal) : VisualTransformation {
-    val cc = codeColors(p)
+private class MdHighlight(val p: Pal, val cc: CodeColors) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val src = text.text
         val b = AnnotatedString.Builder(src)
@@ -176,7 +176,8 @@ internal fun TextFieldValue.runSlash(start: Int, cmd: SlashCmd): TextFieldValue 
 @Composable
 internal fun MarkdownEditor(p: Pal, value: TextFieldValue, onChange: (TextFieldValue) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val shell = p.k?.style == DesignStyle.SHELL
-    val vt = remember(p.fg, p.dim, p.action, p.bg) { MdHighlight(p) }
+    val cc = codeColors(p)
+    val vt = remember(p.fg, p.dim, p.action, p.bg, cc.string) { MdHighlight(p, cc) }
     Box(modifier.fillMaxWidth().then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(p.surface)).padding(14.dp)) {
         if (value.text.isEmpty()) DText(hint, 15f, p.dim.copy(alpha = .6f), family = p.mono)
         BasicTextField(

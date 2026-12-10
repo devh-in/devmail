@@ -43,8 +43,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val RED = Color(0xFFE5484D)
-private val GREEN = Color(0xFF2FB463)
+private val RED: Color @androidx.compose.runtime.Composable get() = if (`in`.devh.mail.ui.design.isShell) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
 
 internal fun ringStateText(state: String) = when (state) {
     "ringing" -> "Ringing…"
@@ -169,7 +168,7 @@ private fun MiniCallWindow(c: CallClient) {
     val label = st.peers.firstOrNull()?.name ?: c.peerName ?: st.title.ifBlank { "Call" }
     Box(Modifier.fillMaxSize()) {
         Surface(
-            shape = RoundedCornerShape(20.dp), color = Color(0xFF1B1C1F), contentColor = Color.White, shadowElevation = 12.dp,
+            shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 12.dp,
             modifier = Modifier
                 .offset { IntOffset(off.x.roundToInt(), off.y.roundToInt()) }
                 .size(w, h)
@@ -201,7 +200,7 @@ private fun MiniCallWindow(c: CallClient) {
                     )
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SmallRound(if (st.local.mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, if (st.local.mic) "Mute" else "Unmute", if (st.local.mic) Color.White.copy(alpha = 0.18f) else Color.White, if (st.local.mic) Color.White else Color.Black) { c.toggleMic() }
-                        SmallRound(Icons.Rounded.CallEnd, "Hang up", RED, Color.White) { CallManager.end(context) }
+                        SmallRound(Icons.Rounded.CallEnd, "Hang up", RED, MaterialTheme.colorScheme.onError) { CallManager.end(context) }
                     }
                 }
                 if (st.waiting.isNotEmpty() && st.isHost) Badge(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Text("${st.waiting.size}") }

@@ -276,7 +276,7 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
                     Spacer(Modifier.width(8.dp)); NetBars(st.netQ)
                 }
             }
-            if (st.recordingBy != null) { DText(if (shell) "[rec]" else "REC", 12f, androidx.compose.ui.graphics.Color(0xFFFF5A4D), Modifier.padding(end = 10.dp), weight = 800, family = f) }
+            if (st.recordingBy != null) { DText(if (shell) "[rec]" else "REC", 12f, dk.fg, Modifier.padding(end = 10.dp), weight = 800, family = f) }
             if (st.local.cam) DText(if (shell) "[flip]" else "Flip", 14f, dk.fg, Modifier.press(onFlip, "Flip camera").padding(10.dp), weight = 700, family = f)
             DText(if (shell) "[people]" else "People", 14f, dk.fg, Modifier.press(onPeople, "People").padding(10.dp), weight = 700, family = f)
         }
@@ -308,7 +308,7 @@ private fun TopBar(st: CallUiState, elapsed: String, onPeople: () -> Unit, onFli
 private fun NetBars(q: Int) {
     val dk0 = `in`.devh.mail.ui.design.rememberDK()
     if (dk0 != null && dk0.style == `in`.devh.mail.ui.design.DesignStyle.SHELL) {
-        DText("[" + "|".repeat(q.coerceIn(0, 3)) + ".".repeat(3 - q.coerceIn(0, 3)) + "]", 12f, if (q >= 2) dk0.t.acc else androidx.compose.ui.graphics.Color(0xFFFF5A4D), family = dk0.family)
+        DText("[" + "|".repeat(q.coerceIn(0, 3)) + ".".repeat(3 - q.coerceIn(0, 3)) + "]", 12f, if (q >= 2) dk0.t.acc else dk0.t.dim, family = dk0.family)
         return
     }
     val color = when (q) { 3 -> MaterialTheme.colorScheme.primary; 2 -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.error }

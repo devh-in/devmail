@@ -240,7 +240,8 @@ private fun Body(p: Pal, md: String, api: DocsApi) {
                 }
                 is Block.Quote -> Row(Modifier.height(IntrinsicSize.Min)) { Box(Modifier.width(3.dp).fillMaxHeight().background(p.action)); Spacer(Modifier.width(12.dp)); Txt2(p, ann(b.text), 15.5f, 400, dim = true) }
                 is Block.Code -> Box(Modifier.fillMaxWidth().then(if (p.k?.style == DesignStyle.SHELL) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(p.surface)).horizontalScroll(rememberScrollState()).padding(14.dp)) {
-                    val hl = remember(b.text, b.lang, p.fg, p.bg) { highlightCode(b.text, b.lang, codeColors(p)) }
+                    val ccs = codeColors(p)
+                    val hl = remember(b.text, b.lang, p.fg, p.bg, ccs.string) { highlightCode(b.text, b.lang, ccs) }
                     androidx.compose.material3.Text(hl, color = p.fg, style = TextStyle(fontFamily = p.mono, fontSize = 13.sp, lineHeight = 19.sp))
                 }
                 is Block.Image -> PageImage(api, p, b)

@@ -126,10 +126,7 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
                     if (!connected) Text("Connecting…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
                     IconButton(onMeet) { Icon(Icons.Rounded.VideoCall, "Meetings") }
                 }
-                TabRow(tab, containerColor = Color.Transparent) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("Chats") })
-                    Tab(tab == 1, { tab = 1 }, text = { Text("Calls") })
-                }
+                `in`.devh.mail.ui.design.DevhTabs(listOf("Chats", "Calls"), tab, { tab = it })
             }
         },
         floatingActionButton = {
@@ -187,7 +184,7 @@ private fun Avatar(c: Conv, me: String, online: Set<String>, size: Int = 48) {
         else Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
-        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp).clip(CircleShape).background(Color(0xFF2FB463)))
+        if (c.other(me)?.sub in online) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp).clip(CircleShape).background(`in`.devh.mail.ui.theme.DevmailTheme.extendedColors.positive))
     }
 }
 
@@ -268,7 +265,7 @@ private fun CallRow(c: Conv, me: String, online: Set<String>, onOpen: () -> Unit
             if (l?.kind == "call") {
                 val missed = l.body.contains("\"missed\"") && l.sender != me
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (l.sender == me) Icons.Rounded.CallMade else if (missed) Icons.Rounded.CallMissed else Icons.Rounded.CallReceived, null, Modifier.size(14.dp), tint = if (missed) MaterialTheme.colorScheme.error else Color(0xFF2FB463))
+                    Icon(if (l.sender == me) Icons.Rounded.CallMade else if (missed) Icons.Rounded.CallMissed else Icons.Rounded.CallReceived, null, Modifier.size(14.dp), tint = if (missed) MaterialTheme.colorScheme.error else `in`.devh.mail.ui.theme.DevmailTheme.extendedColors.positive)
                     Spacer(Modifier.width(4.dp))
                     Text(previewOf(c, me).removePrefix("📞 ") + " · " + whenShort(l.created), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
@@ -487,7 +484,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-                if (liveCall != null && !inThisCall) Surface(color = Color(0xFF2FB463), contentColor = Color.White, modifier = Modifier.fillMaxWidth().clickable { onCall(liveCall.video) }) {
+                if (liveCall != null && !inThisCall) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.fillMaxWidth().clickable { onCall(liveCall.video) }) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (liveCall.video) Icons.Rounded.Videocam else Icons.Rounded.Call, null)
                         Spacer(Modifier.width(10.dp))
@@ -663,15 +660,15 @@ private fun CallEntry(m: Msg, me: String, inCall: Boolean, onJoin: (CallBody) ->
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Surface(shape = RoundedCornerShape(18.dp), color = if (missed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)) {
             Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(if (missed) MaterialTheme.colorScheme.error else if (on) Color(0xFF2FB463) else MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                    Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(38.dp).clip(CircleShape).background(if (missed) MaterialTheme.colorScheme.error else if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                    Icon(when { missed -> Icons.Rounded.CallMissed; cb.video -> Icons.Rounded.Videocam; else -> Icons.Rounded.Call }, null, tint = if (missed) MaterialTheme.colorScheme.onError else if (on) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(callText(cb, mine), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)) + if (!cb.direct && !mine) " · ${cb.byName}" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 when {
-                    on && !inCall -> Button({ onJoin(cb) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2FB463), contentColor = Color.White), contentPadding = PaddingValues(horizontal = 14.dp)) { Text(if (cb.state == "ringing" && !mine) "Answer" else "Join") }
+                    on && !inCall -> Button({ onJoin(cb) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary), contentPadding = PaddingValues(horizontal = 14.dp)) { Text(if (cb.state == "ringing" && !mine) "Answer" else "Join") }
                     !on -> TextButton({ onCallBack(cb.video) }) { Text(if (mine) "Call again" else "Call back") }
                 }
             }

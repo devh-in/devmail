@@ -50,6 +50,7 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import `in`.devh.mail.feature.calls.DevhSession
+import `in`.devh.mail.ui.design.bBottom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -335,6 +336,42 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
         Scaffold(
             snackbarHost = { SnackbarHost(snack) { `in`.devh.mail.ui.design.DevmailSnackbar(it) } },
             topBar = {
+                val sk = `in`.devh.mail.ui.design.rememberDK()
+                if (sk != null) {
+                    Column(Modifier.fillMaxWidth().background(sk.t.bg)) {
+                        val path = "~/drive" + (if (stack.isEmpty() && tab != Tab.MINE) "/" + tab.view else "") + stack.joinToString("") { "/" + it.name.lowercase().replace(' ', '-') }
+                        `in`.devh.mail.ui.design.ShellHeader(sk, path, onBack = {
+                            when {
+                                searching -> { searching = false; query = "" }
+                                stack.isNotEmpty() -> { stack.removeAt(stack.lastIndex); listing = null }
+                                else -> onBack()
+                            }
+                        }) {
+                            `in`.devh.mail.ui.design.ShellAction(sk, "/", { searching = !searching; if (!searching) query = "" }, strong = searching)
+                            Box {
+                                `in`.devh.mail.ui.design.ShellAction(sk, "sort:" + sort.name.lowercase() + if (desc) "↓" else "↑", { sortMenu = true })
+                                `in`.devh.mail.ui.design.DevmailMenu(sortMenu, { sortMenu = false }) {
+                                    Sort.entries.forEach { st ->
+                                        `in`.devh.mail.ui.design.DevmailMenuItem(st.label) {
+                                            if (st == sort) desc = !desc else { sortName = st.name; desc = st != Sort.NAME }
+                                            sortMenu = false
+                                        }
+                                    }
+                                    if (tab == Tab.TRASH && !searching && listing?.items?.isNotEmpty() == true)
+                                        `in`.devh.mail.ui.design.DevmailMenuItem("Empty trash", destructive = true) { sortMenu = false; emptyTrash = true }
+                                }
+                            }
+                        }
+                        if (searching) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).bBottomShell(sk), verticalAlignment = Alignment.CenterVertically) {
+                            `in`.devh.mail.ui.design.DText("/", 15f, sk.fg, weight = 800, family = sk.family)
+                            Spacer(Modifier.width(10.dp))
+                            `in`.devh.mail.ui.design.DField(query, { query = it }, "search drive", sk.fg, sk.dim, sk.family, 15f, modifier = Modifier.weight(1f))
+                        } else if (stack.isEmpty()) {
+                            `in`.devh.mail.ui.design.DevhTabs(Tab.entries.map { it.label.lowercase().substringBefore(" with") }, Tab.entries.indexOf(tab), { i -> val t = Tab.entries[i]; if (t != tab) { tabName = t.name; listing = null } })
+                        }
+                    }
+                    return@Scaffold
+                }
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton({
@@ -380,11 +417,7 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                     }
                     if (!searching) {
                         if (stack.isEmpty()) {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Tab.entries.forEach { t ->
-                                    FilterChip(t == tab, { if (t != tab) { tabName = t.name; listing = null } }, label = { Text(t.label) })
-                                }
-                            }
+                            `in`.devh.mail.ui.design.DevhTabs(Tab.entries.map { it.label }, Tab.entries.indexOf(tab), { i -> val t = Tab.entries[i]; if (t != tab) { tabName = t.name; listing = null } })
                         } else {
                             Breadcrumbs(tab, stack) { i ->
                                 if (i < 0) stack.clear() else { while (stack.size > i + 1) stack.removeAt(stack.lastIndex) }
@@ -395,7 +428,11 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                 }
             },
             floatingActionButton = {
-                if (canAdd) FloatingActionButton({ addMenu = true }) { Icon(Icons.Rounded.Add, "New") }
+                if (canAdd && !`in`.devh.mail.ui.design.isShell) MediumFloatingActionButton({ addMenu = true }) { Icon(Icons.Rounded.Add, "New", Modifier.size(FloatingActionButtonDefaults.MediumIconSize)) }
+            },
+            bottomBar = {
+                val sk = `in`.devh.mail.ui.design.rememberDK()
+                if (sk != null && canAdd) `in`.devh.mail.ui.design.ShellCommandBar(sk, "new (upload, mkdir)") { addMenu = true }
             },
         ) { pad ->
             PullToRefreshBox(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize().padding(pad)) {
@@ -411,18 +448,22 @@ private fun DriveContent(session: DevhSession, onBack: () -> Unit, startFolder: 
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                     if (tab == Tab.MINE && stack.isEmpty() && !searching) usage?.let { u -> item("usage") { UsageCard(u) } }
                     if (tab == Tab.TRASH && stack.isEmpty() && !searching) item("trash-note") {
+                        val sk = `in`.devh.mail.ui.design.rememberDK()
+                        if (sk != null) { `in`.devh.mail.ui.design.ShellComment(sk, "items in the trash are deleted for good after $TRASH_DAYS days"); return@item }
                         Text("Items in the trash are deleted for good after $TRASH_DAYS days.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                     items(visibleUploads, key = { "up-" + it.key }) { up -> UploadRow(up) { up.job?.cancel() } }
                     when {
                         err != null -> item("err") {
+                            val sk = `in`.devh.mail.ui.design.rememberDK()
+                            if (sk != null) { `in`.devh.mail.ui.design.ShellError(sk, err!!) { reload++ }; return@item }
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(err!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                                 TextButton({ reload++ }) { Text("Try again") }
                             }
                         }
-                        items == null -> item("loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        items == null -> item("loading") { `in`.devh.mail.ui.design.DevhLoading(Modifier.fillMaxWidth().padding(32.dp)) }
                         items.isEmpty() && visibleUploads.isEmpty() -> item("empty") {
                             EmptyState(when {
                                 searching && query.isBlank() -> "Search by name across your files and files shared with you"
@@ -563,6 +604,14 @@ private fun Breadcrumbs(tab: Tab, stack: List<Crumb>, onPick: (Int) -> Unit) {
 @Composable
 private fun UsageCard(u: Usage) {
     val frac = if (u.total > 0) (u.used.toFloat() / u.total).coerceIn(0f, 1f) else 0f
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+            `in`.devh.mail.ui.design.DText("$ df -h ~/drive", 12.5f, k.dim, family = k.family)
+            `in`.devh.mail.ui.design.DText("${`in`.devh.mail.ui.design.shellMeter(frac)} ${(frac * 100).toInt()}%  ${sizeText(u.used)} / ${sizeText(u.total)}", 13f, k.fg, weight = if (frac > .9f) 800 else 400, family = k.family, maxLines = 1)
+            `in`.devh.mail.ui.design.DText("# shared pool; yours: ${sizeText(u.mine)}", 12f, k.dim, family = k.family)
+        }
+        return
+    }
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -581,6 +630,7 @@ private fun UsageCard(u: Usage) {
 
 @Composable
 private fun EmptyState(text: String) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k -> `in`.devh.mail.ui.design.ShellComment(k, text.lowercase()); return }
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Rounded.FolderOpen, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
         Spacer(Modifier.height(12.dp))
@@ -606,6 +656,20 @@ private fun Thumb(api: DriveApi, loader: ImageLoader, n: DNode, size: Int = 44) 
 
 @Composable
 private fun NodeRow(api: DriveApi, loader: ImageLoader, n: DNode, tab: Tab, searching: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        val meta = buildList {
+            if (n.trashed != null) add("deleted ${dateText(n.trashed)}") else {
+                add(if (n.isFolder) "dir" else sizeText(n.size)); add(dateText(n.updated))
+                if (n.shared && n.mine) add("shared")
+                if (!n.mine && (tab == Tab.SHARED || searching)) add(n.ownerEmail)
+                n.expires?.let { add("! " + expiryText(it).lowercase()) }
+            }
+        }.joinToString("  ")
+        `in`.devh.mail.ui.design.ShellLine(k, if (n.isFolder) "d" else "-", n.name + if (n.isFolder) "/" else "", meta, onClick, bold = n.isFolder, onLong = onMore) {
+            `in`.devh.mail.ui.design.ShellAction(k, "⋮", onMore)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Thumb(api, loader, n)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -636,6 +700,12 @@ private fun NodeRow(api: DriveApi, loader: ImageLoader, n: DNode, tab: Tab, sear
 
 @Composable
 private fun UploadRow(up: Upload, onCancel: () -> Unit) {
+    `in`.devh.mail.ui.design.rememberDK()?.let { k ->
+        `in`.devh.mail.ui.design.ShellLine(k, "↑", up.name, "${`in`.devh.mail.ui.design.shellMeter(up.progress, 12)} ${sizeText((up.size * up.progress).toLong())} / ${sizeText(up.size)}", null) {
+            `in`.devh.mail.ui.design.ShellAction(k, "cancel", onCancel)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.CloudUpload, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -940,3 +1010,5 @@ private fun ImagePreview(api: DriveApi, loader: ImageLoader, n: DNode, onClose: 
         }
     }
 }
+
+private fun Modifier.bBottomShell(k: `in`.devh.mail.ui.design.DK): Modifier = this.bBottom(1.dp, k.t.line).padding(bottom = 4.dp)

@@ -57,7 +57,7 @@ internal fun RoomDetailScreen(api: CallsApi, roomId: String, onBack: () -> Unit,
                             .putExtra(Intent.EXTRA_SUBJECT, r.summary.title)
                             .putExtra(Intent.EXTRA_TEXT, "Join \"${r.summary.title}\" on devh Meet: ${r.url}"), "Share meeting link"))
                 }).padding(10.dp), weight = 700, family = dk.family)
-                if (r?.summary?.role == "owner") `in`.devh.mail.ui.design.DText("Delete", 14f, androidx.compose.ui.graphics.Color(0xFFFF6B5E), androidx.compose.ui.Modifier.press({ confirmDelete = true }).padding(10.dp), weight = 700, family = dk.family)
+                if (r?.summary?.role == "owner") `in`.devh.mail.ui.design.DText("Delete", 14f, if (`in`.devh.mail.ui.design.isShell) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.error, androidx.compose.ui.Modifier.press({ confirmDelete = true }).padding(10.dp), weight = 700, family = dk.family)
             } else TopAppBar(
                 title = { Text(r?.summary?.title ?: "Room", maxLines = 1) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },

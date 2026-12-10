@@ -36,7 +36,7 @@ fun InCallBar(onReturn: () -> Unit, modifier: Modifier = Modifier) {
     }
     val dk = rememberDK()
     val title = st.title.ifBlank { "Call" }
-    val red = Color(0xFFD92D20)
+    val red = if (dk != null) dk.t.bg else androidx.compose.material3.MaterialTheme.colorScheme.error
     if (dk != null) {
         val shell = dk.sharp
         val bg = if (shell) dk.t.ink else dk.action
