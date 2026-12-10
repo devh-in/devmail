@@ -189,6 +189,7 @@ internal fun DesignedConversation(
     onBack: () -> Unit, onCall: (Boolean) -> Unit, onLong: (Msg) -> Unit, onReact: (Msg, String) -> Unit, onJoin: (CallBody) -> Unit,
     onAttach: () -> Unit = {}, onInfo: () -> Unit = {}, onReply: (Msg) -> Unit = {},
     onImages: (List<android.net.Uri>) -> Unit = {}, uploads: List<ChatStore.Upload> = emptyList(),
+    highlighted: Long? = null, onQuote: (Long) -> Unit = {},
 ) {
     val shell = p.shell()
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
@@ -219,12 +220,13 @@ internal fun DesignedConversation(
                     val m = rev[i]; val prev = rev.getOrNull(i + 1)
                     val newDay = prev == null || !sameDay(prev.created, m.created)
                     val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
-                    Column(Modifier.animateItem().then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { onReply(m) } else Modifier)) {
+                    val mark = if (m.id == highlighted) Modifier.background(p.fg.copy(alpha = .14f)) else Modifier
+                    Column(Modifier.animateItem().then(mark).then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { onReply(m) } else Modifier)) {
                         if (newDay) DayLabel(p, m.created)
                         when (m.kind) {
                             "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
                             "text", "file" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
-                                m.id <= readUpTo, me, { onLong(m) }, { e -> onReact(m, e) })
+                                m.id <= readUpTo, me, { onLong(m) }, { e -> onReact(m, e) }, onQuote)
                             else -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
                         }
                     }
@@ -292,7 +294,7 @@ private fun DayLabel(p: Pal, ms: Long) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit) {
+private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit, onQuote: (Long) -> Unit) {
     val shell = p.shell()
     val fg = if (!shell && mine) p.onAction else p.fg
     val sub = if (!shell && mine) p.onAction.copy(alpha = .7f) else p.dim
@@ -305,7 +307,7 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             m.replyTo?.let { r ->
-                Column(Modifier.padding(bottom = 6.dp).then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f))).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(bottom = 6.dp).then(if (shell) Modifier.bLeft(2.dp, p.action) else Modifier.clip(p.card).background(fg.copy(alpha = .10f))).combinedClickable(onLongClick = onLong) { onQuote(r.id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     DText(r.senderName, 11.5f, if (!shell && mine) p.onAction else p.action, weight = 700, family = p.family)
                     DText(if (r.deleted) "Message deleted" else r.body, 12.5f, sub, family = p.family, maxLines = 2)
                 }

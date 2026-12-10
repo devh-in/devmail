@@ -470,6 +470,17 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
         focusDone = true
     }
     LaunchedEffect(msgs?.size) { if (focusDone && !msgs.isNullOrEmpty() && list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+    // Tapping a reply's quote: load back to the quoted message, scroll to it and mark it for a moment.
+    var highlighted by remember(convId) { mutableStateOf<Long?>(null) }
+    fun jumpTo(id: Long) {
+        scope.launch {
+            if (!store.loadUntil(convId, id)) return@launch
+            val i = store.messages.value[convId]?.asReversed()?.indexOfFirst { it.id == id } ?: -1
+            if (i < 0) return@launch
+            delay(50); highlighted = id; list.animateScrollToItem(i, -300)
+            delay(1500); if (highlighted == id) highlighted = null
+        }
+    }
     // older messages when the top is reached (the list is reversed)
     val atTop by remember { derivedStateOf { val info = list.layoutInfo; info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2 } }
     LaunchedEffect(atTop) { if (atTop && more[convId] == true) store.loadOlder(convId) }
@@ -509,7 +520,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             onJoin = { cb -> joinCall(cb, account, convId, me) },
             onAttach = { if (editing == null) pick.launch("*/*") },
             onImages = { if (editing == null) attach(it) }, uploads = uploads.filter { it.conv == convId },
-            onInfo = { info = true }, onReply = { replyTo = it; editing = null },
+            onInfo = { info = true }, onReply = { replyTo = it; editing = null }, highlighted = highlighted, onQuote = ::jumpTo,
         )
         menuFor?.let { m ->
             DesignedMessageMenu(pal, m, me, { menuFor = null },
@@ -600,11 +611,12 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 val prev = rev.getOrNull(i + 1)
                 val newDay = prev == null || !sameDay(prev.created, m.created)
                 val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
-                Column(Modifier.animateItem().then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { replyTo = m; editing = null } else Modifier)) {
+                val mark = if (m.id == highlighted) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = .16f)) else Modifier
+                Column(Modifier.animateItem().then(mark).then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { replyTo = m; editing = null } else Modifier)) {
                     if (newDay) DayChip(m.created)
                     if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
                     else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.id <= readUpTo,
-                        onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me)
+                        onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me, onQuote = ::jumpTo)
                     else SystemLine(m)
                 }
             }
@@ -668,7 +680,7 @@ private fun SystemLine(m: Msg) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit) {
+private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: String, onLong: () -> Unit, onReact: (String) -> Unit, onQuote: (Long) -> Unit) {
     val bg = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val fg = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -679,7 +691,7 @@ private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: 
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 m.replyTo?.let { r ->
-                    Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)).background(fg.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)).background(fg.copy(alpha = 0.08f)).combinedClickable(onLongClick = onLong) { onQuote(r.id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
                         Text(r.senderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(if (r.deleted) "Message deleted" else r.body, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

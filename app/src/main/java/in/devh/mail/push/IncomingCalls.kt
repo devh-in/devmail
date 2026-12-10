@@ -1,5 +1,9 @@
 package `in`.devh.mail.push
 
+import androidx.core.graphics.drawable.IconCompat
+import coil.imageLoader
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -182,7 +186,7 @@ object IncomingCalls {
         val me = Person.Builder().setName("You").build()
         val style = (prior ?: NotificationCompat.MessagingStyle(me)).also { s ->
             if (title.contains(" in ")) { s.conversationTitle = title.substringAfter(" in "); s.isGroupConversation = true }
-            s.addMessage(body, System.currentTimeMillis(), Person.Builder().setName(sender).build())
+            s.addMessage(body, System.currentTimeMillis(), Person.Builder().setName(sender).setIcon(senderPicture(context, conv, sender)).build())
         }
         val reply = RemoteInput.Builder(PushActionReceiver.KEY_REPLY).setLabel("Reply").build()
         val replyPi = PushActionReceiver.replyIntent(context, tag, data["account"], conv)
@@ -195,6 +199,34 @@ object IncomingCalls {
             .setContentIntent(activity(context, "$tag/open", chatIntent(context, conv, data["account"])))
             .addAction(NotificationCompat.Action.Builder(0, "Reply", replyPi).addRemoteInput(reply).setAllowGeneratedReplies(true).build())
         try { nm.notify(tag, PushNotifications.NOTIFICATION_ID, b.build()) } catch (_: SecurityException) {}
+    }
+
+    /**
+     * The sender's devh picture as a round icon, or null to leave Android's initial. The push names
+     * the sender only, so their id comes from the conversation list the app last saved.
+     */
+    private fun senderPicture(context: Context, conv: String, sender: String): IconCompat? = runCatching {
+        val id = java.io.File(context.cacheDir, "lists").walkTopDown().filter { it.isFile }
+            .mapNotNull { f -> runCatching { org.json.JSONArray(f.readText()) }.getOrNull() }
+            .firstNotNullOfOrNull { memberSub(it, conv, sender) } ?: return null
+        val url = `in`.devh.mail.ui.design.DevhProfiles.avatarBySub(id) ?: return null
+        val request = coil.request.ImageRequest.Builder(context).data(url).size(128).allowHardware(false)
+            .transformations(coil.transform.CircleCropTransformation()).build()
+        val result = runBlocking { withTimeoutOrNull(4_000) { context.imageLoader.execute(request) } }
+        val bitmap = (result?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return null
+        IconCompat.createWithBitmap(bitmap)
+    }.getOrNull()
+
+    private fun memberSub(convs: org.json.JSONArray, conv: String, name: String): String? {
+        for (i in 0 until convs.length()) {
+            val c = convs.optJSONObject(i)?.takeIf { it.optString("id") == conv } ?: continue
+            val members = c.optJSONArray("members") ?: continue
+            for (j in 0 until members.length()) {
+                val m = members.optJSONObject(j) ?: continue
+                if (m.optString("name").ifBlank { m.optString("email") } == name) return m.optString("sub").ifBlank { null }
+            }
+        }
+        return null
     }
 }
 
