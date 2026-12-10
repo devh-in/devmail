@@ -59,8 +59,12 @@ class InboxViewModel @Inject constructor(
     private val authManager: AuthManager,
     private val settingsDataStore: SettingsDataStore,
     private val sentEmailEvents: MutableSharedFlow<SentEmailEvent>,
-    val scheduledEmailEvents: MutableSharedFlow<ScheduledEmailEvent>
+    val scheduledEmailEvents: MutableSharedFlow<ScheduledEmailEvent>,
+    private val themeStore: `in`.devh.mail.core.data.settings.ThemeStore,
 ) : ViewModel() {
+    /** The Material bottom bar's destinations, saved with the account's theme (synced to the profile). */
+    fun setNav(keys: List<String>) = themeStore.update { it.copy(nav = `in`.devh.mail.core.data.settings.ThemePrefs.cleanNav(keys)) }
+
     private val _currentTab = MutableStateFlow(InboxTab.INBOX)
     val currentTab: StateFlow<InboxTab> = _currentTab.asStateFlow()
     private val _isRefreshing = MutableStateFlow(false)

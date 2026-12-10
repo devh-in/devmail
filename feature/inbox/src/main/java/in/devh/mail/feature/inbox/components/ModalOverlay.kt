@@ -53,6 +53,12 @@ internal fun ModalOverlay(
     var displayed by remember { mutableStateOf<ModalType?>(null) }
     displayed = activeModal ?: displayed
 
+    // Material: the account menu is a modal bottom sheet (drag handle, swipe to dismiss).
+    if (!`in`.devh.mail.ui.design.isShell) {
+        AccountSheet(activeModal, userProfile, accounts, callbacks, unifiedInboxEnabled)
+        return
+    }
+
 
     if (activeModal != null) {
         BackHandler {
@@ -182,5 +188,49 @@ private fun ModalContentBody(
             }
             null -> { /* no modal */ }
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AccountSheet(
+    activeModal: ModalType?,
+    userProfile: UserProfile?,
+    accounts: List<UserProfile>,
+    callbacks: ModalCallbacks,
+    unifiedInboxEnabled: Boolean,
+) {
+    if (activeModal == ModalType.ADD_ACCOUNT) {
+        LaunchedEffect(Unit) { callbacks.onDismiss(); callbacks.onNavigateToImapSetup(null, null) }
+        return
+    }
+    if (activeModal == null || userProfile == null) return
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = callbacks.onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        ProfileCard(
+            userProfile = userProfile,
+            accounts = accounts,
+            callbacks = ProfileCardCallbacks(
+                onSignOut = callbacks.onSignOut,
+                onShowSwitchAccount = callbacks.onShowSwitchAccount,
+                onCycleAccount = callbacks.onCycleAccount,
+                onSettings = callbacks.onSettings,
+                onAddAccount = callbacks.onAddAccount,
+                onToggleUnified = callbacks.onToggleUnified,
+                onSwitchAccount = callbacks.onSwitchAccount,
+                onCalls = callbacks.onCalls,
+                onChat = callbacks.onChat,
+                onDocs = callbacks.onDocs,
+                onCalendar = callbacks.onCalendar,
+                onForms = callbacks.onForms,
+                onDrive = callbacks.onDrive,
+                onProfile = callbacks.onProfile,
+            ),
+            unifiedInboxEnabled = unifiedInboxEnabled,
+            inSheet = true,
+        )
     }
 }

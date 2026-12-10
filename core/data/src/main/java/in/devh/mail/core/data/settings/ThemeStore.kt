@@ -36,17 +36,27 @@ data class ThemePrefs(
     val seed: String = DEFAULT_SEED,
     /** Material only: the bottom bar as a floating liquid-glass pill. */
     val glass: Boolean = false,
+    /** Material bottom bar: destination keys, `mail` first, at most five (see [NAV_ITEMS]). */
+    val nav: List<String> = DEFAULT_NAV,
 ) {
     val shell: Boolean get() = style == "shell"
 
     fun toJson(): JSONObject = JSONObject()
-        .put("style", style).put("mode", mode).put("amoled", amoled).put("dynamic", dynamic).put("seed", seed).put("glass", glass)
+        .put("style", style).put("mode", mode).put("amoled", amoled).put("dynamic", dynamic).put("seed", seed).put("glass", glass).put("nav", org.json.JSONArray(nav))
 
     /** The seed as ARGB, falling back to the default for anything that isn't `#rrggbb`. */
     val seedArgb: Int get() = parseHex(seed) ?: parseHex(DEFAULT_SEED)!!
 
     companion object {
         const val DEFAULT_SEED = "#6750a4"
+        val NAV_ITEMS = listOf("mail", "chat", "meet", "calendar", "drive", "forms", "docs")
+        val DEFAULT_NAV = listOf("mail", "chat", "meet")
+
+        /** A valid bar: `mail` first, known keys, no repeats, at most five. */
+        fun cleanNav(list: List<String>): List<String> {
+            val out = (listOf("mail") + list).filter { it in NAV_ITEMS }.distinct().take(5)
+            return out
+        }
 
         fun parseHex(s: String?): Int? {
             val h = s?.trim()?.removePrefix("#") ?: return null
@@ -66,6 +76,7 @@ data class ThemePrefs(
                 dynamic = if (j.has("dynamic") && !j.isNull("dynamic")) j.optBoolean("dynamic") else base.dynamic,
                 seed = j.optString("seed").takeIf { parseHex(it) != null }?.lowercase() ?: base.seed,
                 glass = if (j.has("glass") && !j.isNull("glass")) j.optBoolean("glass") else base.glass,
+                nav = j.optJSONArray("nav")?.let { a -> cleanNav((0 until a.length()).map { a.optString(it) }) } ?: base.nav,
             )
         }
     }

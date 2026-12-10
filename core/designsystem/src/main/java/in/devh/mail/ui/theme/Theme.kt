@@ -39,6 +39,8 @@ data class ThemeConfig(
     val systemFont: Boolean = false,
     /** Material only: liquid-glass floating bottom bar. */
     val glass: Boolean = false,
+    /** Material bottom bar destinations, `mail` first, at most five. */
+    val nav: List<String> = listOf("mail", "chat", "meet"),
 )
 
 val DefaultSeed = Color(0xFF6750A4)

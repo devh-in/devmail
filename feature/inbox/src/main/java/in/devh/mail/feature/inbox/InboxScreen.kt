@@ -94,6 +94,8 @@ fun InboxScreen(
     chatTab: (@Composable (onMeet: () -> Unit) -> Unit)? = null,
     meetTab: (@Composable () -> Unit)? = null,
     chatUnread: Int = 0,
+    /** Calendar, Drive, Forms and Docs as tabs of the frame; its argument goes back to Mail. */
+    appTab: (@Composable (tab: String, onBack: () -> Unit) -> Unit)? = null,
 ) {
     // Material: Mail, Chat and Meet are tabs of one frame with a drawer; Shell keeps its own layout.
     val useFrame = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL && chatTab != null && meetTab != null
@@ -101,7 +103,13 @@ fun InboxScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var barsHidden by remember { mutableStateOf(false) }
     val frameScope = rememberCoroutineScope()
-    val navActions = if (useFrame) navActions.copy(onChat = { mainTab = MainTab.CHAT }, onCalls = { mainTab = MainTab.MEET }) else navActions
+    val navActions = if (useFrame) navActions.copy(
+        onChat = { mainTab = MainTab.CHAT }, onCalls = { mainTab = MainTab.MEET },
+        onCalendar = if (appTab != null) ({ mainTab = MainTab.CALENDAR }) else navActions.onCalendar,
+        onDrive = if (appTab != null) ({ mainTab = MainTab.DRIVE }) else navActions.onDrive,
+        onForms = if (appTab != null) ({ mainTab = MainTab.FORMS }) else navActions.onForms,
+        onDocs = if (appTab != null) ({ mainTab = MainTab.DOCS }) else navActions.onDocs,
+    ) else navActions
     if (useFrame && drawerState.isOpen) BackHandler { frameScope.launch { drawerState.close() } }
     else if (useFrame && mainTab != MainTab.MAIL) BackHandler { mainTab = MainTab.MAIL }
     val state by viewModel.state.collectAsState()
@@ -991,6 +999,7 @@ fun InboxScreen(
             MainFrame(
                 tab = mainTab, onTab = { if (it == mainTab && it == MainTab.MAIL) viewModel.switchTab(InboxTab.INBOX); mainTab = it; barsHidden = false },
                 drawerState = drawerState, barsHidden = barsHidden,
+                onNavChange = { viewModel.setNav(it) },
                 mailUnread = unreadCount, chatUnread = chatUnread,
                 drawer = {
                     MailDrawer(
@@ -1014,6 +1023,10 @@ fun InboxScreen(
                     MainTab.MAIL -> mailScreen()
                     MainTab.CHAT -> chatTab!!({ mainTab = MainTab.MEET })
                     MainTab.MEET -> meetTab!!()
+                    // These hosts don't know about the floating glass bar: keep their FABs above it.
+                    else -> androidx.compose.foundation.layout.Box(Modifier.padding(bottom = `in`.devh.mail.ui.design.LocalBarInset.current)) {
+                        appTab?.invoke(t.key) { mainTab = MainTab.MAIL }
+                    }
                 }
             }
             accountOverlay()

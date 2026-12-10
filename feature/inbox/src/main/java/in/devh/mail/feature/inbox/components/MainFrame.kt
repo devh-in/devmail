@@ -43,6 +43,23 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import `in`.devh.mail.ui.design.expressiveClick
 import androidx.compose.ui.Modifier
 import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,8 +67,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.devh.mail.model.InboxTab
 
-/** The three top-level destinations on the bottom bar. */
-enum class MainTab { MAIL, CHAT, MEET }
+/** Top-level destinations. The bar holds the user's pick ([ThemeConfig.nav]); the rest are one tap away under More. */
+enum class MainTab(val key: String, val label: String, val on: ImageVector, val off: ImageVector) {
+    MAIL("mail", "Mail", Icons.Rounded.Mail, Icons.Outlined.Mail),
+    CHAT("chat", "Chat", Icons.AutoMirrored.Rounded.Chat, Icons.AutoMirrored.Outlined.Chat),
+    MEET("meet", "Meet", Icons.Rounded.Videocam, Icons.Outlined.Videocam),
+    CALENDAR("calendar", "Calendar", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
+    DRIVE("drive", "Drive", Icons.Rounded.Folder, Icons.Outlined.Folder),
+    FORMS("forms", "Forms", Icons.Rounded.Assignment, Icons.Outlined.Assignment),
+    DOCS("docs", "Docs", Icons.Rounded.Description, Icons.Outlined.Description);
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key }
+    }
+}
 
 /**
  * Material main frame: a modal drawer (folders and apps) around the current destination, with one
@@ -66,20 +95,26 @@ internal fun MainFrame(
     barsHidden: Boolean,
     mailUnread: Int,
     chatUnread: Int,
+    onNavChange: (List<String>) -> Unit,
     drawer: @Composable () -> Unit,
     content: @Composable (MainTab) -> Unit,
 ) {
-    val glass = `in`.devh.mail.ui.theme.LocalThemeConfig.current.glass
-    val items = listOf(
-        `in`.devh.mail.ui.design.NavSpec("Mail", Icons.Rounded.Mail, Icons.Outlined.Mail, mailUnread),
-        `in`.devh.mail.ui.design.NavSpec("Chat", Icons.AutoMirrored.Rounded.Chat, Icons.AutoMirrored.Outlined.Chat, chatUnread),
-        `in`.devh.mail.ui.design.NavSpec("Meet", Icons.Rounded.Videocam, Icons.Outlined.Videocam, 0),
-    )
-    val tabs = MainTab.entries
+    val config = `in`.devh.mail.ui.theme.LocalThemeConfig.current
+    val glass = config.glass
+    val bar = remember(config.nav) { config.nav.mapNotNull { MainTab.of(it) }.ifEmpty { listOf(MainTab.MAIL) } }
+    var moreOpen by remember { mutableStateOf(false) }
+    var editOpen by remember { mutableStateOf(false) }
+    fun badge(t: MainTab) = when (t) { MainTab.MAIL -> mailUnread; MainTab.CHAT -> chatUnread; else -> 0 }
+    val items = bar.map { `in`.devh.mail.ui.design.NavSpec(it.label, it.on, it.off, badge(it)) } +
+        `in`.devh.mail.ui.design.NavSpec("More", Icons.Rounded.MoreHoriz, Icons.Rounded.MoreHoriz, action = { moreOpen = true })
+    val selected = bar.indexOf(tab)
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val pick: (Int) -> Unit = { i ->
-        if (tabs[i] != tab) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
-        onTab(tabs[i])
+        if (i == bar.size) moreOpen = true
+        else {
+            if (bar[i] != tab) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+            onTab(bar[i])
+        }
     }
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -107,7 +142,7 @@ internal fun MainFrame(
                     exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it * 2 } + fadeOut(),
                 ) {
                     `in`.devh.mail.ui.design.GlassNavBar(
-                        items = items, selected = tab.ordinal, onSelect = pick, backdrop = backdrop,
+                        items = items, selected = selected, onSelect = pick, backdrop = backdrop,
                         modifier = Modifier.navigationBarsPadding().padding(bottom = `in`.devh.mail.ui.design.GlassBarGap),
                     )
                 }
@@ -121,10 +156,107 @@ internal fun MainFrame(
                     exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        items.forEachIndexed { i, it -> Item(i == tab.ordinal, { pick(i) }, it) }
+                        items.forEachIndexed { i, it -> Item(i == selected, { pick(i) }, it) }
                     }
                 }
             }
+        }
+    }
+    if (moreOpen) AppsSheet(
+        current = tab, bar = bar,
+        onPick = { moreOpen = false; onTab(it) },
+        onEdit = { moreOpen = false; editOpen = true },
+        onDismiss = { moreOpen = false },
+    )
+    if (editOpen) BarEditorSheet(bar, onSave = { onNavChange(it); editOpen = false }, onDismiss = { editOpen = false })
+}
+
+/** Every destination, as a grid of expressive tiles; the ones not on the bar are only reachable here. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AppsSheet(current: MainTab, bar: List<MainTab>, onPick: (MainTab) -> Unit, onEdit: () -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceContainerLow) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onEdit, shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
+                Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Edit bar")
+            }
+        }
+        val rows = MainTab.entries.chunked(4)
+        Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { t ->
+                        val on = t == current
+                        Column(
+                            Modifier.weight(1f).expressiveClick(RoundedCornerShape(24.dp)) { onPick(t) }
+                                .background(if (on) c.secondaryContainer else c.surfaceContainerHigh).padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(48.dp).clip(`in`.devh.mail.ui.design.DevhShapes.avatar).background(if (on) c.primary else c.primaryContainer), contentAlignment = Alignment.Center) {
+                                Icon(t.on, null, tint = if (on) c.onPrimary else c.onPrimaryContainer)
+                            }
+                            Text(t.label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onSecondaryContainer else c.onSurface, modifier = Modifier.padding(top = 8.dp))
+                            if (t in bar) Text("On bar", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** Pick and order the bar: Mail stays first; up to five. Saved to the devh profile with the theme. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun BarEditorSheet(bar: List<MainTab>, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var order by remember { mutableStateOf(bar + MainTab.entries.filter { it !in bar }) }
+    var chosen by remember { mutableStateOf(bar.toSet()) }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss, containerColor = c.surfaceContainerLow,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Text("Bottom bar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 2.dp))
+        Text("Mail is always first. Up to five, then More. Synced to your devh profile.", style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp))
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            order.forEachIndexed { i, t ->
+                val on = t in chosen
+                val locked = t == MainTab.MAIL
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 1.dp)
+                        .clip(`in`.devh.mail.ui.design.groupShape(i, order.size))
+                        .background(c.surfaceContainer)
+                        .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = on, enabled = !locked && (on || chosen.size < 5),
+                        onCheckedChange = { chosen = if (it) chosen + t else chosen - t },
+                    )
+                    Icon(t.on, null, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    Text(t.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.IconButton(
+                        onClick = { order = order.toMutableList().also { l -> java.util.Collections.swap(l, i, i - 1) } },
+                        enabled = !locked && i > 1, shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                    ) { Icon(Icons.Rounded.KeyboardArrowUp, "Move ${t.label} up") }
+                    androidx.compose.material3.IconButton(
+                        onClick = { order = order.toMutableList().also { l -> java.util.Collections.swap(l, i, i + 1) } },
+                        enabled = !locked && i < order.lastIndex, shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                    ) { Icon(Icons.Rounded.KeyboardArrowDown, "Move ${t.label} down") }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
+            androidx.compose.material3.TextButton(onClick = onDismiss, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text("Cancel") }
+            Spacer(Modifier.width(8.dp))
+            androidx.compose.material3.Button(
+                onClick = { onSave(order.filter { it in chosen }.map { it.key }) },
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+            ) { Text("Save") }
         }
     }
 }
@@ -146,6 +278,10 @@ private fun TabPages(tab: MainTab, content: @Composable (MainTab) -> Unit) {
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Item(selected: Boolean, onClick: () -> Unit, spec: `in`.devh.mail.ui.design.NavSpec) {
+    if (spec.action != null) {
+        NavigationBarItem(selected = false, onClick = onClick, label = { Text(spec.label) }, icon = { Icon(spec.icon, contentDescription = "More apps") })
+        return
+    }
     // The selected icon pops: squashed, then overshoots back on the expressive spring.
     val bounce = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
     androidx.compose.runtime.LaunchedEffect(selected) {

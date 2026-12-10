@@ -43,6 +43,7 @@ class ProfileThemeSync(
     private val context: Context,
     private val accounts: AccountManager,
     private val themes: ThemeStore,
+    private val settings: `in`.devh.mail.core.data.settings.SettingsDataStore? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
@@ -69,6 +70,57 @@ class ProfileThemeSync(
         scope.launch {
             themes.localChanges.debounce(800).collect { id -> push(id) }
         }
+        startTemplates()
+    }
+
+    // ── mail templates: one list per account on profile.devh.in, mirrored locally for the active one ──
+
+    /** The list last read from or written to the server, as JSON; local edits equal to it are not pushed back. */
+    @Volatile private var templatesMirror: String? = null
+    @Volatile private var templatesOwner: String? = null
+
+    @OptIn(FlowPreview::class)
+    private fun startTemplates() {
+        val st = settings ?: return
+        scope.launch {
+            accounts.activeAccountFlow.map { it?.id }.distinctUntilChanged().collect { id ->
+                templatesOwner = id
+                templatesMirror = null
+                if (id != null) for (w in listOf(0L, 3_000L, 15_000L)) { delay(w); if (pullTemplates(id, st)) break }
+            }
+        }
+        scope.launch {
+            st.templatesFlow.map { templatesJson(it).toString() }.distinctUntilChanged().debounce(1_000).collect { local ->
+                val id = templatesOwner ?: return@collect
+                val mirror = templatesMirror ?: return@collect // not pulled yet: the pull decides
+                if (local == mirror) return@collect
+                val res = call(id, "PUT", JSONObject().put("templates", org.json.JSONArray(local)), "/api/me/templates")
+                if (res != null) templatesMirror = local
+            }
+        }
+    }
+
+    /** Server list wins, except an empty server list takes this device's (first sync). True when the server answered. */
+    private suspend fun pullTemplates(id: String, st: `in`.devh.mail.core.data.settings.SettingsDataStore): Boolean {
+        val res = call(id, "GET", null, "/api/me/templates") ?: return false
+        val remote = res.optJSONArray("templates") ?: org.json.JSONArray()
+        val local = st.getTemplates()
+        if (remote.length() == 0 && local.isNotEmpty()) {
+            val body = templatesJson(local)
+            call(id, "PUT", JSONObject().put("templates", body), "/api/me/templates") ?: return false
+            templatesMirror = body.toString()
+            return true
+        }
+        val list = (0 until remote.length()).mapNotNull { i -> remote.optJSONObject(i) }.map {
+            `in`.devh.mail.core.data.settings.EmailTemplate(it.optString("name"), it.optString("subject"), it.optString("body"))
+        }
+        templatesMirror = templatesJson(list).toString()
+        st.saveTemplates(list)
+        return true
+    }
+
+    private fun templatesJson(list: List<`in`.devh.mail.core.data.settings.EmailTemplate>) = org.json.JSONArray().apply {
+        list.forEach { put(JSONObject().put("name", it.name).put("subject", it.subject).put("body", it.body)) }
     }
 
     private suspend fun syncWhenSignedIn(id: String, waitForSignIn: Boolean) {
@@ -117,18 +169,18 @@ class ProfileThemeSync(
     }
 
     /** One call to the profile API with the account's devh token. Null on any failure (offline, 404, signed out). */
-    private suspend fun call(id: String, method: String, body: JSONObject?): JSONObject? = withContext(Dispatchers.IO) {
+    private suspend fun call(id: String, method: String, body: JSONObject?, path: String = "/api/me"): JSONObject? = withContext(Dispatchers.IO) {
         val session = session(id) ?: return@withContext null
         if (session.cachedUser == null) return@withContext null // not a devh account; never send its password anywhere
         runCatching {
             var token = session.accessToken()
             repeat(2) { attempt ->
-                val req = Request.Builder().url("$PROFILE_BASE/api/me").header("Authorization", "Bearer $token")
+                val req = Request.Builder().url("$PROFILE_BASE$path").header("Authorization", "Bearer $token")
                     .method(method, body?.toString()?.toRequestBody(JSON))
                     .build()
                 http.newCall(req).execute().use { r ->
                     if (r.code == 401 && attempt == 0) { token = session.refreshAfterUnauthorized(token); return@repeat }
-                    if (!r.isSuccessful) { Log.i(TAG, "$method /api/me: HTTP ${r.code}"); return@runCatching null }
+                    if (!r.isSuccessful) { Log.i(TAG, "$method $path: HTTP ${r.code}"); return@runCatching null }
                     return@runCatching JSONObject(r.body?.string().orEmpty())
                 }
             }

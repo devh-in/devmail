@@ -79,6 +79,7 @@ internal fun ProfileCard(
     accounts: List<UserProfile>,
     callbacks: ProfileCardCallbacks,
     unifiedInboxEnabled: Boolean = false,
+    inSheet: Boolean = false,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     if (confirmSignOut) {
@@ -99,17 +100,13 @@ internal fun ProfileCard(
         DesignProfileCard(dk, userProfile, accounts, callbacks, unifiedInboxEnabled) { confirmSignOut = true }
         return
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(0.9f),
-        shape = cornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 12.dp,
-    ) {
+    val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .heightIn(max = 560.dp)
+                .then(if (inSheet) Modifier.fillMaxWidth() else Modifier.heightIn(max = 560.dp))
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 12.dp)
+                .padding(vertical = if (inSheet) 0.dp else 12.dp)
+                .then(if (inSheet) Modifier.padding(bottom = 16.dp) else Modifier)
         ) {
             Text(
                 "Accounts",
@@ -144,6 +141,13 @@ internal fun ProfileCard(
             MenuRow(Icons.AutoMirrored.Rounded.Logout, "Sign out", { confirmSignOut = true }, danger = true)
         }
     }
+    if (inSheet) { body(); return }
+    Surface(
+        modifier = Modifier.fillMaxWidth(0.9f),
+        shape = cornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 12.dp,
+    ) { body() }
 }
 
 @Composable

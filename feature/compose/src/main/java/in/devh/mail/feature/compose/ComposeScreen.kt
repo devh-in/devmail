@@ -581,9 +581,8 @@ fun ComposeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                // The designed bottom bar already rides above the keyboard (it applies imePadding), so Scaffold's
-                // padding includes the keyboard height; adding it again squeezed this column to a sliver.
-                .then(if (designed) Modifier else Modifier.imePadding())
+                // Both bottom bars ride above the keyboard (they apply imePadding), so Scaffold's padding
+                // already includes the keyboard height; padding for it again squeezed the fields away.
                 .verticalScroll(rememberScrollState())
         ) {
             if (designed) {

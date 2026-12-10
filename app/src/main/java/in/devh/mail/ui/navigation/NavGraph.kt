@@ -439,6 +439,31 @@ fun NavGraph(
                         accountKey = tabAcc.id, credentials = peekCreds, startLink = null, onBack = {}
                     )
                 }
+                val tabCtx = LocalContext.current
+                val appTab: @Composable (String, () -> Unit) -> Unit = { key, back ->
+                    if (tabAcc != null) {
+                        val session = remember(tabAcc.id) { devhSessionOf(appContext, tabAcc) }
+                        when (key) {
+                            "calendar" -> `in`.devh.mail.feature.calendar.CalendarHost(
+                                session = session, startEvent = null, onBack = back,
+                                onOpenLink = { url ->
+                                    if (url.contains("calls.devh.in")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
+                                    else `in`.devh.mail.ui.design.DevhLinks.open(tabCtx, url)
+                                },
+                            )
+                            "drive" -> `in`.devh.mail.feature.drive.DriveHost(session = session, onBack = back, startFolder = null)
+                            "forms" -> `in`.devh.mail.feature.forms.FormsHost(session = session, onBack = back, initialFormId = null)
+                            "docs" -> `in`.devh.mail.feature.docs.DocsHost(
+                                accountKey = tabAcc.id,
+                                credentials = `in`.devh.mail.feature.calls.DevhCredentials {
+                                    val pw = `in`.devh.mail.security.SecurityUtil.decryptString(tabAcc.refreshToken)
+                                    if (pw.isNullOrEmpty()) null else tabAcc.email to pw
+                                },
+                                startLink = null, onBack = back,
+                            )
+                        }
+                    }
+                }
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
                 val isTablet = configuration.screenWidthDp >= 600
                 var selectedThreadId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -453,7 +478,7 @@ fun NavGraph(
                                 viewModel = vm,
                                 userProfile = activeAccount?.withDevhProfile(),
                                 meetingPeek = meetingPeek,
-                                chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread,
+                                chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread, appTab = appTab,
                                 navActions = InboxNavActions(
                                     onAppearance = { navController.navigate(Screen.Settings.createRoute("appearance")) { launchSingleTop = true } },
                                     onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
@@ -559,7 +584,7 @@ fun NavGraph(
                         viewModel    = vm,
                         userProfile  = activeAccount?.withDevhProfile(),
                         meetingPeek  = meetingPeek,
-                        chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread,
+                        chatTab = chatTab, meetTab = meetTab, chatUnread = chatUnread, appTab = appTab,
                         navActions = InboxNavActions(
                             onAppearance = { navController.navigate(Screen.Settings.createRoute("appearance")) { launchSingleTop = true } },
                             onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },

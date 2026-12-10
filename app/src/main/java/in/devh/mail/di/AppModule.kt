@@ -54,7 +54,8 @@ object AppModule {
         @ApplicationContext context: Context,
         accountManager: AccountManager,
         themeStore: `in`.devh.mail.core.data.settings.ThemeStore,
-    ): `in`.devh.mail.theme.ProfileThemeSync = `in`.devh.mail.theme.ProfileThemeSync(context, accountManager, themeStore)
+        settings: SettingsDataStore,
+    ): `in`.devh.mail.theme.ProfileThemeSync = `in`.devh.mail.theme.ProfileThemeSync(context, accountManager, themeStore, settings)
 
     @Provides @Singleton
     fun provideSentEmailEvents(): MutableSharedFlow<SentEmailEvent> =
