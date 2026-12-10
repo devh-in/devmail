@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.detail
 
+import androidx.compose.foundation.border
 import `in`.devh.mail.ui.design.DesignStyle
 import `in`.devh.mail.ui.design.LocalDesignStyle
 import `in`.devh.mail.ui.components.AvatarCircle
@@ -2235,6 +2236,14 @@ private fun looksLikeYear(value: String): Boolean =
 private fun VerificationCodeBanner(code: String) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        ShellBanner(k, "verification code", code.toCharArray().joinToString(" "), "copy") {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(code))
+            android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        return
+    }
     Surface(
         shape = cornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -2274,6 +2283,8 @@ private val CALL_LINK = Regex("""https://calls\.devh\.in/c/[A-Za-z0-9-]+""")
 @Composable
 private fun JoinCallBanner(link: String) {
     val handler = LocalCallLinkHandler.current
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) { ShellBanner(k, "call invitation", "calls.devh.in", "join") { handler(link) }; return }
     Surface(
         shape = cornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -2294,6 +2305,18 @@ private fun JoinCallBanner(link: String) {
     }
 }
 
+
+/** Shell's boxed note above a mail body, with one action. */
+@Composable
+private fun ShellBanner(k: `in`.devh.mail.ui.design.DK, label: String, value: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).border(1.dp, k.fg).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            `in`.devh.mail.ui.design.DText("# $label", 12f, k.dim, family = k.family)
+            `in`.devh.mail.ui.design.DText(value, 16f, k.fg, weight = 800, family = k.family, maxLines = 1)
+        }
+        `in`.devh.mail.ui.design.ShellAction(k, action, onAction, strong = true)
+    }
+}
 
 private fun cssColorLuminance(v: String): Float? {
     val t = v.trim().lowercase().removeSuffix("!important").trim()

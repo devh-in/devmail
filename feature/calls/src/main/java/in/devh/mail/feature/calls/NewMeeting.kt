@@ -3,7 +3,15 @@ package `in`.devh.mail.feature.calls
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import `in`.devh.mail.ui.design.DText
+import `in`.devh.mail.ui.design.DesignButton
+import `in`.devh.mail.ui.design.DesignRow
+import `in`.devh.mail.ui.design.ShellAction
+import `in`.devh.mail.ui.design.ShellInput
+import `in`.devh.mail.ui.design.press
+import `in`.devh.mail.ui.design.rememberDK
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +50,32 @@ internal fun NewMeetingSheet(api: CallsApi, onDismiss: () -> Unit, onStart: (cod
     }
 
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
+        val k = rememberDK()
+        if (k != null) {
+            val m = made
+            Column(Modifier.fillMaxWidth().imePadding()) {
+                if (m != null) {
+                    val link = "$CALLS_BASE/c/${m.code}"
+                    DText("# your meeting link", 15f, k.fg, weight = 800, family = k.family)
+                    DText("Share it with the people you want to meet. It doesn't expire.", 12.5f, k.dim, Modifier.padding(top = 6.dp), family = k.family, lh = 1.4f)
+                    DText(link, 13.5f, k.fg, Modifier.fillMaxWidth().padding(top = 12.dp).border(1.dp, k.t.line).press({ copy(context, link) }, "Copy link").padding(12.dp), family = k.family)
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DesignButton(k, "share", { shareCallLink(context, link, m.title) })
+                        DesignButton(k, "invite", { onOpenRoom(m.id) }, primary = false)
+                    }
+                    ShellAction(k, "join now", { onStart(m.code, m.title) }, strong = true)
+                } else {
+                    DText("# new meeting", 15f, k.fg, weight = 800, family = k.family)
+                    ShellInput(k, "title (optional)", title, { title = it })
+                    DesignRow(k, "start now", { if (!busy) create { onStart(it.code, it.title) } }, detail = "check mic and camera, then go in")
+                    DesignRow(k, "meet later", { if (!busy) create { made = it } }, detail = "get a link to share")
+                    DesignRow(k, "schedule", { if (!busy) create { onOpenRoom(it.id) } }, detail = "pick a time, invite by email")
+                    if (busy) DText("creating…", 12.5f, k.dim, family = k.family)
+                    error?.let { DText("! $it", 13.5f, k.fg, weight = 800, family = k.family) }
+                }
+            }
+            return@DevmailSheet
+        }
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             val m = made
             if (m != null) {

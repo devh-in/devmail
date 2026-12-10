@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.drive
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -736,6 +738,8 @@ private fun UploadRow(up: Upload, onCancel: () -> Unit) {
 
 @Composable
 private fun SheetAction(icon: ImageVector, label: String, danger: Boolean = false, onClick: () -> Unit) {
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) { `in`.devh.mail.ui.design.DesignRow(k, label.lowercase(), onClick, destructive = danger); return }
     val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = if (danger) c else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -750,6 +754,25 @@ private fun NameDialog(title: String, initial: String, confirm: String, selectBa
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val ok = v.text.trim().let { it.isNotEmpty() && it != "." && it != ".." && !it.contains('/') }
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("# ${title.lowercase()}") },
+            text = {
+                Column {
+                    // not ShellInput: renaming opens with the name selected and the extension left out
+                    androidx.compose.foundation.text.BasicTextField(v, { v = it }, Modifier.fillMaxWidth().focusRequester(focus).border(1.dp, k.t.line).padding(12.dp), singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = k.fg, fontFamily = k.family, fontSize = 14.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(k.fg))
+                    if (v.text.contains('/')) `in`.devh.mail.ui.design.DText("! names can't contain /", 12.5f, k.fg, Modifier.padding(top = 8.dp), weight = 800, family = k.family)
+                }
+            },
+            confirmButton = { `in`.devh.mail.ui.design.ShellAction(k, confirm.lowercase(), { onDone(v.text.trim()) }, strong = true, enabled = ok) },
+            dismissButton = { `in`.devh.mail.ui.design.ShellAction(k, "cancel", onDismiss) },
+        )
+        return
+    }
     `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -774,7 +797,19 @@ private fun ActionsSheet(
     val owner = role == "owner"
     val editor = owner || role == "editor"
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
+        val k = `in`.devh.mail.ui.design.rememberDK()
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            if (k != null) {
+                `in`.devh.mail.ui.design.DText("# ${n.name}", 15f, k.fg, weight = 800, family = k.family, maxLines = 2)
+                val meta = listOfNotNull(
+                    if (n.isFolder) null else sizeText(n.size), "modified ${fullDate(n.updated)}",
+                    if (n.mine) null else "owner: ${n.ownerEmail}",
+                    detail?.path?.dropLast(1)?.takeIf { it.isNotEmpty() }?.let { p -> "in " + p.joinToString(" / ") { it.name } },
+                    n.expires?.let { expiryText(it).lowercase() },
+                ).joinToString("\n")
+                `in`.devh.mail.ui.design.DText(meta, 12.5f, k.dim, Modifier.padding(top = 4.dp, bottom = 8.dp), family = k.family, lh = 1.5f)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(k.t.line))
+            } else {
             Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(iconOf(n), null, Modifier.size(32.dp), tint = if (n.isFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.padding(start = 16.dp)) {
@@ -793,6 +828,7 @@ private fun ActionsSheet(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            }
             if (n.trashed != null) {
                 SheetAction(Icons.Rounded.RestoreFromTrash, "Restore", onClick = onRestore)
                 SheetAction(Icons.Rounded.DeleteForever, "Delete forever", danger = true, onClick = onDeleteForever)
@@ -840,6 +876,77 @@ private fun ShareSheet(api: DriveApi, n: DNode, onDismiss: () -> Unit, say: (Str
     }
 
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        val k = `in`.devh.mail.ui.design.rememberDK()
+        if (k != null) {
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())) {
+                @Composable
+                fun note(text: String) = `in`.devh.mail.ui.design.DText("# $text", 12.5f, k.dim, Modifier.padding(vertical = 8.dp), family = k.family, lh = 1.4f)
+                `in`.devh.mail.ui.design.DText("# share ${n.name}", 15f, k.fg, weight = 800, family = k.family, maxLines = 2)
+                if (busy) note("saving…")
+                val d = detail
+                when {
+                    err != null -> `in`.devh.mail.ui.design.DText("! $err", 13.5f, k.fg, Modifier.padding(vertical = 16.dp), weight = 800, family = k.family)
+                    d == null -> note("loading…")
+                    else -> {
+                        note("people in your organization")
+                        fun save(list: List<DShare>) = exec { api.setShares(n.id, list.map { it.sub to it.role }) }
+                        if (d.shares.isEmpty()) note("only you have access")
+                        d.shares.forEach { s ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    `in`.devh.mail.ui.design.DText(s.name, 13.5f, k.fg, family = k.family, maxLines = 1)
+                                    if (s.name != s.email) `in`.devh.mail.ui.design.DText(s.email, 12f, k.dim, family = k.family, maxLines = 1)
+                                }
+                                var menu by remember { mutableStateOf(false) }
+                                Box {
+                                    `in`.devh.mail.ui.design.ShellAction(k, if (s.role == "editor") "can edit" else "can view", { menu = true }, strong = true)
+                                    `in`.devh.mail.ui.design.DevmailMenu(menu, { menu = false }) {
+                                        `in`.devh.mail.ui.design.DevmailMenuItem("Can view") { menu = false; if (s.role != "viewer") save(d.shares.map { if (it.sub == s.sub) it.copy(role = "viewer") else it }) }
+                                        `in`.devh.mail.ui.design.DevmailMenuItem("Can edit") { menu = false; if (s.role != "editor") save(d.shares.map { if (it.sub == s.sub) it.copy(role = "editor") else it }) }
+                                        `in`.devh.mail.ui.design.DevmailMenuItem("Remove access", destructive = true) { menu = false; save(d.shares.filter { it.sub != s.sub }) }
+                                    }
+                                }
+                            }
+                        }
+                        `in`.devh.mail.ui.design.ShellInput(k, "add people by name or email", find, { find = it })
+                        val q = find.trim().lowercase()
+                        if (q.isNotEmpty()) {
+                            val hits = members.filter { m -> d.shares.none { it.sub == m.sub } && (m.name.lowercase().contains(q) || m.email.lowercase().contains(q)) }.take(6)
+                            if (hits.isEmpty()) note("no one in your organization matches")
+                            hits.forEach { m -> `in`.devh.mail.ui.design.DesignRow(k, m.name, { find = ""; save(d.shares + DShare(m.sub, m.email, m.name, "viewer")) }, detail = m.email) }
+                        }
+                        Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(k.t.line))
+                        note("public links: anyone with a link can view and download${if (n.isFolder) " everything in this folder" else " this file"}, no sign-in")
+                        d.links.forEach { l ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, k.t.line).padding(start = 12.dp, top = 10.dp, end = 4.dp)) {
+                                `in`.devh.mail.ui.design.DText(l.url, 13f, k.fg, family = k.family, maxLines = 1)
+                                val exp = l.expires?.let { e -> if (daysLeft(e) == 0L) "expires today" else "expires ${dateText(e)}" } ?: "never expires"
+                                `in`.devh.mail.ui.design.DText("$exp · opened ${l.opened} time${if (l.opened == 1L) "" else "s"}", 12f, k.dim, Modifier.padding(top = 2.dp), family = k.family)
+                                Row {
+                                    `in`.devh.mail.ui.design.ShellAction(k, "copy", { copy(l.url) }, strong = true)
+                                    `in`.devh.mail.ui.design.ShellAction(k, "share", { send(l.url) }, strong = true)
+                                    Spacer(Modifier.weight(1f))
+                                    `in`.devh.mail.ui.design.ShellAction(k, "remove", { exec { api.deleteLink(l.token) } })
+                                }
+                            }
+                        }
+                        note("new link expires after")
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1 to "1 day", 7 to "7 days", 30 to "30 days", null to "never").forEach { (v, label) ->
+                                `in`.devh.mail.ui.design.DesignChip(k, label, days == v, { days = v })
+                            }
+                        }
+                        `in`.devh.mail.ui.design.DesignButton(k, "create link", {
+                            exec {
+                                val before = d.links.map { it.token }.toSet()
+                                api.createLink(n.id, days).also { r -> r.links.firstOrNull { it.token !in before }?.let { copy(it.url) } }
+                            }
+                        }, Modifier.padding(top = 8.dp), enabled = !busy)
+                    }
+                }
+            }
+            return@DevmailSheet
+        }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text("Share “${n.name}”", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp)) else Spacer(Modifier.height(12.dp))
@@ -943,6 +1050,36 @@ private fun MoveSheet(api: DriveApi, n: DNode, onDismiss: () -> Unit, onMove: (C
         runCatching { api.list(here?.id, "mine") }.fold({ l -> folders = l.items.filter { it.isFolder && it.id != n.id && it.mine } }, { err = it.message })
     }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        val k = `in`.devh.mail.ui.design.rememberDK()
+        if (k != null) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (here != null) `in`.devh.mail.ui.design.ShellBack(k.fg, k.t.line) { path.removeAt(path.lastIndex) }
+                    Column(Modifier.weight(1f)) {
+                        `in`.devh.mail.ui.design.DText("# move ${n.name}", 15f, k.fg, weight = 800, family = k.family, maxLines = 1)
+                        `in`.devh.mail.ui.design.DText("~/" + path.joinToString("/") { it.name }, 12.5f, k.dim, family = k.family, maxLines = 1)
+                    }
+                }
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(k.t.line))
+                Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp)) {
+                    val f = folders
+                    when {
+                        err != null -> `in`.devh.mail.ui.design.DText("! $err", 13.5f, k.fg, Modifier.padding(vertical = 16.dp), weight = 800, family = k.family)
+                        f == null -> `in`.devh.mail.ui.design.DText("loading…", 12.5f, k.dim, Modifier.align(Alignment.Center), family = k.family)
+                        f.isEmpty() -> `in`.devh.mail.ui.design.DText("# no folders here", 12.5f, k.dim, Modifier.align(Alignment.Center), family = k.family)
+                        else -> LazyColumn {
+                            items(f, key = { it.id }) { c -> `in`.devh.mail.ui.design.DesignRow(k, c.name, { path.add(Crumb(c.id, c.name)) }, lead = "/") }
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(k.t.line))
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    `in`.devh.mail.ui.design.DesignButton(k, "cancel", onDismiss, primary = false)
+                    `in`.devh.mail.ui.design.DesignButton(k, "move here", { onMove(here) }, enabled = here?.id != n.parent)
+                }
+            }
+            return@DevmailSheet
+        }
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (here != null) IconButton({ path.removeAt(path.lastIndex) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Up") }

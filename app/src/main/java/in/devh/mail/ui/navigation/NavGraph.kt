@@ -428,7 +428,7 @@ fun NavGraph(
                 val tabAcc = activeAccount
                 val material = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
                 val chatSession = remember(tabAcc?.id) { tabAcc?.let { devhSessionOf(appContext, it) } }
-                val chatUnread = if (material) `in`.devh.mail.feature.chat.rememberChatUnread(chatSession) else 0 // Shell's key row has no badges
+                val chatUnread = `in`.devh.mail.feature.chat.rememberChatUnread(chatSession)
                 val chatTab: @Composable (() -> Unit, () -> Unit) -> Unit = { onMeet, back ->
                     if (tabAcc != null && chatSession != null) `in`.devh.mail.feature.chat.ChatHost(
                         session = chatSession, account = tabAcc.email, startConv = null, onBack = back, onMeet = onMeet

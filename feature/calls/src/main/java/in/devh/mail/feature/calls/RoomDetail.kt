@@ -265,6 +265,42 @@ private fun AddMemberDialog(api: CallsApi, existing: Set<String>, onDismiss: () 
         if (people != null) kotlinx.coroutines.delay(250)
         people = runCatching { api.people(query.trim()) }.recoverCatching { api.orgMembers() }.getOrDefault(emptyList())
     }
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        `in`.devh.mail.ui.design.DevmailAlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("# add people") },
+            text = {
+                Column {
+                    Row {
+                        `in`.devh.mail.ui.design.DesignChip(k, "on devh", tab == 0, { tab = 0 })
+                        `in`.devh.mail.ui.design.DesignChip(k, "guest", tab == 1, { tab = 1 })
+                    }
+                    if (tab == 0) {
+                        `in`.devh.mail.ui.design.ShellInput(k, "name or email", query, { query = it })
+                        val shown = people.orEmpty().filter { it.sub !in existing }
+                        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                            if (people == null) item { `in`.devh.mail.ui.design.DText("searching…", 12.5f, k.dim, Modifier.padding(vertical = 12.dp), family = k.family) }
+                            if (people != null && shown.isEmpty()) item {
+                                if (query.contains("@")) `in`.devh.mail.ui.design.DesignRow(k, "invite ${query.trim()}", { onAdd { id -> api.addExternalMember(id, query.trim().substringBefore("@"), query.trim()) } }, detail = "by email, with a personal link")
+                                else `in`.devh.mail.ui.design.DText("# nobody found. type an email to invite someone new.", 12.5f, k.dim, Modifier.padding(vertical = 12.dp), family = k.family, lh = 1.4f)
+                            }
+                            items(shown, key = { it.sub }) { p ->
+                                `in`.devh.mail.ui.design.DesignRow(k, p.name, { onAdd { id -> api.addInternalMember(id, p.sub, invite = true) } }, detail = p.email)
+                            }
+                        }
+                    } else {
+                        `in`.devh.mail.ui.design.ShellInput(k, "name", name, { name = it })
+                        `in`.devh.mail.ui.design.ShellInput(k, "email", email, { email = it }, keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Email))
+                        `in`.devh.mail.ui.design.DText("# they get an email with a personal link", 12.5f, k.dim, Modifier.padding(top = 8.dp), family = k.family)
+                    }
+                }
+            },
+            confirmButton = { if (tab == 1) `in`.devh.mail.ui.design.ShellAction(k, "invite", { onAdd { id -> api.addExternalMember(id, name.ifBlank { email.substringBefore("@") }, email.trim()) } }, strong = true, enabled = email.contains("@")) },
+            dismissButton = { `in`.devh.mail.ui.design.ShellAction(k, "close", onDismiss) }
+        )
+        return
+    }
     `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add people") },
@@ -311,7 +347,27 @@ private fun ScheduleDialog(roomTitle: String, onDismiss: () -> Unit, onSave: (St
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
 
-    `in`.devh.mail.ui.design.DevmailAlertDialog(
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) `in`.devh.mail.ui.design.DevmailAlertDialog(
+        onDismissRequest = onDismiss, title = { Text("# schedule meeting") },
+        text = {
+            Column {
+                `in`.devh.mail.ui.design.ShellInput(k, "title", title, { title = it })
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    `in`.devh.mail.ui.design.DesignButton(k, date.format(DateTimeFormatter.ofPattern("d MMM")), { pickDate = true }, Modifier.weight(1f), primary = false)
+                    `in`.devh.mail.ui.design.DesignButton(k, time.format(DateTimeFormatter.ofPattern("HH:mm")), { pickTime = true }, Modifier.weight(1f), primary = false)
+                }
+                `in`.devh.mail.ui.design.ShellInput(k, "minutes", duration, { duration = it.filter(Char::isDigit).take(3) }, keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+                `in`.devh.mail.ui.design.ShellInput(k, "notes (optional)", notes, { notes = it }, single = false)
+                `in`.devh.mail.ui.design.ShellToggle(k, "email an invite to members", notify) { notify = it }
+            }
+        },
+        confirmButton = {
+            `in`.devh.mail.ui.design.ShellAction(k, "schedule", { onSave(title.trim(), ZonedDateTime.of(date, time, ZoneId.systemDefault()), duration.toInt(), notes.trim(), notify) }, strong = true, enabled = (duration.toIntOrNull() ?: 0) > 0)
+        },
+        dismissButton = { `in`.devh.mail.ui.design.ShellAction(k, "cancel", onDismiss) }
+    )
+    else `in`.devh.mail.ui.design.DevmailAlertDialog(
         onDismissRequest = onDismiss, title = { Text("Schedule meeting") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

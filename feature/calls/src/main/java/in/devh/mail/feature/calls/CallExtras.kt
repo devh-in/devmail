@@ -14,6 +14,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import `in`.devh.mail.ui.design.DText
+import `in`.devh.mail.ui.design.DesignButton
+import `in`.devh.mail.ui.design.DesignRow
+import `in`.devh.mail.ui.design.ShellAction
+import `in`.devh.mail.ui.design.ShellInput
+import `in`.devh.mail.ui.design.bTop
+import `in`.devh.mail.ui.design.rememberDK
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -244,6 +252,18 @@ private fun EndedScreen(e: CallEnded, onOpenChat: (String) -> Unit) {
     LaunchedEffect(e) { delay(if (e.direct) 2200 else 4000); if (CallManager.ended.value == e) CallManager.ended.value = null }
     BackHandler { CallManager.ended.value = null }
     `in`.devh.mail.ui.theme.DevmailDarkTheme {
+        val k = rememberDK()
+        if (k != null) {
+            Column(Modifier.fillMaxSize().background(k.t.bg).padding(32.dp), verticalArrangement = Arrangement.Center) {
+                DText("$ ${e.title}", 18f, k.fg, weight = 800, family = k.family)
+                DText("# " + e.message.lowercase() + if (e.seconds > 0) " · ${fmtLength(e.seconds)}" else "", 13f, k.dim, Modifier.padding(top = 8.dp), family = k.family, lh = 1.5f)
+                Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    e.chatConv?.let { conv -> DesignButton(k, "open chat", { CallManager.ended.value = null; onOpenChat(conv) }, primary = false) }
+                    DesignButton(k, "done", { CallManager.ended.value = null })
+                }
+            }
+            return@DevmailDarkTheme
+        }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 AvatarCircle(photoUrl = null, displayName = e.title, size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)
@@ -275,6 +295,15 @@ internal fun fmtLength(s: Long) = when {
 /** Waiting for a host to let you in. */
 @Composable
 internal fun WaitingScreen(st: CallUiState, client: CallClient) {
+    val k = rememberDK()
+    if (k != null) {
+        Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
+            DText("$ ${st.title.ifBlank { "meeting" }}", 18f, k.fg, weight = 800, family = k.family)
+            DText("# asking to join… a host will let you in soon", 13f, k.dim, Modifier.padding(top = 8.dp), family = k.family, lh = 1.5f)
+            DesignButton(k, "cancel", { client.leave() }, Modifier.padding(top = 24.dp), primary = false)
+        }
+        return
+    }
     val pulse = rememberInfiniteTransition(label = "wait").animateFloat(1f, 1.08f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "p")
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.scale(pulse.value)) { Icon(Icons.Rounded.MeetingRoom, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary) }
@@ -320,6 +349,14 @@ internal fun RingingStrip(st: CallUiState, client: CallClient, modifier: Modifie
     if (ringing.isEmpty()) return
     val scope = rememberCoroutineScope()
     val names = ringing.flatMap { r -> r.to.filter { it.state == "ringing" }.map { it.name } }.distinct()
+    val k = rememberDK()
+    if (k != null) {
+        Row(modifier.background(k.t.bg).border(1.dp, k.t.line).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            DText("> ringing ${names.take(3).joinToString(", ")}${if (names.size > 3) " +${names.size - 3}" else ""}", 12.5f, k.fg, Modifier.weight(1f, fill = false), family = k.family, maxLines = 1)
+            ShellAction(k, "stop", { scope.launch { ringing.forEach { runCatching { client.cancelRing(it.id) } } } }, strong = true)
+        }
+        return
+    }
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = modifier) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.RingVolume, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -335,6 +372,21 @@ internal fun RingingStrip(st: CallUiState, client: CallClient, modifier: Modifie
 internal fun KnockBanner(st: CallUiState, client: CallClient, onMore: () -> Unit, modifier: Modifier = Modifier) {
     if (!st.isHost || st.waiting.isEmpty()) return
     val w = st.waiting.first()
+    val k = rememberDK()
+    if (k != null) {
+        Row(modifier.fillMaxWidth().background(k.t.bg).border(1.dp, k.fg).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                DText(if (st.waiting.size == 1) "> ${w.name} wants to join" else "> ${st.waiting.size} people want to join", 13f, k.fg, weight = 800, family = k.family, maxLines = 1)
+                DText(if (w.guest) "guest" else w.email.ifBlank { "outside your organization" }, 12f, k.dim, family = k.family, maxLines = 1)
+            }
+            if (st.waiting.size > 1) ShellAction(k, "see all", onMore, strong = true)
+            else {
+                ShellAction(k, "deny", { client.deny(w.id) })
+                ShellAction(k, "admit", { client.admit(w.id) }, strong = true)
+            }
+        }
+        return
+    }
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             AvatarCircle(photoUrl = null, displayName = w.name, size = 34.dp, textStyle = MaterialTheme.typography.titleSmall)
@@ -357,6 +409,49 @@ internal fun KnockBanner(st: CallUiState, client: CallClient, onMore: () -> Unit
 internal fun PeopleExtras(st: CallUiState, client: CallClient, onAdd: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val k = rememberDK()
+    if (k != null) {
+        @Composable
+        fun person(name: String, meta: String, actions: @Composable RowScope.() -> Unit) {
+            Row(Modifier.fillMaxWidth().bTop(1.dp, k.t.line).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    DText(name, 13.5f, k.fg, family = k.family, maxLines = 1)
+                    DText(meta, 12f, k.dim, family = k.family, maxLines = 1)
+                }
+                actions()
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                DesignButton(k, "add people", onAdd)
+                DesignButton(k, "share link", { shareCallLink(context, client.joinLink, st.title) }, primary = false)
+            }
+            if (st.isHost && st.waiting.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DText("# waiting to join (${st.waiting.size})", 12.5f, k.dim, Modifier.weight(1f), weight = 700, family = k.family)
+                    if (st.waiting.size > 1) ShellAction(k, "admit all", { st.waiting.forEach { client.admit(it.id) } }, strong = true)
+                }
+                st.waiting.forEach { w ->
+                    person(w.name, if (w.guest) "guest" else w.email) {
+                        ShellAction(k, "deny", { client.deny(w.id) })
+                        ShellAction(k, "admit", { client.admit(w.id) }, strong = true)
+                    }
+                }
+            }
+            val rung = st.rings.flatMap { r -> r.to.filter { it.state != "joined" }.map { r to it } }
+            if (rung.isNotEmpty()) {
+                DText("# called", 12.5f, k.dim, Modifier.padding(top = 10.dp, bottom = 4.dp), weight = 700, family = k.family)
+                rung.forEach { (r, p) ->
+                    person(p.name, ringStateText(p.state).lowercase()) {
+                        if (p.state == "ringing") ShellAction(k, "stop", { scope.launch { runCatching { client.cancelRing(r.id) } } }, strong = true)
+                        else if (p.state in setOf("declined", "missed", "cancelled")) ShellAction(k, "ring again", { scope.launch { runCatching { client.ring(listOf(p.sub)) } } }, strong = true)
+                    }
+                }
+            }
+            Box(Modifier.padding(top = 10.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(k.t.line))
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
             Button(onAdd) { Icon(Icons.Rounded.PersonAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add people") }
@@ -435,6 +530,38 @@ internal fun AddPeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -
         }
     }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss, fullHeight = true) {
+        val k = rememberDK()
+        if (k != null) {
+            Column(Modifier.fillMaxWidth().imePadding().heightIn(min = 360.dp, max = 600.dp)) {
+                DText("# add people", 15f, k.fg, weight = 800, family = k.family)
+                ShellInput(k, "name or email", q, { q = it })
+                msg?.let { DText("> $it", 12.5f, k.fg, Modifier.padding(top = 6.dp), weight = 700, family = k.family) }
+                LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+                    val email = q.trim()
+                    if (email.contains("@") && results.none { it.email.equals(email, true) }) item {
+                        DesignRow(k, "call $email", { if (busy == null) ring(email, email) }, detail = if (busy == email) "ringing…" else "they get a ring if they use devh")
+                    }
+                    items(results, key = { it.sub }) { p ->
+                        val state = when {
+                            busy == p.sub -> "ringing…"
+                            p.name in inCall -> "in call"
+                            p.sub in ringing -> "ringing…"
+                            else -> null
+                        }
+                        Row(Modifier.fillMaxWidth().bTop(1.dp, k.t.line).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                DText(p.name, 13.5f, k.fg, family = k.family, maxLines = 1)
+                                DText(p.email, 12f, k.dim, family = k.family, maxLines = 1)
+                            }
+                            if (state != null) DText(state, 12.5f, k.dim, family = k.family)
+                            else ShellAction(k, "ring", { ring(p.sub, p.name) }, strong = true, enabled = busy == null)
+                        }
+                    }
+                    if (results.isEmpty() && !email.contains("@")) item { DText(if (q.isBlank()) "# type a name or an email address" else "# nobody found", 12.5f, k.dim, Modifier.padding(vertical = 12.dp), family = k.family) }
+                }
+            }
+            return@DevmailSheet
+        }
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).heightIn(min = 360.dp, max = 600.dp)) {
             Text("Add people", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
@@ -480,6 +607,18 @@ internal fun AddPeopleSheet(st: CallUiState, client: CallClient, onDismiss: () -
 internal fun AudioSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit) {
     val routes = remember { client.media.availableRoutes() }
     `in`.devh.mail.ui.design.DevmailSheet(onDismissRequest = onDismiss) {
+        val k = rememberDK()
+        if (k != null) {
+            DText("# audio", 15f, k.fg, Modifier.padding(vertical = 8.dp), weight = 800, family = k.family)
+            routes.forEach { r ->
+                DesignRow(k, when (r) { AudioRoute.Speaker -> "speaker"; AudioRoute.Earpiece -> "phone"; AudioRoute.Bluetooth -> "bluetooth" },
+                    { client.setRoute(r); if (st.deaf) client.setDeaf(false); onDismiss() }, selected = st.route == r && !st.deaf)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(k.t.line))
+            DesignRow(k, if (st.deaf) "reconnect audio" else "disconnect audio", { client.setDeaf(!st.deaf); onDismiss() },
+                detail = if (st.deaf) "hear the call and use your mic again" else "hear and send nothing. you stay in the call.", destructive = !st.deaf)
+            return@DevmailSheet
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Audio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
             routes.forEach { r ->

@@ -1013,7 +1013,7 @@ fun InboxScreen(
         androidx.compose.runtime.CompositionLocalProvider(`in`.devh.mail.ui.design.LocalTopLevel provides chrome) {
             if (!material) `in`.devh.mail.feature.inbox.design.ShellFrame(
                 tab = mainTab.key, bar = `in`.devh.mail.ui.theme.LocalThemeConfig.current.nav, barsHidden = barsHidden,
-                onTab = { key -> MainTab.of(key)?.let(onTab) }, onNavChange = { viewModel.setNav(it) },
+                onTab = { key -> MainTab.of(key)?.let(onTab) }, onNavChange = { viewModel.setNav(it) }, chatUnread = chatUnread,
             ) { page(mainTab) }
             else MainFrame(
                 tab = mainTab, onTab = onTab,

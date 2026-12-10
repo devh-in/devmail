@@ -848,6 +848,25 @@ private fun SharePicker(store: ChatStore, share: ChatShare, onCancel: () -> Unit
     var q by remember { mutableStateOf("") }
     val me = store.me
     val list = (convs ?: emptyList()).filter { q.isBlank() || it.title(me).contains(q.trim(), ignoreCase = true) }.sortedByDescending { it.lastAt }
+    val k = `in`.devh.mail.ui.design.rememberDK()
+    if (k != null) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+            `in`.devh.mail.ui.design.ShellHeader(k, "~/chat/send", onCancel)
+            val what = when {
+                share.files.size == 1 -> share.files[0].name
+                share.files.size > 1 -> "${share.files.size} files"
+                else -> share.text.replace(Regex("\\s+"), " ")
+            }
+            `in`.devh.mail.ui.design.DText("> $what", 12.5f, k.dim, Modifier.padding(horizontal = 20.dp), family = k.family, maxLines = 1)
+            Box(Modifier.padding(horizontal = 20.dp)) { `in`.devh.mail.ui.design.ShellInput(k, "search conversations", q, { q = it }) }
+            if (convs == null) `in`.devh.mail.ui.design.DesignLoading(k)
+            else LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                items(list, key = { it.id }) { c -> ConvRow(c, me, online, onClick = { onPick(c.id) }) }
+                if (list.isEmpty()) item { `in`.devh.mail.ui.design.ShellComment(k, "no conversations") }
+            }
+        }
+        return
+    }
     Scaffold(
         topBar = {
             Column(Modifier.statusBarsPadding()) {

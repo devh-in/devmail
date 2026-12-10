@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.feature.calls.DevhSession
+import `in`.devh.mail.ui.design.ShellInput
 import `in`.devh.mail.ui.design.DField
 import `in`.devh.mail.ui.design.DK
 import `in`.devh.mail.ui.design.DText
@@ -497,19 +498,9 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
 /** An on/off line: `[x] label` in Shell, a switch row on Material. */
 @Composable
 private fun Toggle(k: DK?, label: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    if (k != null) DText("${if (on) "[x]" else "[ ]"} $label", 14f, k.fg, modifier.fillMaxWidth().press({ onChange(!on) }).padding(vertical = 12.dp), family = k.family)
+    if (k != null) `in`.devh.mail.ui.design.ShellToggle(k, label, on, modifier, onChange)
     else Row(modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f)); Switch(on, onChange)
-    }
-}
-
-/** A Shell form field: a dim `# label` over a ruled line. */
-@Composable
-private fun ShellInput(k: DK, label: String, value: String, onChange: (String) -> Unit, single: Boolean = true, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, onDone: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        DText("# $label", 12.5f, k.dim, family = k.family, weight = 700)
-        DField(value, onChange, "", k.fg, k.dim, k.family, 14f, modifier = Modifier.fillMaxWidth().bBottom(1.dp, k.t.line).semantics { contentDescription = label },
-            lines = if (single) 1 else 5, keyboard = keyboard, actions = androidx.compose.foundation.text.KeyboardActions(onDone = onDone?.let { f -> { f() } }))
     }
 }
 

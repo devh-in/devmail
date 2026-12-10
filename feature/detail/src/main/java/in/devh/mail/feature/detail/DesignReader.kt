@@ -65,9 +65,9 @@ internal fun snoozePresets(use24: Boolean): List<Triple<String, String, Long>> {
 
 @Composable
 private fun SnoozeMenu(open: Boolean, onDismiss: () -> Unit, m: ReaderModel) {
-    DropdownMenu(open, onDismiss) {
+    `in`.devh.mail.ui.design.DevmailMenu(open, onDismiss) {
         snoozePresets(m.use24).forEach { (label, at, ms) ->
-            DropdownMenuItem(text = { Text("$label · $at") }, onClick = { onDismiss(); m.onSnooze(ms) })
+            `in`.devh.mail.ui.design.DevmailMenuItem("$label · $at") { onDismiss(); m.onSnooze(ms) }
         }
     }
 }

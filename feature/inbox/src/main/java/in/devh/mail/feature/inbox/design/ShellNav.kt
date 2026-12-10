@@ -33,6 +33,7 @@ internal fun shellApps(open: (String) -> Unit) = listOf(
 internal fun ShellFrame(
     tab: String, bar: List<String>, barsHidden: Boolean,
     onTab: (String) -> Unit, onNavChange: (List<String>) -> Unit,
+    chatUnread: Int = 0,
     page: @Composable () -> Unit,
 ) {
     val dark = LocalDesignDark.current
@@ -49,7 +50,8 @@ internal fun ShellFrame(
         ) {
             bar.ifEmpty { listOf("mail") }.forEach { key ->
                 val name = if (key == "mail") "mail" else apps.firstOrNull { it.key == key }?.name
-                if (name != null) ShellKey(name, Modifier.weight(1f), t, selected = key == tab) { onTab(key) }
+                val label = if (key == "chat" && chatUnread > 0) "$name(${if (chatUnread > 99) "99+" else chatUnread})" else name
+                if (name != null) ShellKey(label.orEmpty(), Modifier.weight(1f), t, selected = key == tab) { onTab(key) }
             }
             ShellKey("⋯", Modifier.weight(.6f), t) { more = true }
         }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 // Shared pieces for the Shell layouts of Calendar, Drive and Forms, in the voice of Shell mail and
@@ -80,4 +82,21 @@ fun ShellBack(ink: androidx.compose.ui.graphics.Color, line: androidx.compose.ui
     Box(Modifier.size(width = 46.dp, height = 48.dp).press(onBack, "Back"), Alignment.CenterStart) {
         Box(Modifier.size(34.dp).border(1.dp, line), Alignment.Center) { DText("←", 16f, ink, weight = 700, family = JetBrainsMono) }
     }
+}
+
+/** A Shell form field: a dim `# label` over a ruled line. */
+@Composable
+fun ShellInput(k: DK, label: String, value: String, onChange: (String) -> Unit, single: Boolean = true, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, onDone: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        DText("# $label", 12.5f, k.dim, family = k.family, weight = 700)
+        DField(value, onChange, "", k.fg, k.dim, k.family, 14f,
+            modifier = Modifier.fillMaxWidth().bBottom(1.dp, k.t.line).semantics { contentDescription = label },
+            lines = if (single) 1 else 5, keyboard = keyboard, actions = androidx.compose.foundation.text.KeyboardActions(onDone = onDone?.let { f -> { f() } }))
+    }
+}
+
+/** `[x] label`: Shell's switch. */
+@Composable
+fun ShellToggle(k: DK, label: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    DText("${if (on) "[x]" else "[ ]"} $label", 14f, k.fg, modifier.fillMaxWidth().press({ onChange(!on) }).padding(vertical = 12.dp), family = k.family)
 }

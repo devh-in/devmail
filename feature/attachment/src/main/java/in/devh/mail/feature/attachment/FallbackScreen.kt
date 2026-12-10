@@ -55,6 +55,22 @@ fun FallbackScreen(
             `in`.devh.mail.ui.design.DevmailTopBar(name, onBack)
         }
     ) { padding ->
+        val k = `in`.devh.mail.ui.design.rememberDK()
+        if (k != null) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(28.dp), verticalArrangement = Arrangement.Center) {
+                `in`.devh.mail.ui.design.DText("$ $name", 16f, k.fg, weight = 800, family = k.family, maxLines = 2)
+                `in`.devh.mail.ui.design.DText("# " + (if (size > 0) formatFileSize(size) + " · " else "") + "no preview for this file type", 13f, k.dim, Modifier.padding(top = 8.dp), family = k.family, lh = 1.5f)
+                if (bytes != null) `in`.devh.mail.ui.design.DesignButton(k, "open in app", {
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cacheAttachment(context, name, bytes))
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mimeType)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Open with..."))
+                }, Modifier.padding(top = 20.dp))
+            }
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -157,4 +173,9 @@ fun FallbackScreen(
             }
         }
     }
+}
+
+private fun cacheAttachment(context: android.content.Context, name: String, bytes: ByteArray): File {
+    val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
+    return File(dir, name.replace(Regex("[^a-zA-Z0-9._-]"), "_")).apply { writeBytes(bytes) }
 }
