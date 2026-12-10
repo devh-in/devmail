@@ -93,7 +93,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                         Modifier.fillMaxWidth().bTop(1.dp, t.line)
                             .press(
                                 { if (model.selecting) actions.onToggleSelect(m) else actions.onOpen(m) },
-                                onLong = { if (model.selecting) actions.onToggleSelect(m) else actions.onLongPress(m) },
+                                onLong = { if (model.selecting) actions.onToggleSelect(m) else actions.onStartSelect(m) },
                             )
                             .padding(horizontal = 20.dp, vertical = 9.dp)
                     ) {
@@ -145,7 +145,6 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                                     "a", "all" -> unreadOnly = false
                                     "sch", "scheduled" -> actions.onScheduled()
                                     "read", "readall" -> actions.onMarkAllRead()
-                                    "select" -> actions.onStartSelect()
                                 }
                                 actions.onQuery("")
                             } else if (q.isNotEmpty()) actions.onServerSearch(q)
@@ -159,7 +158,6 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                     ShellKey(":f", Modifier.width(44.dp).semantics { contentDescription = "Folders" }, t) { folders = true }
                     FolderMenu(folders, { folders = false }, model, actions, buildList {
                         add((if (model.scheduledCount > 0) "scheduled (${model.scheduledCount})" else "scheduled") to actions.onScheduled)
-                        add("select" to actions.onStartSelect)
                         if (model.unreadCount > 0 && (model.tab == InboxTab.INBOX || model.tab == InboxTab.UNIFIED)) add("mark all read" to actions.onMarkAllRead)
                         if (model.tab == InboxTab.SPAM && model.threads.isNotEmpty()) add("move spam to trash" to actions.onSpamToTrash)
                         add("settings" to actions.onSettings)
@@ -211,6 +209,10 @@ private fun ShellSelection(model: DesignInboxModel, actions: DesignInboxActions,
         Row(verticalAlignment = Alignment.CenterVertically) {
             DText("${model.selected.size} selected", 13.5f, k.fg, Modifier.weight(1f), weight = 800, family = k.family)
             ShellAction(k, "all", { actions.onSelectAll(shown) })
+            // snooze, delete forever and the rest of the single-mail menu
+            shown.singleOrNull { it.threadId in model.selected }?.let { one ->
+                if (model.selected.size == 1) ShellAction(k, "more", { actions.onEndSelect(); actions.onLongPress(one) })
+            }
             ShellAction(k, "done", actions.onEndSelect, strong = true)
         }
         val any = model.selected.isNotEmpty()

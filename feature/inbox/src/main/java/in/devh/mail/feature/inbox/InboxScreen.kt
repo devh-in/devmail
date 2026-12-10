@@ -336,7 +336,7 @@ fun InboxScreen(
                             onMarkAllRead = { viewModel.markAllAsRead() },
                             onSpamToTrash = { showMoveToTrashDialog = true },
                             onCancelDownload = { viewModel.cancelBodyBackfill() },
-                            onStartSelect = { viewModel.startBulkSelect() },
+                            onStartSelect = { viewModel.enterBulkSelectMode(it.threadId) },
                             onToggleSelect = { viewModel.toggleThreadSelection(it.threadId) },
                             onSelectAll = { list -> viewModel.selectThreads(list.map { it.threadId }) },
                             onEndSelect = { viewModel.exitBulkSelectMode() },

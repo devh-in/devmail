@@ -83,7 +83,9 @@ class InboxViewModel @Inject constructor(
         val threadId: String,
         val message: String,
         val actionType: ActionType,
-        val isPendingSend: Boolean = false
+        val isPendingSend: Boolean = false,
+        /** Every (threadId, accountId) the action covers, so Undo and dismiss reach all of a bulk action. */
+        val batch: List<Pair<String, String?>> = emptyList()
     )
     enum class ActionType { ARCHIVE, DELETE, EMPTY_TRASH, SEND, SNOOZE, UNARCHIVE, RESTORE }
     private val _toastState = MutableStateFlow<ToastState?>(null)
@@ -674,18 +676,25 @@ class InboxViewModel @Inject constructor(
             repository.toggleStar(threadId, thread.isStarred, accountId)
         }
     }
-    private fun queueAction(threadId: String, type: ActionType, message: String, accountId: String? = null) {
-        pendingHideIdsSnapshot[threadId] = true
-        _toastState.value = ToastState(threadId, message, type)
-        pendingActionJobs[threadId]?.cancel()
-        pendingActionJobs[threadId] = viewModelScope.launch {
+    private fun queueAction(threadId: String, type: ActionType, message: String, accountId: String? = null) =
+        queueActions(listOf(threadId to accountId), type, message)
+
+    /** One pending job and one toast for the lot: a toast per thread left Undo reaching only the last. */
+    private fun queueActions(batch: List<Pair<String, String?>>, type: ActionType, message: String) {
+        val key = batch.joinToString("|") { it.first }
+        batch.forEach { pendingHideIdsSnapshot[it.first] = true }
+        _toastState.value = ToastState(key, message, type, batch = batch)
+        pendingActionJobs[key]?.cancel()
+        pendingActionJobs[key] = viewModelScope.launch {
             try {
                 delay(4000)
-                executeAction(threadId, type, accountId)
-            } catch (e: Exception) {
-                android.util.Log.w(TAG, "queueAction failed", e)
+                pendingActionJobs.remove(key)
+                // one failure must not leave the rest undone
+                batch.forEach { (id, account) ->
+                    runCatching { executeAction(id, type, account) }.onFailure { android.util.Log.w(TAG, "queued action failed", it) }
+                }
             } finally {
-                if (_toastState.value?.threadId == threadId) {
+                if (_toastState.value?.threadId == key) {
                     _toastState.value = null
                 }
             }
@@ -733,6 +742,7 @@ class InboxViewModel @Inject constructor(
                 pendingActionJobs[threadId]?.cancel()
                 pendingActionJobs.remove(threadId)
                 pendingHideIdsSnapshot.remove(threadId)
+                currentToast.batch.forEach { pendingHideIdsSnapshot.remove(it.first) }
                 _toastState.value = null
             }
         }
@@ -754,7 +764,8 @@ class InboxViewModel @Inject constructor(
                 pendingHiddenTrashIds.forEach { pendingHideIdsSnapshot.remove(it) }
                 pendingHiddenTrashIds.clear()
             } else {
-                executeAction(threadId, currentToast.actionType)
+                pendingActionJobs.remove(threadId)
+                currentToast.batch.ifEmpty { listOf(threadId to null) }.forEach { (id, account) -> executeAction(id, currentToast.actionType, account) }
             }
             _toastState.value = null
         }
@@ -793,9 +804,6 @@ class InboxViewModel @Inject constructor(
         _lastSelectedThreadId.value = threadId
         _selectedThreadIds.value = setOf(threadId)
     }
-    /** Selection with nothing picked yet, for designs that start it from a menu. */
-    fun startBulkSelect() { _isBulkSelectMode.value = true }
-
     fun exitBulkSelectMode() {
         _isBulkSelectMode.value = false
         _lastSelectedThreadId.value = null
@@ -845,13 +853,13 @@ class InboxViewModel @Inject constructor(
     fun bulkArchive() {
         val threads = selectedThreads()
         if (threads.isEmpty()) return
-        threads.forEach { queueAction(it.threadId, ActionType.ARCHIVE, "Conversation archived", it.accountId) }
+        queueActions(threads.map { it.threadId to it.accountId }, ActionType.ARCHIVE, if (threads.size == 1) "Conversation archived" else "${threads.size} conversations archived")
         exitBulkSelectMode()
     }
     fun bulkDelete() {
         val threads = selectedThreads()
         if (threads.isEmpty()) return
-        threads.forEach { queueAction(it.threadId, ActionType.DELETE, "Conversation deleted", it.accountId) }
+        queueActions(threads.map { it.threadId to it.accountId }, ActionType.DELETE, if (threads.size == 1) "Conversation deleted" else "${threads.size} conversations deleted")
         exitBulkSelectMode()
     }
     fun bulkMarkRead() {
@@ -902,13 +910,13 @@ class InboxViewModel @Inject constructor(
     fun bulkUnarchive() {
         val threads = selectedThreads()
         if (threads.isEmpty()) return
-        threads.forEach { queueAction(it.threadId, ActionType.UNARCHIVE, "Conversation unarchived", it.accountId) }
+        queueActions(threads.map { it.threadId to it.accountId }, ActionType.UNARCHIVE, if (threads.size == 1) "Conversation unarchived" else "${threads.size} conversations unarchived")
         exitBulkSelectMode()
     }
     fun bulkRestore() {
         val threads = selectedThreads()
         if (threads.isEmpty()) return
-        threads.forEach { queueAction(it.threadId, ActionType.RESTORE, "Conversation restored", it.accountId) }
+        queueActions(threads.map { it.threadId to it.accountId }, ActionType.RESTORE, if (threads.size == 1) "Conversation restored" else "${threads.size} conversations restored")
         exitBulkSelectMode()
     }
     fun bulkReportNotSpam() {

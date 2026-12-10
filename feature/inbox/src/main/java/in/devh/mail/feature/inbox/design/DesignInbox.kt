@@ -106,7 +106,7 @@ internal class DesignInboxActions(
     val onMarkAllRead: () -> Unit = {},
     val onSpamToTrash: () -> Unit = {},
     val onCancelDownload: () -> Unit = {},
-    val onStartSelect: () -> Unit = {},
+    val onStartSelect: (EmailThread) -> Unit = {},
     val onToggleSelect: (EmailThread) -> Unit = {},
     val onSelectAll: (List<EmailThread>) -> Unit = {},
     val onEndSelect: () -> Unit = {},
