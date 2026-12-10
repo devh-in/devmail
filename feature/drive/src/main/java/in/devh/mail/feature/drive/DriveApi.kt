@@ -138,8 +138,10 @@ class DriveApi(val session: DevhSession) {
     suspend fun deleteLink(token: String): Detail = detailOf(JSONObject(call("DELETE", "/api/links/${enc(token)}")))
 
     /**
-     * Uploads in parts of the size the server asks for, reporting 0..1. Cancelling the coroutine
-     * stops it and frees the reserved space.
+     * Uploads in parts of the size the server asks for, each PUT straight to storage on a presigned URL,
+     * reporting 0..1. The server wrote the file's row (owner, folder) when the upload started and checks
+     * with storage itself before it makes it a file. Cancelling the coroutine before the last part stops it
+     * and frees the reserved space; after the last part it is never cancelled (the server finishes it).
      */
     suspend fun upload(name: String, size: Long, mime: String, parent: String?, open: () -> InputStream, progress: (Float) -> Unit): DNode = withContext(Dispatchers.IO) {
         val start = JSONObject(call("POST", "/api/uploads", JSONObject().put("name", name).put("size", size).put("mime", mime).put("parent", parent ?: JSONObject.NULL)))
@@ -148,51 +150,95 @@ class DriveApi(val session: DevhSession) {
         if (parts == 0) return@withContext nodeOf(start.getJSONObject("node"))
         val partSize = start.optLong("part_size", 8L shl 20)
         val job = currentCoroutineContext().job
+        val urls = HashMap<Int, String>()
+        fun lenOf(n: Int) = if (n == parts) (size - partSize * (parts - 1)).toInt() else partSize.toInt()
+        suspend fun urlFor(n: Int, fresh: Boolean): String {
+            if (fresh || n !in urls) {
+                val want = if (fresh) listOf(n) else (n..minOf(parts, n + 15)).filter { it !in urls }
+                val r = JSONObject(call("POST", "/api/uploads/$id/urls", JSONObject().put("parts", JSONArray(want)))).getJSONObject("urls")
+                r.keys().forEach { k -> urls[k.toInt()] = r.getString(k) }
+            }
+            return urls.getValue(n)
+        }
+        suspend fun send(n: Int, buf: ByteArray, base: Long) {
+            val len = buf.size
+            val body = object : RequestBody() {
+                override fun contentType() = null
+                override fun contentLength() = len.toLong()
+                override fun writeTo(sink: okio.BufferedSink) {
+                    var off = 0
+                    while (off < len) {
+                        if (!job.isActive) throw IOException("Cancelled")
+                        val c = minOf(64 * 1024, len - off)
+                        sink.write(buf, off, c); off += c
+                        progress(((base + off).toFloat() / size).coerceIn(0f, 1f))
+                    }
+                }
+            }
+            var attempt = 0
+            while (true) {
+                ensureActive()
+                // a retry gets a new URL: the old one may have run out
+                val url = urlFor(n, attempt > 0)
+                val err: Exception = try {
+                    http.newCall(Request.Builder().url(url).put(body).build()).execute().use { r ->
+                        if (r.isSuccessful) { urls.remove(n); return }
+                        DriveApiException(r.code, "storage_${r.code}")
+                    }
+                } catch (e: IOException) { e }
+                val retry = err is IOException || (err is DriveApiException && (err.status >= 500 || err.status == 403 || err.status == 408 || err.status == 429))
+                if (!job.isActive || !retry || ++attempt >= 5) throw err
+                kotlinx.coroutines.delay(1000L * attempt)
+            }
+        }
+        fun readFully(input: InputStream, len: Int): ByteArray {
+            val buf = ByteArray(len)
+            var got = 0
+            while (got < len) {
+                val r = input.read(buf, got, len - got)
+                if (r < 0) throw IOException("The file changed while uploading")
+                got += r
+            }
+            return buf
+        }
         try {
             open().use { input ->
                 var sent = 0L
                 for (n in 1..parts) {
                     ensureActive()
-                    val len = if (n == parts) (size - partSize * (parts - 1)).toInt() else partSize.toInt()
-                    val buf = ByteArray(len)
-                    var got = 0
-                    while (got < len) {
-                        val r = input.read(buf, got, len - got)
-                        if (r < 0) throw IOException("The file changed while uploading")
-                        got += r
-                    }
-                    val base = sent
-                    val body = object : RequestBody() {
-                        override fun contentType() = "application/octet-stream".toMediaType()
-                        override fun contentLength() = len.toLong()
-                        override fun writeTo(sink: okio.BufferedSink) {
-                            var off = 0
-                            while (off < len) {
-                                if (!job.isActive) throw IOException("Cancelled")
-                                val c = minOf(64 * 1024, len - off)
-                                sink.write(buf, off, c); off += c
-                                progress(((base + off).toFloat() / size).coerceIn(0f, 1f))
-                            }
-                        }
-                    }
-                    var attempt = 0
-                    while (true) {
-                        try {
-                            http.newCall(Request.Builder().url("$DRIVE_BASE/api/uploads/$id/$n").put(body).build()).execute().use { r ->
-                                if (!r.isSuccessful) fail(r.code, r.body?.string().orEmpty())
-                            }
-                            break
-                        } catch (e: IOException) {
-                            if (!job.isActive || ++attempt >= 3) throw e
-                        }
-                    }
-                    sent += len
+                    send(n, readFully(input, lenOf(n)), sent)
+                    sent += lenOf(n)
                 }
             }
-            nodeOf(JSONObject(call("POST", "/api/uploads/$id")))
         } catch (e: Throwable) {
             withContext(NonCancellable) { runCatching { call("DELETE", "/api/uploads/$id") } }
             throw e
+        }
+        // every part is in storage: finish, never cancel (the server's janitor finishes it otherwise)
+        withContext(NonCancellable) {
+            var attempt = 0
+            while (true) {
+                val (code, text) = try {
+                    http.newCall(Request.Builder().url("$DRIVE_BASE/api/uploads/$id").post(ByteArray(0).toRequestBody(null)).build()).execute().use { r -> r.code to r.body?.string().orEmpty() }
+                } catch (e: IOException) {
+                    if (++attempt >= 4) throw e
+                    kotlinx.coroutines.delay(1000L * attempt); continue
+                }
+                if (code in 200..299) return@withContext nodeOf(JSONObject(text))
+                val o = runCatching { JSONObject(text) }.getOrNull()
+                if (++attempt >= 4 || (code in 400..499 && o?.optString("error") != "parts_missing")) fail(code, text)
+                val missing = o?.optJSONArray("parts")?.let { a -> (0 until a.length()).map { a.getInt(it) } }.orEmpty()
+                if (missing.isNotEmpty()) open().use { input ->
+                    var at = 0L
+                    for (n in missing.sorted()) {
+                        val from = partSize * (n - 1)
+                        while (at < from) { val k = input.skip(from - at); if (k <= 0) throw IOException("The file changed while uploading"); at += k }
+                        send(n, readFully(input, lenOf(n)), from)
+                        at += lenOf(n)
+                    }
+                } else kotlinx.coroutines.delay(1000L * attempt)
+            }
+            @Suppress("UNREACHABLE_CODE") error("unreachable")
         }
     }
 
