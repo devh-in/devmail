@@ -374,9 +374,11 @@ class ComposeViewModel @Inject constructor(
     }
 
     private fun executeSend(state: ComposeUiState) {
-        val current = state.copy(scheduledAt = null)
+        if (_state.value.isSending || _state.value.isSent) return
+        // `state` was read before the confirm dialog was closed: keep it closed, or a second press sends again.
+        val current = state.copy(scheduledAt = null, showConfirmSendDialog = false)
+        _state.value = current.copy(isSending = true, error = null)
         viewModelScope.launch {
-            _state.value = current.copy(isSending = true, error = null)
             val settings = settingsDataStore.settingsFlow.value
             val finalBody = outgoingBody(current.body, settings.addSignature, current.originalBody)
 
