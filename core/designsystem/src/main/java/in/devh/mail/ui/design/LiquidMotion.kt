@@ -129,7 +129,10 @@ internal class DampedDragAnimation(
             onDragStart = { down -> onDragStarted(down.position); press() },
             onDragEnd = { onDragStopped(); release() },
             onDragCancel = { onDragStopped(); release() },
-        ) { _, dragAmount -> onDrag(size, dragAmount) }
+        ) { change, dragAmount ->
+            if (dragAmount != Offset.Zero) change.consume() // keep the drawer from taking the swipe
+            onDrag(size, dragAmount)
+        }
     }
 
     fun press() {

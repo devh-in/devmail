@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -113,7 +115,12 @@ fun GlassNavBar(
     val currentSelect by rememberUpdatedState(onSelect)
     val currentSelected by rememberUpdatedState(selected)
 
-    BoxWithConstraints(modifier.padding(horizontal = 20.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(
+        modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            // Swipes anywhere on the bar belong to the bar, not to the drawer behind it.
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
+        contentAlignment = Alignment.CenterStart,
+    ) {
         val density = LocalDensity.current
         val maxW = constraints.maxWidth.toFloat()
         val tabWidth = with(density) { (maxW - 8.dp.toPx()) / count }
