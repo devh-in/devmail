@@ -193,16 +193,6 @@ fun InboxScreen(
         BackHandler { viewModel.switchTab(InboxTab.INBOX) }
     }
 
-    var blurForModal by remember { mutableStateOf(false) }
-    LaunchedEffect(activeModal) {
-        if (activeModal != null) {
-            kotlinx.coroutines.delay(80)
-            blurForModal = true
-        } else {
-            blurForModal = false
-        }
-    }
-
     val isRefreshing = (state as? InboxState.Success)?.isRefreshing == true
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -273,8 +263,9 @@ fun InboxScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            // not for the account sheet: it dims the page itself, and a blur would outlast its closing
             val shouldBlur =
-                longPressedThread != null || blurForModal || threadToDelete != null || showWelcomePrompt
+                longPressedThread != null || threadToDelete != null || showWelcomePrompt
 
             Box(
                 modifier = Modifier
