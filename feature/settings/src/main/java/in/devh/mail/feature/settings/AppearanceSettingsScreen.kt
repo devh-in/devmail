@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import `in`.devh.mail.core.data.settings.ThemeMode
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.design.jiggle
 import androidx.compose.ui.Alignment
@@ -89,6 +92,21 @@ internal fun AppearanceSettingsScreen(
                     checked = theme.glass,
                     onCheckedChange = { viewModel.setGlass(it) },
                 )
+                if (theme.glass) {
+                    androidx.compose.foundation.layout.Row(
+                        androidx.compose.ui.Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                    ) {
+                        androidx.compose.material3.SingleChoiceSegmentedButtonRow(androidx.compose.ui.Modifier.fillMaxWidth()) {
+                            listOf("devh" to "devh", "nova" to "Nova").forEachIndexed { i, (key, label) ->
+                                SegmentedButton(
+                                    selected = theme.glassStyle == key,
+                                    onClick = { viewModel.setGlassStyle(key) },
+                                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
+                                ) { androidx.compose.material3.Text(label) }
+                            }
+                        }
+                    }
+                }
             }
         }
         ThemeLabel("Text and layout")

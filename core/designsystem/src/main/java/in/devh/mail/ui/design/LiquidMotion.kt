@@ -96,8 +96,10 @@ internal class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
+    val canDrag: (Offset) -> Boolean = { true },
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
+    val onDragCancelled: DampedDragAnimation.() -> Unit = onDragStopped,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
     private val valueSpec = spring(1f, 1000f, visibilityThreshold)
@@ -128,10 +130,10 @@ internal class DampedDragAnimation(
         inspectDragGestures(
             onDragStart = { down -> onDragStarted(down.position); press() },
             onDragEnd = { onDragStopped(); release() },
-            onDragCancel = { onDragStopped(); release() },
+            onDragCancel = { onDragCancelled(); release() },
         ) { change, dragAmount ->
             if (dragAmount != Offset.Zero) change.consume() // keep the drawer from taking the swipe
-            onDrag(size, dragAmount)
+            if (canDrag(change.position) && canDrag(change.previousPosition)) onDrag(size, dragAmount)
         }
     }
 

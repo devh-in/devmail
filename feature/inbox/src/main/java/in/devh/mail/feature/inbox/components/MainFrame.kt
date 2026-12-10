@@ -141,9 +141,11 @@ internal fun MainFrame(
                     enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it * 2 } + fadeIn(),
                     exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it * 2 } + fadeOut(),
                 ) {
-                    `in`.devh.mail.ui.design.GlassNavBar(
-                        items = items, selected = selected, onSelect = pick, backdrop = backdrop,
-                        modifier = Modifier.navigationBarsPadding().padding(bottom = `in`.devh.mail.ui.design.GlassBarGap),
+                    val barModifier = Modifier.navigationBarsPadding().padding(bottom = `in`.devh.mail.ui.design.GlassBarGap)
+                    if (config.glassStyle == "nova") `in`.devh.mail.ui.design.NovaGlassBar(
+                        items = items, selected = selected, onSelect = pick, backdrop = backdrop, modifier = barModifier,
+                    ) else `in`.devh.mail.ui.design.GlassNavBar(
+                        items = items, selected = selected, onSelect = pick, backdrop = backdrop, modifier = barModifier,
                     )
                 }
             }
@@ -183,7 +185,7 @@ private fun AppsSheet(current: MainTab, bar: List<MainTab>, onPick: (MainTab) ->
                 Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Edit bar")
             }
         }
-        val rows = MainTab.entries.chunked(4)
+        val rows = MainTab.entries.filter { it !in bar }.chunked(4)
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,7 +200,6 @@ private fun AppsSheet(current: MainTab, bar: List<MainTab>, onPick: (MainTab) ->
                                 Icon(t.on, null, tint = if (on) c.onPrimary else c.onPrimaryContainer)
                             }
                             Text(t.label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onSecondaryContainer else c.onSurface, modifier = Modifier.padding(top = 8.dp))
-                            if (t in bar) Text("On bar", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         }
                     }
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
