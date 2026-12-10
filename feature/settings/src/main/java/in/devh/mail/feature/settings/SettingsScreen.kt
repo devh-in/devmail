@@ -51,6 +51,7 @@ fun SettingsScreen(
     authManager: `in`.devh.mail.core.data.auth.AuthManager,
     onNavigateBack: () -> Unit,
     onNavigateToLegal: (String) -> Unit,
+    onOpenProfile: () -> Unit = {},
 ) {
     var currentSection by remember { mutableStateOf<SettingsSection?>(null) }
     BackHandler(currentSection != null) { currentSection = null }
@@ -104,6 +105,7 @@ fun SettingsScreen(
                     onSectionClick = { currentSection = it },
                     onNavigateBack = onNavigateBack,
                     onNavigateToLegal = onNavigateToLegal,
+                    onOpenProfile = onOpenProfile,
                 )
             }
             androidx.compose.material3.VerticalDivider(
@@ -167,6 +169,7 @@ fun SettingsScreen(
                     onSectionClick = { currentSection = it },
                     onNavigateBack = onNavigateBack,
                     onNavigateToLegal = onNavigateToLegal,
+                    onOpenProfile = onOpenProfile,
                 )
             } else {
                 DetailScreen(section)
@@ -186,6 +189,7 @@ private fun SettingsHubScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLegal: (String) -> Unit,
     onNavigateToLicensing: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val buildTypeName = if (`in`.devh.mail.feature.settings.BuildConfig.DEBUG) "Debug" else "Release"
@@ -200,6 +204,10 @@ private fun SettingsHubScreen(
     val ext = `in`.devh.mail.ui.theme.DevmailTheme.extendedColors
     val sections = SettingsSection.entries.filter { it != SettingsSection.DEVELOPER || settings.isDeveloperMode }
     ScrollableSettingsScaffold(title = "Settings", onBack = onNavigateBack) {
+        // The account's devh profile (name, picture, signed-in devices).
+        SettingsCard {
+            SectionRow(Icons.Rounded.AccountCircle, "Profile", email?.let { (`in`.devh.mail.ui.design.DevhProfiles.nameFor(it)?.plus(" · ") ?: "") + it } ?: "", onOpenProfile)
+        }
         // One list, standard rows: icon, title, supporting text, chevron.
         SettingsCard {
             sections.forEachIndexed { i, section ->

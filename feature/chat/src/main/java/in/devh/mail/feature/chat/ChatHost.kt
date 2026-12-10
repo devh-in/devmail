@@ -180,7 +180,7 @@ private fun ConvList(store: ChatStore, onBack: () -> Unit, onOpen: (String) -> U
 @Composable
 private fun Avatar(c: Conv, me: String, online: Set<String>, size: Int = 48) {
     Box {
-        if (c.kind == "dm") AvatarCircle(photoUrl = null, displayName = c.title(me), size = size.dp, textStyle = MaterialTheme.typography.titleMedium)
+        if (c.kind == "dm") AvatarCircle(photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarBySub(c.other(me)?.sub), displayName = c.title(me), size = size.dp, textStyle = MaterialTheme.typography.titleMedium)
         else Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Icon(if (c.kind == "thread") Icons.Rounded.Description else Icons.Rounded.Group, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
@@ -240,7 +240,7 @@ internal fun highlight(text: String, q: String, mark: Color): AnnotatedString {
 private fun HitRow(h: SearchHit, q: String, me: String, onClick: () -> Unit) {
     val m = h.msg
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        AvatarCircle(photoUrl = null, displayName = m.senderName, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall)
+        AvatarCircle(photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarBySub(m.sender), displayName = m.senderName, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +344,7 @@ private fun NewChatSheet(store: ChatStore, onDismiss: () -> Unit, onOpen: (Strin
                     val on = picked.any { it.sub == p.sub }
                     ListItem(
                         headlineContent = { Text(p.name) }, supportingContent = { Text(p.email) },
-                        leadingContent = { AvatarCircle(photoUrl = null, displayName = p.name, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall) },
+                        leadingContent = { AvatarCircle(photoUrl = `in`.devh.mail.ui.design.DevhProfiles.avatarBySub(p.sub), displayName = p.name, size = 40.dp, textStyle = MaterialTheme.typography.titleSmall) },
                         trailingContent = { if (group) Checkbox(on, null) },
                         modifier = Modifier.clickable(enabled = !busy) { if (group) picked = if (on) picked.filter { it.sub != p.sub } else picked + p else open { store.api.dm(p.sub) } }
                     )

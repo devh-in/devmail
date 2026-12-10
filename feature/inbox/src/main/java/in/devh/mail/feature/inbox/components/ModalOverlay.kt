@@ -38,6 +38,7 @@ internal data class ModalCallbacks(
     val onCalendar: () -> Unit = {},
     val onForms: () -> Unit = {},
     val onDrive: () -> Unit = {},
+    val onProfile: () -> Unit = {},
 )
 
 @SuppressLint("UnusedContentLambdaTargetStateParameter")
@@ -162,6 +163,7 @@ private fun ModalContentBody(
                             onCalendar = callbacks.onCalendar,
                             onForms = callbacks.onForms,
                             onDrive = callbacks.onDrive,
+                            onProfile = callbacks.onProfile,
                         ),
                         unifiedInboxEnabled = unifiedInboxEnabled,
                     )

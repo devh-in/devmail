@@ -61,6 +61,7 @@ import `in`.devh.mail.feature.inbox.scheduled.ScheduledMessagesViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
 import `in`.devh.mail.feature.settings.SettingsScreen
+import `in`.devh.mail.feature.inbox.withDevhProfile
 import `in`.devh.mail.feature.settings.SettingsViewModel
 import `in`.devh.mail.feature.attachment.AttachmentViewerScreen
 
@@ -113,6 +114,7 @@ sealed class Screen(val route: String) {
     }
     object Scheduled : Screen("scheduled")
     object Settings : Screen("settings")
+    object Profile : Screen("profile")
     object Legal : Screen("legal/{type}") {
         fun createRoute(type: String) = "legal/$type"
     }
@@ -187,7 +189,7 @@ private fun ReauthDialog(
 
 private fun routeType(route: String?): String = when {
     route?.startsWith("compose") == true -> "compose"
-    route?.startsWith("thread") == true || route?.startsWith("settings") == true || route?.startsWith("calls") == true || route?.startsWith("docs") == true -> "thread"
+    route?.startsWith("thread") == true || route?.startsWith("settings") == true || route?.startsWith("profile") == true || route?.startsWith("calls") == true || route?.startsWith("docs") == true -> "thread"
     else -> ""
 }
 
@@ -236,6 +238,13 @@ fun NavGraph(
             acc?.let { devhSessionOf(appContext, it) }
         }
         true
+    }
+    // devh profiles (name, picture) for every account: saved ones at once, then fresh from profile.devh.in.
+    val profileAccount by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+    LaunchedEffect(profileAccount?.id) {
+        `in`.devh.mail.ui.design.DevhProfiles.activeEmail = profileAccount?.email
+        val accounts = authManager.getAccounts()
+        `in`.devh.mail.feature.profile.ProfileStore.refreshAll(appContext, accounts.map { it.email to devhSessionOf(appContext, it) })
     }
     val pendingCallLink by `in`.devh.mail.feature.calls.CallDeepLinks.pending.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -415,9 +424,10 @@ fun NavGraph(
                         androidx.compose.foundation.layout.Box(modifier = Modifier.weight(0.4f)) {
                             InboxScreen(
                                 viewModel = vm,
-                                userProfile = activeAccount,
+                                userProfile = activeAccount?.withDevhProfile(),
                                 meetingPeek = meetingPeek,
                                 navActions = InboxNavActions(
+                                    onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                                     onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                                     onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                                     onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
@@ -518,9 +528,10 @@ fun NavGraph(
                 } else {
                     InboxScreen(
                         viewModel    = vm,
-                        userProfile  = activeAccount,
+                        userProfile  = activeAccount?.withDevhProfile(),
                         meetingPeek  = meetingPeek,
                         navActions = InboxNavActions(
+                            onProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                             onCalls = { navController.navigate(Screen.Calls.createRoute()) { launchSingleTop = true } },
                             onChat = { navController.navigate(Screen.Chat.createRoute()) { launchSingleTop = true } },
                             onDocs = { navController.navigate(Screen.Docs.createRoute()) { launchSingleTop = true } },
@@ -568,7 +579,35 @@ fun NavGraph(
                     authManager = authManager,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToLegal = { type -> openLegalUrl(ctx, type) },
+                    onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                 )
+            }
+            composable(Screen.Profile.route) {
+                val account by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val acc = account
+                val profileScope = androidx.compose.runtime.rememberCoroutineScope()
+                if (acc != null) {
+                    val session = remember(acc.id) { devhSessionOf(appContext, acc) }
+                    `in`.devh.mail.feature.profile.ProfileHost(
+                        session = session,
+                        accountEmail = acc.email,
+                        accountName = acc.displayName,
+                        onBack = { navController.popBackStack() },
+                        // This device was revoked: the account is signed out here, like "Sign out" in the account menu.
+                        onSignedOut = {
+                            profileScope.launch {
+                                runCatching { session.signOut() }
+                                runCatching { `in`.devh.mail.feature.profile.ProfileStore.forget(appContext, acc.email) }
+                                authManager.removeAccount(acc.id)
+                                if (authManager.getAccounts().isEmpty()) {
+                                    authManager.signOutAll()
+                                    navController.navigate(Screen.SignIn.route) { popUpTo(0) { inclusive = true } }
+                                    emailRepository.clearLocalData()
+                                } else navController.popBackStack(Screen.Inbox.route, inclusive = false)
+                            }
+                        },
+                    )
+                }
             }
 
             composable(

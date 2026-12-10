@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -67,6 +68,7 @@ internal data class ProfileCardCallbacks(
     val onCalendar: () -> Unit = {},
     val onForms: () -> Unit = {},
     val onDrive: () -> Unit = {},
+    val onProfile: () -> Unit = {},
 )
 
 /** Account popup: every account listed in one tap-to-switch list, then the app shortcuts. */
@@ -124,6 +126,7 @@ internal fun ProfileCard(
                 )
             }
             Spacer(Modifier.height(4.dp))
+            MenuRow(Icons.Rounded.AccountCircle, "Profile", callbacks.onProfile)
             MenuRow(Icons.Rounded.Add, "Add account", callbacks.onAddAccount)
             Divider()
             if (accounts.size > 1) {
@@ -290,6 +293,7 @@ private fun DesignProfileCard(
                 if (!shell) `in`.devh.mail.ui.design.DText("→", 16f, if (danger) red else k.onSurfaceDim, family = f)
             }
         }
+        action("profile", onClick = cb.onProfile)
         action("add account", onClick = cb.onAddAccount)
         if (accounts.size > 1) {
             Row(Modifier.fillMaxWidth().clickable { cb.onToggleUnified(!unified) }.padding(horizontal = if (shell) 18.dp else 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {

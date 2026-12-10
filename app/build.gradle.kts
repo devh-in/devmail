@@ -35,8 +35,8 @@ android {
         applicationId = "in.devh.mail"
         minSdk = 26
         targetSdk = 37
-        versionCode = 105
-        versionName = "2.0.5"
+        versionCode = 107
+        versionName = "2.0.7"
         buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en") }
@@ -158,6 +158,7 @@ dependencies {
     implementation(project(":feature:calendar"))
     implementation(project(":feature:forms"))
     implementation(project(":feature:drive"))
+    implementation(project(":feature:profile"))
 
     // Networking (now decoupled)
     implementation(project(":core:network"))
