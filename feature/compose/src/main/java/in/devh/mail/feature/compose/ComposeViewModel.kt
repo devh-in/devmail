@@ -28,6 +28,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import `in`.devh.mail.core.data.repository.outgoingBody
+import `in`.devh.mail.core.data.repository.splitOutgoingBody
 import javax.inject.Inject
 
 enum class ComposeMode { NEW, REPLY, FORWARD }
@@ -56,7 +60,9 @@ data class ComposeUiState(
     val scheduledAt: Long? = null,
     val unifiedMode: Boolean = false,
     val allAccounts: List<`in`.devh.mail.core.data.auth.UserProfile> = emptyList(),
-    val currentDraftId: String? = null
+    val currentDraftId: String? = null,
+    /** Bumped when the body is replaced from outside the editor, which then has to be rebuilt to show it. */
+    val bodyRevision: Int = 0
 )
 
 @HiltViewModel
@@ -81,6 +87,9 @@ class ComposeViewModel @Inject constructor(
     private val scheduledId: String? = savedStateHandle.get<String>("scheduledId")?.takeIf { it.isNotEmpty() }
 
     private var scheduledMessageId: String? = scheduledId
+    /** The scheduled mail as loaded; null until then, so leaving early never overwrites it with an empty form. */
+    private var loadedSchedule: ComposeUiState? = null
+    val isEditingScheduled: Boolean get() = scheduledId != null
 
     private val _state = MutableStateFlow(
         ComposeUiState(
@@ -133,6 +142,7 @@ class ComposeViewModel @Inject constructor(
             if (!scheduledId.isNullOrEmpty()) {
                 val scheduled = repository.getScheduledMessageById(scheduledId)
                 if (scheduled != null) {
+                    val (typed, quoted) = splitOutgoingBody(scheduled.body, isReply = scheduled.messageId != null)
                     _state.value = _state.value.copy(
                         accountId = scheduled.accountId,
                         from = scheduled.fromEmail,
@@ -140,11 +150,16 @@ class ComposeViewModel @Inject constructor(
                         cc = scheduled.cc,
                         bcc = scheduled.bcc,
                         subject = scheduled.subject,
-                        body = scheduled.body,
+                        body = typed,
+                        bodyRevision = _state.value.bodyRevision + 1,
+                        originalBody = quoted,
+                        attachments = repository.parseStoredAttachments(scheduled.attachmentsJson),
+                        scheduledAt = scheduled.scheduledAt,
                         threadId = scheduled.threadId,
                         inReplyToMessageId = scheduled.messageId,
                         references = scheduled.messageId
                     )
+                    loadedSchedule = _state.value
                     refreshAliases(scheduled.accountId)
                 }
             }
@@ -273,10 +288,32 @@ class ComposeViewModel @Inject constructor(
         val current = _state.value
         _state.value = current.copy(
             subject = if (current.subject.isBlank()) subject else current.subject,
-            body = if (current.body.isBlank()) body else current.body
+            body = if (current.body.isBlank()) body else current.body,
+            bodyRevision = current.bodyRevision + if (current.body.isBlank()) 1 else 0
         )
     }
 
+
+    /**
+     * Leaving the editor of a scheduled mail keeps its time and stores the edits (no draft).
+     * Returns what to tell the user, or null when there was nothing to save.
+     */
+    fun saveScheduledEdits(): String? {
+        val before = loadedSchedule ?: return null
+        val current = _state.value
+        fun content(s: ComposeUiState) = listOf(s.from, s.to, s.cc, s.bcc, s.subject, s.body, s.attachments)
+        if (content(before) == content(current)) return null
+        if (current.to.isBlank()) return "Not saved: no recipient"
+        val at = before.scheduledAt ?: return null
+        // The screen is closing; the save has to finish anyway.
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                val id = scheduledMessageId ?: return@withContext
+                if (repository.getScheduledMessageById(id)?.isSent == false) storeScheduled(current, at)
+            }
+        }
+        return "Scheduled mail updated"
+    }
 
     fun saveDraft() {
         val current = _state.value
@@ -320,6 +357,7 @@ class ComposeViewModel @Inject constructor(
                 bcc = email?.bcc ?: "",
                 subject = email?.subject ?: thread.subject,
                 body = email?.body ?: thread.snippet,
+                bodyRevision = current.bodyRevision + 1,
                 threadId = thread.threadId
             )
             refreshAliases(thread.accountId)
@@ -327,28 +365,20 @@ class ComposeViewModel @Inject constructor(
     }
 
 
-    private fun executeSend(current: ComposeUiState) {
+    /** The old scheduled copy goes only once its replacement is safe: cancelling also deletes its attachment files. */
+    private suspend fun cancelOldSchedule(id: String?) {
+        if (id.isNullOrEmpty()) return
+        try { repository.cancelScheduledMessage(id) } catch (e: Exception) {
+            android.util.Log.w("ComposeVM", "cancelScheduledMessage failed", e)
+        }
+    }
+
+    private fun executeSend(state: ComposeUiState) {
+        val current = state.copy(scheduledAt = null)
         viewModelScope.launch {
-            val sId = scheduledMessageId
-            if (!sId.isNullOrEmpty()) {
-                try { repository.cancelScheduledMessage(sId) } catch (e: Exception) {
-                    android.util.Log.w("ComposeVM", "cancelScheduledMessage failed, proceeding with send", e)
-                }
-            }
             _state.value = current.copy(isSending = true, error = null)
             val settings = settingsDataStore.settingsFlow.value
-            val fullBody = buildString {
-                append(current.body)
-                if (settings.addSignature) {
-                    append("<br><br><p>Sent by <a href=\"https://devh.in\">Devmail</a></p>")
-                }
-                if (current.originalBody != null) {
-                    append("<br><br><blockquote>")
-                    append(current.originalBody)
-                    append("</blockquote>")
-                }
-            }
-            val finalBody = fullBody
+            val finalBody = outgoingBody(current.body, settings.addSignature, current.originalBody)
 
             if (settings.undoSendEnabled) {
                 val pendingId = repository.stagePendingSend(
@@ -375,6 +405,7 @@ class ComposeViewModel @Inject constructor(
                         isPendingSend = true
                     )
                 )
+                cancelOldSchedule(scheduledMessageId)
                 current.currentDraftId?.let { repository.deleteDraft(it, current.accountId) }
                 _state.value = current.copy(isSending = false, isSent = true, currentDraftId = null)
             } else {
@@ -387,6 +418,7 @@ class ComposeViewModel @Inject constructor(
                     explicitAccountId = current.accountId
                 )
                 result.onSuccess { sendResult ->
+                    cancelOldSchedule(scheduledMessageId)
                     sentEmailEvents.tryEmit(
                         SentEmailEvent(
                             threadId = sendResult.threadId ?: "",
@@ -418,37 +450,7 @@ class ComposeViewModel @Inject constructor(
         val current = _state.value
         _state.value = current.copy(showSchedulePicker = false, scheduledAt = scheduledAt)
         viewModelScope.launch {
-            val sId = scheduledMessageId
-            if (!sId.isNullOrEmpty()) repository.cancelScheduledMessage(sId)
-
-            val settings = settingsDataStore.settingsFlow.value
-            val fullBody = buildString {
-                append(current.body)
-                if (settings.addSignature) {
-                    append("<br><br><p>Sent by <a href=\"https://devh.in\">Devmail</a></p>")
-                }
-                if (current.originalBody != null) {
-                    append("<br><br><blockquote>")
-                    append(current.originalBody)
-                    append("</blockquote>")
-                }
-            }
-            val finalBody = fullBody
-
-            val cachedAttachments = repository.copyAttachmentsToCache(
-                "schedule_${System.currentTimeMillis()}",
-                current.attachments
-            )
-            val fromAlias = current.from.takeIf { it != selectedPrimaryEmail(current) }
-            repository.scheduleSend(
-                accountId = current.accountId,
-                fromEmail = current.from,
-                to = current.to,
-                subject = current.subject,
-                body = finalBody,
-                scheduledAt = scheduledAt,
-                params = ScheduleSendParams(cc = current.cc, bcc = current.bcc, attachments = cachedAttachments, fromAlias = fromAlias, threadId = current.threadId, inReplyToMessageId = current.inReplyToMessageId, references = current.references)
-            )
+            storeScheduled(current, scheduledAt)
             scheduledEmailEvents.tryEmit(
                 ScheduledEmailEvent(
                     to = current.to,
@@ -459,6 +461,20 @@ class ComposeViewModel @Inject constructor(
             current.currentDraftId?.let { repository.deleteDraft(it, current.accountId) }
             _state.value = _state.value.copy(isSent = true, currentDraftId = null)
         }
+    }
+
+    private suspend fun storeScheduled(current: ComposeUiState, at: Long) {
+        val cached = repository.copyAttachmentsToCache("schedule_${System.currentTimeMillis()}", current.attachments)
+        repository.scheduleSend(
+            accountId = current.accountId,
+            fromEmail = current.from,
+            to = current.to,
+            subject = current.subject,
+            body = outgoingBody(current.body, settingsDataStore.settingsFlow.value.addSignature, current.originalBody),
+            scheduledAt = at,
+            params = ScheduleSendParams(cc = current.cc, bcc = current.bcc, attachments = cached, fromAlias = current.from.takeIf { it != selectedPrimaryEmail(current) }, threadId = current.threadId, inReplyToMessageId = current.inReplyToMessageId, references = current.references)
+        )
+        cancelOldSchedule(scheduledMessageId)
     }
 
     private fun selectedPrimaryEmail(state: ComposeUiState): String =

@@ -1531,7 +1531,7 @@ class EmailRepository(
         }
     }
 
-    private fun parseStoredAttachments(json: String): List<EmailAttachment> {
+    fun parseStoredAttachments(json: String): List<EmailAttachment> {
         if (json.isBlank() || json == "[]") return emptyList()
         return try {
             val type = object : com.google.gson.reflect.TypeToken<List<Map<String, Any>>>() {}.type

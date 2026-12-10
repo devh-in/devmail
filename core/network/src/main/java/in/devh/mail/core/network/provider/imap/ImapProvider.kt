@@ -53,6 +53,16 @@ class ImapProvider(
             add(HEADER_IN_REPLY_TO)
         }
 
+        /** Every header a list row reads: one left out is fetched with its own round trip for each message. */
+        private fun listFetchProfile() = jakarta.mail.FetchProfile().apply {
+            add(jakarta.mail.FetchProfile.Item.ENVELOPE)
+            add(jakarta.mail.FetchProfile.Item.FLAGS)
+            add(HEADER_MESSAGE_ID)
+            add(HEADER_REFERENCES)
+            add(HEADER_IN_REPLY_TO)
+            add(HEADER_X_GM_LABELS)
+        }
+
         private const val HEADER_MESSAGE_ID = "Message-ID"
         private const val HEADER_IN_REPLY_TO = "In-Reply-To"
         private const val HEADER_REFERENCES = "References"
@@ -146,7 +156,7 @@ class ImapProvider(
                 )
                 if (hits.isEmpty()) return@withStore ProviderThreadListResult(emptyList(), null)
                 val batch = hits.takeLast(50)
-                imapFolder.fetch(batch.toTypedArray(), threadFetchProfile())
+                imapFolder.fetch(batch.toTypedArray(), listFetchProfile())
                 fetchResult = FetchResult(batch, hits.size)
             } else if (sinceDate != null) {
                 // Incremental: only fetch messages newer than sinceDate (with 1 day buffer for date truncation)
@@ -166,15 +176,7 @@ class ImapProvider(
                 val toIndex = minOf(fromIndex + maxResults, allNew.size)
                 val batch = allNew.slice(fromIndex until toIndex)
 
-                val profile = jakarta.mail.FetchProfile().apply {
-                    add(jakarta.mail.FetchProfile.Item.ENVELOPE)
-                    add(jakarta.mail.FetchProfile.Item.FLAGS)
-                    add(HEADER_MESSAGE_ID)
-                    add(HEADER_REFERENCES)
-                    add(HEADER_IN_REPLY_TO)
-                    add(HEADER_X_GM_LABELS)
-                }
-                imapFolder.fetch(batch.toTypedArray(), profile)
+                imapFolder.fetch(batch.toTypedArray(), listFetchProfile())
 
                 fetchResult = FetchResult(batch, toIndex)
                 nextToken = if (toIndex < allNew.size) toIndex.toString() else null
@@ -248,15 +250,7 @@ class ImapProvider(
             messages = folder.getMessages(start, end).toList()
         }
 
-        val profile = jakarta.mail.FetchProfile().apply {
-            add(jakarta.mail.FetchProfile.Item.ENVELOPE)
-            add(jakarta.mail.FetchProfile.Item.FLAGS)
-            add(HEADER_MESSAGE_ID)
-            add(HEADER_REFERENCES)
-            add(HEADER_IN_REPLY_TO)
-            add(HEADER_X_GM_LABELS)
-        }
-        folder.fetch(messages.toTypedArray(), profile)
+        folder.fetch(messages.toTypedArray(), listFetchProfile())
 
         return FetchResult(messages, start)
     }

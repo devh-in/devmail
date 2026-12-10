@@ -317,7 +317,7 @@ private fun DraftsModal(
 }
 
 @Composable
-private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, use24HourTime: Boolean) {
+private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, use24HourTime: Boolean, onSchedule: (Long) -> Unit) {
     if (state.showConfirmSendDialog) {
         `in`.devh.mail.ui.design.DevmailAlertDialog(
             onDismissRequest = { viewModel.dismissConfirmSend() },
@@ -339,7 +339,7 @@ private fun ComposeDialogs(state: ComposeUiState, viewModel: ComposeViewModel, u
         ScheduleSendDialog(
             use24HourTime = use24HourTime,
             onDismiss = { viewModel.dismissSchedulePicker() },
-            onSchedule = { millis -> viewModel.scheduleSend(millis) }
+            onSchedule = onSchedule
         )
     }
 }
@@ -378,7 +378,14 @@ private fun TopBarActions(state: ComposeUiState, viewModel: ComposeViewModel) {
 }
 
 @Composable
-private fun SentAnimationOverlay() {
+private fun SentAnimationOverlay(scheduled: Boolean) {
+    val dk = `in`.devh.mail.ui.design.rememberDK()
+    if (dk != null) {
+        Box(Modifier.fillMaxSize().background(dk.t.bg), contentAlignment = Alignment.Center) {
+            `in`.devh.mail.ui.design.DText(if (scheduled) "> scheduled" else "> sent", 20f, dk.t.acc, weight = 800, family = dk.family)
+        }
+        return
+    }
     Box(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f)),
         contentAlignment = Alignment.Center
@@ -419,7 +426,9 @@ fun ComposeScreen(
     }
 
     val handleBack = {
-        if (!state.isSending && !state.isSent) {
+        if (!state.isSending && !state.isSent && viewModel.isEditingScheduled) {
+            viewModel.saveScheduledEdits()?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }
+        } else if (!state.isSending && !state.isSent) {
             viewModel.saveDraft()
             if (state.to.isNotBlank() || state.subject.isNotBlank() || state.body.isNotBlank()) {
                 android.widget.Toast.makeText(context, "Draft saved", android.widget.Toast.LENGTH_SHORT).show()
@@ -473,7 +482,8 @@ fun ComposeScreen(
             viewModel.dismissError()
         }
     }
-    ComposeDialogs(state, viewModel, use24HourTime)
+    val scheduleWithBody: (Long) -> Unit = { millis -> withLatestBody { viewModel.scheduleSend(millis) } }
+    ComposeDialogs(state, viewModel, use24HourTime, scheduleWithBody)
     if (showDrafts) {
         DraftsModal(
             drafts = drafts,
@@ -526,7 +536,7 @@ fun ComposeScreen(
         canSend = canSend, sending = state.isSending, use24 = use24HourTime, attachmentCount = state.attachments.size,
         scheduledAt = state.scheduledAt,
         onClose = handleBack, onTemplates = { designTemplates = true }, onSchedulePicker = { viewModel.showSchedulePicker() },
-        onSchedule = { millis -> viewModel.scheduleSend(millis) },
+        onSchedule = scheduleWithBody,
         onAttach = { showAttachmentPicker = true }, onDrafts = { showDrafts = true },
         onSend = { withLatestBody { viewModel.send() } },
     )
@@ -679,11 +689,13 @@ fun ComposeScreen(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            ComposeBodyEditor(
-                initialBody = state.body,
-                onBodyChanged = viewModel::updateBody,
-                onWebView = { editor[0] = it }
-            )
+            androidx.compose.runtime.key(state.bodyRevision) {
+                ComposeBodyEditor(
+                    initialBody = state.body,
+                    onBodyChanged = viewModel::updateBody,
+                    onWebView = { editor[0] = it }
+                )
+            }
             val originalBody = state.originalBody
             if (originalBody != null) {
                 HorizontalDivider(
@@ -705,7 +717,7 @@ fun ComposeScreen(
         exit = fadeOut() + scaleOut(),
         modifier = Modifier.fillMaxSize()
     ) {
-        SentAnimationOverlay()
+        SentAnimationOverlay(scheduled = state.scheduledAt != null)
     }
     }
 }
@@ -1178,10 +1190,11 @@ private fun ComposeBodyEditor(
                                 document.body.addEventListener('keyup',reportFmt);
                                 setTimeout(reportFmt,200);
                             """.trimIndent(), null)
+                            // Only now: reading the body of a page still loading returns "" and would wipe it.
+                            onWebView(view)
                         }
                     })
                     bodyWebView = this
-                    onWebView(this)
                 }
             }
         )
