@@ -214,8 +214,14 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    override fun onStart() {
+        super.onStart()
+        `in`.devh.mail.feature.chat.ChatStore.setForeground(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        `in`.devh.mail.feature.chat.ChatStore.setForeground(false)
         scheduleAdaptiveSync()
     }
 

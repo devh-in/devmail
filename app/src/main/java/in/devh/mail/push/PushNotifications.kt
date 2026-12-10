@@ -124,7 +124,7 @@ object PushNotifications {
     /** Call links open in the app's call screen, other https links in their app or the browser. */
     private fun linkIntent(context: Context, url: String?, key: String): PendingIntent? {
         val uri = url?.takeIf { it.startsWith("https://") }?.let(Uri::parse) ?: return null
-        val intent = if (CallDeepLinks.isCallLink(url) || `in`.devh.mail.feature.calendar.CalDeepLinks.eventOf(url) != null || `in`.devh.mail.feature.forms.FormsDeepLinks.formOf(url) != null) {
+        val intent = if (CallDeepLinks.isCallLink(url) || `in`.devh.mail.feature.calendar.CalDeepLinks.eventOf(url) != null || `in`.devh.mail.feature.forms.FormsDeepLinks.formOf(url) != null || `in`.devh.mail.feature.chat.ChatLinks.convOf(url) != null) {
             Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
         } else {
             Intent(Intent.ACTION_VIEW, uri)

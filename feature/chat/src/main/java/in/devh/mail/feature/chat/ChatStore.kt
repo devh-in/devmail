@@ -15,6 +15,10 @@ import org.json.JSONObject
 object ChatState {
     /** The conversation on screen right now: its pushes aren't shown. */
     val openConv = MutableStateFlow<String?>(null)
+    /** The app is visible. The socket closes without it, so the server counts us away and pushes. */
+    @Volatile var foreground = false
+    /** Set by the app: tell about a message that arrived while another screen was open. */
+    var notify: ((conv: Conv, msg: Msg, account: String?) -> Unit)? = null
     /** A conversation to open (from a notification or a link). */
     val pendingOpen = MutableStateFlow<String?>(null)
     /** Unread conversations, for badges. */
@@ -85,17 +89,31 @@ class ChatStore private constructor(val api: ChatApi) {
         ChatState.unread.value = sorted.count { it.unread > 0 && !it.muted }
     }
 
+    @Synchronized private fun foreground(on: Boolean) {
+        if (users <= 0) return
+        if (on) { connect(); scope.launch { refresh() } }
+        else { ws?.close(1000, null); ws = null; _connected.value = false }
+    }
+
     private fun connect() {
-        if (ws != null) return
+        if (ws != null || !ChatState.foreground) return
         scope.launch {
             val token = runCatching { api.session.accessToken() }.getOrNull() ?: run { later(); return@launch }
             val req = Request.Builder().url("wss://chat.devh.in/ws").header("Authorization", "Bearer $token").build()
+            // Gone to the background or released while the token was fetched.
+            synchronized(this@ChatStore) {
+            if (ws != null || users <= 0 || !ChatState.foreground) return@launch
             ws = api.http.newWebSocket(req, object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) { retry = 1000; _connected.value = true; scope.launch { refresh() } }
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    retry = 1000; _connected.value = true
+                    // Catch up on what arrived while we were away.
+                    scope.launch { refresh(); ChatState.openConv.value?.let { if (_messages.value.containsKey(it)) load(it) } }
+                }
                 override fun onMessage(webSocket: WebSocket, text: String) { runCatching { onEvent(JSONObject(text)) } }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { dropped(webSocket) }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { dropped(webSocket) }
             })
+            }
         }
     }
 
@@ -122,9 +140,10 @@ class ChatStore private constructor(val api: ChatApi) {
                 clearTyping(m.conv, m.sender)
                 val list = _convs.value ?: return
                 val c = list.firstOrNull { it.id == m.conv }
-                if (c == null) { scope.launch { refresh() }; return }
+                if (c == null) { scope.launch { refresh(); _convs.value?.firstOrNull { it.id == m.conv }?.let { announce(it, m) } }; return }
                 val mine = m.sender == me
                 val open = ChatState.openConv.value == m.conv
+                announce(c, m)
                 setConvs(list.map { if (it.id == m.conv) it.copy(last = m.toLast(), lastAt = m.created, unread = if (mine || open) it.unread else it.unread + if (m.countsUnread()) 1 else 0) else it })
             }
             "message.update" -> {
@@ -157,6 +176,11 @@ class ChatStore private constructor(val api: ChatApi) {
         }
     }
 
+    /** Calls ring by push; muted conversations and the one on screen stay quiet. */
+    private fun announce(c: Conv, m: Msg) {
+        if (m.sender != me && ChatState.openConv.value != m.conv && !c.muted && (m.kind == "text" || m.kind == "file")) ChatState.notify?.invoke(c, m, api.session.cachedUser?.email)
+    }
+
     private fun clearTyping(conv: String, sub: String) = _typing.update { t -> t + (conv to ((t[conv] ?: emptyMap()) - sub)) }
 
     private fun Msg.toLast() = LastMsg(id, sender, senderName, when {
@@ -176,8 +200,12 @@ class ChatStore private constructor(val api: ChatApi) {
 
     suspend fun load(conv: String) {
         runCatching { api.messages(conv) }.onSuccess { (list, more) ->
-            _messages.update { it + (conv to list.sortedBy { m -> m.id }) }
-            _more.update { it + (conv to more) }
+            // Keep older pages already loaded.
+            val had = _messages.value[conv].orEmpty()
+            val oldest = list.minOfOrNull { it.id } ?: Long.MAX_VALUE
+            val older = if (had.any { it.id >= oldest }) had.filter { it.id < oldest } else emptyList()
+            _messages.update { it + (conv to (older + list).sortedBy { m -> m.id }) }
+            if (older.isEmpty()) _more.update { it + (conv to more) }
         }.onFailure { error.value = it.message }
     }
 
@@ -248,6 +276,8 @@ class ChatStore private constructor(val api: ChatApi) {
 
     companion object {
         private val stores = HashMap<String, ChatStore>()
+        /** The main activity started or stopped. */
+        @Synchronized fun setForeground(on: Boolean) { ChatState.foreground = on; stores.values.forEach { it.foreground(on) } }
         @Synchronized fun of(session: DevhSession): ChatStore = stores.getOrPut(session.accountKey) { ChatStore(ChatApi(session)) }
     }
 }

@@ -434,6 +434,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
     var menuFor by remember { mutableStateOf<Msg?>(null) }
     var sending by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val uploads by store.uploads.collectAsState()
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -473,17 +474,18 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
 
     val c = conv
     val title = c?.title(me) ?: "Chat"
-    val pal = rememberPal()
     val who = (typing[convId] ?: emptyMap()).filterKeys { it != me }.values.filter { it.until > System.currentTimeMillis() }
     val sub = when {
         who.isNotEmpty() -> if (c?.kind == "dm") "typing…" else "${who.joinToString(", ") { it.name.substringBefore(' ') }} typing…"
-        c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else if (pal.k != null) "Offline" else c.other(me)?.email.orEmpty()
+        c?.kind == "dm" -> if (c.other(me)?.sub in online) "Online" else c.other(me)?.email.orEmpty()
         c != null -> c.members.joinToString(", ") { if (it.sub == me) "You" else it.name.substringBefore(' ') }
         else -> ""
     }
     val liveCall = msgs?.lastOrNull { it.kind == "call" }?.call()?.takeIf { it.state == "live" || it.state == "ringing" }
     val inThisCall = active?.chatConv == convId
 
+    val pal = rememberPal()
+    if (info) c?.let { ConvInfoSheet(store, it, title, onDismiss = { info = false }, onGone = { info = false; onBack() }) }
     if (pal.k != null) {
         val readUp = c?.members?.filter { it.sub != me }?.maxOfOrNull { it.lastRead } ?: 0
         fun send() {
@@ -502,6 +504,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             onBack, onCall, onLong = { menuFor = it }, onReact = { m, e -> scope.launch { runCatching { store.api.react(m.id, e) } } },
             onJoin = { cb -> joinCall(cb, account, convId, me) },
             onAttach = { if (editing == null) pick.launch("*/*") },
+            onInfo = { info = true }, onReply = { replyTo = it; editing = null },
         )
         menuFor?.let { m ->
             DesignedMessageMenu(pal, m, me, { menuFor = null },
@@ -519,7 +522,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 if (c != null) Avatar(c, me, online, 40)
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Column(Modifier.weight(1f).clickable(enabled = c != null) { info = true }.padding(start = 10.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = if (who.isNotEmpty() || sub == "Online") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -557,6 +560,7 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                     }
                 }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
+                MentionList(c, me, text) { text = it }
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
                     IconButton({ pick.launch("*/*") }, enabled = editing == null, modifier = Modifier.padding(bottom = 4.dp)) {
                         Icon(Icons.Rounded.AttachFile, "Attach files")
@@ -589,10 +593,10 @@ private fun ConversationScreen(store: ChatStore, convId: String, account: String
                 val prev = rev.getOrNull(i + 1)
                 val newDay = prev == null || !sameDay(prev.created, m.created)
                 val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
-                Column {
+                Column(Modifier.animateItem().then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { replyTo = m; editing = null } else Modifier)) {
                     if (newDay) DayChip(m.created)
                     if (m.kind == "call") CallEntry(m, me, inCall = inThisCall, onJoin = { cb -> joinCall(cb, account, convId, me) }, onCallBack = { onCall(it) })
-                    else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id,
+                    else if (m.kind == "text" || m.kind == "file") Bubble(m, mine = m.sender == me, showName = c?.kind != "dm" && !grouped && m.sender != me, seen = m.id <= readUpTo,
                         onLong = { menuFor = m }, onReact = { e -> scope.launch { runCatching { store.api.react(m.id, e) } } }, me = me)
                     else SystemLine(m)
                 }
@@ -676,13 +680,13 @@ private fun Bubble(m: Msg, mine: Boolean, showName: Boolean, seen: Boolean, me: 
                 if (m.deleted) Text("Message deleted", style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.6f))
                 else {
                     m.file?.let { FileBody(it, fg, onLong) }
-                    if (m.body.isNotBlank()) Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                    if (m.body.isNotBlank()) MessageText(m.body, MaterialTheme.typography.bodyLarge, fg, if (mine) fg else MaterialTheme.colorScheme.primary)
                     m.preview?.let { LinkCard(it, fg, onLong) }
                 }
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     if (m.edited && !m.deleted) Text("edited · ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
                     Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.created)), style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.6f))
-                    if (seen) { Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.DoneAll, "Seen", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary) }
+                    if (mine && !m.deleted) { Spacer(Modifier.width(4.dp)); Icon(if (seen) Icons.Rounded.DoneAll else Icons.Rounded.Done, if (seen) "Seen" else "Sent", Modifier.size(16.dp), tint = fg.copy(alpha = if (seen) 1f else .55f)) }
                 }
             }
         }
@@ -791,7 +795,9 @@ internal fun openLink(context: android.content.Context, url: String) = openUrl(c
 @Composable
 private fun FileBody(f: ChatFile, fg: Color, onLong: () -> Unit) {
     val context = LocalContext.current
-    val open = { (f.download ?: f.url)?.let { openUrl(context, if (f.image || f.video || f.audio) f.url ?: it else it) } }
+    var viewing by remember { mutableStateOf(false) }
+    if (viewing) ImageViewer(f) { viewing = false }
+    val open: () -> Unit = { if (f.image) viewing = true else (f.download ?: f.url)?.let { openUrl(context, if (f.video || f.audio) f.url ?: it else it) } }
     Column(Modifier.padding(bottom = 4.dp)) {
         if (f.expired || f.url == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -802,7 +808,7 @@ private fun FileBody(f: ChatFile, fg: Color, onLong: () -> Unit) {
         } else if (f.image) {
             coil.compose.AsyncImage(
                 model = f.url, contentDescription = f.name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.widthIn(max = 276.dp).heightIn(min = 80.dp, max = 320.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.widthIn(min = 160.dp, max = 276.dp).heightIn(min = 80.dp, max = 320.dp).clip(RoundedCornerShape(12.dp))
                     .combinedClickable(onClick = { open() }, onLongClick = onLong)
             )
         } else {

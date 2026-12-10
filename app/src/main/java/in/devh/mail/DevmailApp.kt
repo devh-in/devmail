@@ -35,6 +35,15 @@ class DevmailApp : Application(), Configuration.Provider {
 
         initializeMailcap()
         actionQueueManager.start()
+        // The server only pushes to people with no chat connection, so while the app is open it notifies itself.
+        `in`.devh.mail.feature.chat.ChatState.notify = { conv, m, account ->
+            `in`.devh.mail.push.IncomingCalls.chat(this, buildMap {
+                put("conv", m.conv); put("id", "chat:${m.conv}")
+                put("title", if (conv.kind == "dm") m.senderName else "${m.senderName} in ${conv.name}")
+                put("body", m.body.ifBlank { m.file?.name.orEmpty() }.take(180))
+                account?.let { put("account", it) }
+            })
+        }
         // Per-account theme <-> profile.devh.in.
         themeSync.start()
         // Renew push registration on every launch (also picks up a rotated FCM token).

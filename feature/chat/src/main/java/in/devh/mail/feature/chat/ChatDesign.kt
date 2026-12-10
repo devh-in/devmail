@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.design.*
 import java.text.DateFormat
@@ -185,7 +186,7 @@ internal fun DesignedConversation(
     inThisCall: Boolean, liveCall: CallBody?, listState: LazyListState,
     text: String, onText: (String) -> Unit, replyTo: Msg?, editing: Msg?, onClearCompose: () -> Unit, err: String?, sending: Boolean, onSend: () -> Unit,
     onBack: () -> Unit, onCall: (Boolean) -> Unit, onLong: (Msg) -> Unit, onReact: (Msg, String) -> Unit, onJoin: (CallBody) -> Unit,
-    onAttach: () -> Unit = {},
+    onAttach: () -> Unit = {}, onInfo: () -> Unit = {}, onReply: (Msg) -> Unit = {},
 ) {
     val shell = p.shell()
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding().imePadding()) {
@@ -194,7 +195,7 @@ internal fun DesignedConversation(
             if (shell) DText("‹ q", 14f, p.fg, Modifier.press(onBack, "Back").padding(end = 12.dp, top = 12.dp, bottom = 12.dp), family = p.family)
             else Box(Modifier.size(40.dp).press(onBack, "Back"), Alignment.Center) { DText("←", 22f, p.fg, family = p.family) }
             if (c != null) { DAvatar(p, c, me, online, 38); Spacer(Modifier.width(10.dp)) }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).then(if (c != null) Modifier.press(onInfo, "Conversation info") else Modifier)) {
                 Txt(p, if (shell) "~/" + title.lowercase().replace(' ', '-') else title, if (shell) 16f else 17f, 800, maxLines = 1)
                 if (sub.isNotBlank()) Txt(p, sub, 12f, color = if (subLive) p.action else p.dim, maxLines = 1)
             }
@@ -216,12 +217,12 @@ internal fun DesignedConversation(
                     val m = rev[i]; val prev = rev.getOrNull(i + 1)
                     val newDay = prev == null || !sameDay(prev.created, m.created)
                     val grouped = prev != null && !newDay && prev.sender == m.sender && prev.kind == "text" && m.created - prev.created < 5 * 60_000
-                    Column {
+                    Column(Modifier.animateItem().then(if (m.kind == "text" || m.kind == "file") Modifier.swipeToReply { onReply(m) } else Modifier)) {
                         if (newDay) DayLabel(p, m.created)
                         when (m.kind) {
                             "call" -> CallCard(p, m, me, inThisCall, onJoin, onCall)
                             "text", "file" -> MessageBubble(p, m, m.sender == me, c?.kind != "dm" && !grouped && m.sender != me,
-                                m.sender == me && m.id <= readUpTo && m.id == msgs.lastOrNull { it.sender == me }?.id, me, { onLong(m) }, { e -> onReact(m, e) })
+                                m.id <= readUpTo, me, { onLong(m) }, { e -> onReact(m, e) })
                             else -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { Txt(p, m.body, 12f, dim = true) }
                         }
                     }
@@ -240,6 +241,7 @@ internal fun DesignedConversation(
             }
         }
         err?.let { Txt(p, it, 12.5f, color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
+        MentionList(c, me, text, onText)
         val canSend = text.isNotBlank() && !sending
         if (shell) Row(Modifier.fillMaxWidth().bTop(1.dp, p.k!!.t.ink).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, p.line).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,13 +303,13 @@ private fun MessageBubble(p: Pal, m: Msg, mine: Boolean, showName: Boolean, seen
             if (m.deleted) DText("Message deleted", 14f, sub, family = p.family)
             else {
                 m.file?.let { DFileBody(p, it, fg, sub, onLong) }
-                if (m.body.isNotBlank() || m.file == null) DText(m.body, if (shell) 14f else 15.5f, fg, family = p.family, lh = 1.35f)
+                if (m.body.isNotBlank() || m.file == null) MessageText(m.body, androidx.compose.ui.text.TextStyle(fontFamily = p.family, fontSize = if (shell) 14.sp else 15.5.sp, lineHeight = 1.35.em), fg, if (!shell && mine) fg else p.action)
             }
             if (!m.deleted) m.preview?.let { DLinkCard(p, it, fg, sub, onLong) }
             Row(Modifier.align(Alignment.End).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (m.edited && !m.deleted) DText("edited · ", 11f, sub, family = p.family)
                 DText(time(m.created), 11f, sub, family = p.family)
-                if (seen) DText(" ✓✓", 11f, if (!shell && mine) p.onAction else p.action, weight = 700, family = p.family)
+                if (mine && !m.deleted) DText(if (seen) " ✓✓" else " ✓", 12f, if (seen) fg else sub, weight = 800, family = p.family)
             }
         }
         if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -428,12 +430,14 @@ internal fun DesignedNewChat(
 private fun DFileBody(p: Pal, f: ChatFile, fg: Color, sub: Color, onLong: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val shell = p.shell()
-    val open = { (f.download ?: f.url)?.let { openLink(context, if (f.image || f.video || f.audio) f.url ?: it else it) }; Unit }
+    var viewing by remember { mutableStateOf(false) }
+    if (viewing) ImageViewer(f) { viewing = false }
+    val open: () -> Unit = { if (f.image) viewing = true else (f.download ?: f.url)?.let { openLink(context, if (f.video || f.audio) f.url ?: it else it) } }
     Column(Modifier.padding(bottom = 4.dp)) {
         if (f.expired || f.url == null) DText("✕ " + f.name, 13.5f, sub, family = p.family, maxLines = 1)
         else if (f.image) coil.compose.AsyncImage(
             model = f.url, contentDescription = f.name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            modifier = Modifier.widthIn(max = 276.dp).heightIn(min = 80.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card))
+            modifier = Modifier.widthIn(min = 160.dp, max = 276.dp).heightIn(min = 80.dp, max = 320.dp).then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card))
                 .combinedClickable(onClick = open, onLongClick = onLong)
         ) else Row(
             Modifier.then(if (shell) Modifier.border(1.dp, p.line) else Modifier.clip(p.card).background(fg.copy(alpha = .08f)))

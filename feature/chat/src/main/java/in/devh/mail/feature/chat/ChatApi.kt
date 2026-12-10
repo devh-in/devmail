@@ -156,6 +156,10 @@ class ChatApi(val session: DevhSession) {
         }
     }
     suspend fun leave(id: String, sub: String) { call("DELETE", "/api/convs/$id/members/$sub") }
+    suspend fun addMembers(id: String, who: List<String>): Conv = convOf(JSONObject(call("POST", "/api/convs/$id/members", JSONObject().put("who", JSONArray(who)))))
+    suspend fun setRole(id: String, sub: String, role: String): Conv = convOf(JSONObject(call("PUT", "/api/convs/$id/members/$sub/role", JSONObject().put("role", role))))
+    suspend fun rename(id: String, name: String): Conv = convOf(JSONObject(call("PATCH", "/api/convs/$id", JSONObject().put("name", name))))
+    suspend fun deleteConv(id: String) { call("DELETE", "/api/convs/$id") }
     suspend fun mute(id: String, muted: Boolean) { call("PATCH", "/api/convs/$id/me", JSONObject().put("muted", muted)) }
 
     companion object {
