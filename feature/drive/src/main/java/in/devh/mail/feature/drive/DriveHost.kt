@@ -156,12 +156,7 @@ private fun mimeFor(n: DNode): String = n.mime.ifBlank { null }
  */
 @Composable
 fun DriveHost(session: DevhSession, onBack: () -> Unit, startFolder: String? = null) {
-    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
-    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DriveContent(session, onBack, startFolder) }
-    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DriveContent(session, onBack, startFolder) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

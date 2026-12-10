@@ -89,12 +89,7 @@ private sealed interface CalRoute {
  */
 @Composable
 fun CalendarHost(session: DevhSession, startEvent: String? = null, onBack: () -> Unit, onOpenLink: (String) -> Unit) {
-    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
-    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CalendarContent(session, startEvent, onBack, onOpenLink) }
-    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CalendarContent(session, startEvent, onBack, onOpenLink) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

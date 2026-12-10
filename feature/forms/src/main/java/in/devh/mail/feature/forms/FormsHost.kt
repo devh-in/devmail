@@ -54,12 +54,7 @@ import java.util.Locale
  */
 @Composable
 fun FormsHost(session: DevhSession, onBack: () -> Unit, initialFormId: String? = null) {
-    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
-    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { FormsContent(session, onBack, initialFormId) }
-    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { FormsContent(session, onBack, initialFormId) }
 }
 
 private val GREEN = Color(0xFF16A34A)

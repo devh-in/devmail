@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -40,12 +41,11 @@ fun rememberPal(): Pal {
     val k = rememberDK()
     if (k != null) {
         val t = k.t
-        return Pal(k, t.bg, k.fg, k.dim, k.surface, k.t.line, k.action, k.onAction, k.family, JetBrainsMono, k.sharp, k.shape, k.pill,
-            if (k.style == DesignStyle.DECK) t.tag else t.ev, if (k.style == DesignStyle.DECK) t.tagInk else t.evInk)
+        return Pal(k, t.bg, k.fg, k.dim, k.surface, t.line, k.action, k.onAction, k.family, JetBrainsMono, true, k.shape, k.pill, t.line, t.ink)
     }
     val c = MaterialTheme.colorScheme
     return Pal(null, c.background, c.onBackground, c.onSurfaceVariant, c.surfaceContainer, c.outlineVariant, c.primary, c.onPrimary,
-        null, FontFamily.Monospace, false, RoundedCornerShape(20.dp), CircleShape, c.secondaryContainer, c.onSecondaryContainer)
+        null, FontFamily.Monospace, false, MaterialTheme.shapes.large, CircleShape, c.secondaryContainer, c.onSecondaryContainer)
 }
 
 fun fmtDate(iso: String): String = runCatching {
@@ -65,55 +65,59 @@ fun ago(iso: String): String = runCatching {
 fun Txt(p: Pal, text: String, size: Float = 15f, weight: Int = 400, dim: Boolean = false, color: Color? = null, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, lh: Float = 0f, ls: Float = 0f) =
     DText(text, size, color ?: if (dim) p.dim else p.fg, modifier, weight = weight, family = p.family, maxLines = maxLines, lh = lh, ls = ls)
 
-/** Page header: the design's own on Shell/Deck/Day, the Meet-style large title on Material. */
+/** Page header: `~/title` on Shell, a Material 3 Expressive flexible top app bar on Material. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Header(p: Pal, title: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
     val k = p.k
-    if (k != null) DesignHeader(k, title, onBack, trailing)
-    else Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            androidx.compose.material3.IconButton(onClick = onBack) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onBackground) }
-            Spacer(Modifier.width(4.dp))
-        }
-        `in`.devh.mail.ui.components.OverprintText(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-        trailing()
-    }
+    if (k != null) { DesignHeader(k, title, onBack, trailing); return }
+    androidx.compose.material3.MediumFlexibleTopAppBar(
+        title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        navigationIcon = {
+            if (onBack != null) androidx.compose.material3.IconButton(onClick = onBack) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+            }
+        },
+        actions = { Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = trailing) },
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    )
 }
 
-/** Text action in a header or toolbar: `[ edit ]` on Shell, a pill elsewhere. */
+/** Text action in a header or toolbar: `[ edit ]` on Shell; a filled (primary) or tonal button on Material. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Action(p: Pal, label: String, onClick: () -> Unit, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val a = if (enabled) 1f else .4f
-    when {
-        p.k?.style == DesignStyle.SHELL -> DText(if (primary) "[ $label ]" else label, 13.5f, (if (primary) p.action else p.dim).copy(alpha = a), modifier.then(if (enabled) Modifier.press(onClick) else Modifier).padding(horizontal = 8.dp, vertical = 10.dp), weight = if (primary) 800 else 400, family = p.family)
-        else -> Box(
-            modifier.height(38.dp).clip(p.pill).background((if (primary) p.action else p.surface).copy(alpha = a)).then(if (enabled) Modifier.press(onClick) else Modifier).padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) { DText(label, 14f, if (primary) p.onAction else p.fg, weight = 600, family = p.family, maxLines = 1) }
+    if (p.k != null) {
+        val a = if (enabled) 1f else .4f
+        DText(if (primary) "[ $label ]" else label, 13.5f, (if (primary) p.fg else p.dim).copy(alpha = a), modifier.then(if (enabled) Modifier.press(onClick) else Modifier).padding(horizontal = 8.dp, vertical = 10.dp), weight = if (primary) 800 else 400, family = p.family)
+        return
     }
+    val small = androidx.compose.material3.ButtonDefaults.ExtraSmallContainerHeight
+    if (primary) androidx.compose.material3.Button(onClick = onClick, modifier = modifier.heightIn(min = 40.dp), enabled = enabled, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text(label, maxLines = 1) }
+    else androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = small + 4.dp), enabled = enabled, shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+        contentPadding = androidx.compose.material3.ButtonDefaults.contentPaddingFor(small + 4.dp)) { Text(label, maxLines = 1) }
 }
 
 @Composable
 fun Chip(p: Pal, label: String, selected: Boolean, onClick: () -> Unit) {
     val k = p.k
-    if (k != null) DesignChip(k, label, selected, onClick)
-    else Box(Modifier.clip(p.pill).background(if (selected) p.action else p.surface).press(onClick).padding(horizontal = 14.dp, vertical = 8.dp)) {
-        DText(label, 13f, if (selected) p.onAction else p.fg, weight = 600)
-    }
+    if (k != null) { DesignChip(k, label, selected, onClick); return }
+    androidx.compose.material3.FilterChip(selected = selected, onClick = onClick, label = { Text(label) },
+        leadingIcon = if (selected) ({ androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null)
 }
 
-/** A list row: icon/emoji, title, subtitle, optional trailing text. Flat bordered row on Shell, a card elsewhere. */
+/** A list row: icon/emoji, title, subtitle, optional trailing. A ruled log line on Shell, a tonal card on Material. */
 @Composable
 fun ListRow(p: Pal, title: String, sub: String, icon: String, depth: Int, onClick: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
-    val shell = p.k?.style == DesignStyle.SHELL
+    val shell = p.k != null
     val mod = if (shell) Modifier.fillMaxWidth().bTop(1.dp, p.line).press(onClick).padding(start = 20.dp + (depth * 16).dp, end = 20.dp, top = 10.dp, bottom = 10.dp)
-    else Modifier.fillMaxWidth().padding(start = 20.dp + (depth * 14).dp, end = 20.dp, top = 5.dp, bottom = 5.dp).clip(p.card).background(p.surface).press(onClick).padding(16.dp, 12.dp)
+    else Modifier.fillMaxWidth().padding(start = 16.dp + (depth * 14).dp, end = 16.dp, top = 3.dp, bottom = 3.dp).clip(p.card).background(MaterialTheme.colorScheme.surfaceContainerLow).press(onClick).padding(16.dp, 12.dp)
     Row(mod, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (shell) DText(icon.ifBlank { "·" }, 13.5f, p.action, Modifier.width(18.dp), weight = 800, family = p.family)
+        if (shell) DText(icon.ifBlank { "·" }, 13.5f, p.fg, Modifier.width(18.dp), weight = 800, family = p.family)
         else Txt(p, icon.ifBlank { "📄" }, 20f, modifier = Modifier.width(26.dp))
         Column(Modifier.weight(1f)) {
-            Txt(p, title.ifBlank { "Untitled" }, if (shell) 13.5f else 16f, if (shell) 400 else 600, maxLines = 1, color = if (p.k?.style == DesignStyle.DECK) p.k.t.ink else null)
-            if (sub.isNotBlank()) Txt(p, sub, 13f, dim = true, maxLines = 1, color = if (p.k?.style == DesignStyle.DECK) p.k.t.dim else null)
+            Txt(p, title.ifBlank { "Untitled" }, if (shell) 13.5f else 16f, if (shell) 400 else 600, maxLines = 1)
+            if (sub.isNotBlank()) Txt(p, sub, 13f, dim = true, maxLines = 1)
         }
         trailing()
     }

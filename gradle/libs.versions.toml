@@ -30,6 +30,7 @@ googleServices = "4.4.2"
 firebaseMessaging = "24.1.0"
 webkit = "1.12.1"
 media3 = "1.5.1"
+materialKolor = "4.0.5"
 
 [libraries]
 # Core
@@ -53,6 +54,9 @@ androidx-compose-material-symbols = { group = "androidx.compose.material3", name
 androidx-compose-material-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-graphics-path = { group = "androidx.graphics", name = "graphics-path", version.ref = "graphicsPath" }
+
+# Seed colour schemes (material-color-utilities)
+material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "materialKolor" }
 
 # Navigation
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }

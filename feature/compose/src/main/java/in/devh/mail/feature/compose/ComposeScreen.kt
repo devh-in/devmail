@@ -531,7 +531,7 @@ fun ComposeScreen(
     )
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-        containerColor = if (designed) (if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DECK) dt.card else dt.bg) else MaterialTheme.colorScheme.background,
+        containerColor = if (designed) dt.bg else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
             top = if (designed) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
@@ -586,7 +586,6 @@ fun ComposeScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             if (designed) {
-                if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DAY) DayLandsAt(dt, chrome, dayPick ?: state.scheduledAt) { dayPick = it }
                 FromFieldSection(
                     state = state,
                     onToggleCcBcc = { designShowCc = !designShowCc },

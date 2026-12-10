@@ -1,22 +1,28 @@
 package `in`.devh.mail.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import `in`.devh.mail.ui.design.DevhShapes
+import `in`.devh.mail.ui.design.isShell
 
+/**
+ * A person: their photo, or their initial on a cookie-shaped container (Material; one of the
+ * scheme's three container colours, picked by name so a person keeps theirs), or in a ruled
+ * square (Shell).
+ */
 @Composable
 fun AvatarCircle(
     photoUrl: String?,
@@ -24,32 +30,27 @@ fun AvatarCircle(
     size: Dp,
     textStyle: TextStyle,
 ) {
+    val shape = DevhShapes.avatar
     if (!photoUrl.isNullOrEmpty()) {
-        AsyncImage(
-            model = photoUrl,
-            contentDescription = displayName,
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
+        AsyncImage(model = photoUrl, contentDescription = displayName, modifier = Modifier.size(size).clip(shape))
+        return
+    }
+    val c = MaterialTheme.colorScheme
+    val shell = isShell
+    val (bg, fg) = when (Math.floorMod(displayName.lowercase().hashCode(), 3)) {
+        0 -> c.primaryContainer to c.onPrimaryContainer
+        1 -> c.secondaryContainer to c.onSecondaryContainer
+        else -> c.tertiaryContainer to c.onTertiaryContainer
+    }
+    Box(
+        modifier = Modifier.size(size).then(if (shell) Modifier.border(1.dp, c.outlineVariant) else Modifier.clip(shape).background(bg)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = displayName.trim().firstOrNull()?.uppercase() ?: "?",
+            style = textStyle,
+            fontWeight = FontWeight.Bold,
+            color = if (shell) c.onSurface else fg
         )
-    } else {
-        val hue = (displayName.lowercase().hashCode().toLong().let { if (it < 0) -it else it } % 360).toFloat()
-        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-        val avatarBg = Color.hsl(hue, 0.42f, if (dark) 0.26f else 0.86f)
-        val avatarFg = Color.hsl(hue, 0.55f, if (dark) 0.86f else 0.26f)
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(avatarBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = displayName.firstOrNull()?.uppercase() ?: "?",
-                style = textStyle,
-                fontWeight = FontWeight.Bold,
-                color = avatarFg
-            )
-        }
     }
 }

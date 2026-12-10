@@ -128,7 +128,7 @@ private fun screensOf(st: CallUiState, media: LocalMedia): List<Tile> {
 /** Calls always use the dark scheme (dynamic colour, falling back to the brand scheme), whatever the app theme. */
 @Composable
 fun CallScreen(client: CallClient, inPip: Boolean, onMinimize: () -> Unit = {}, onClose: () -> Unit) =
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) { CallScreenContent(client, inPip, onMinimize, onClose) }
+    `in`.devh.mail.ui.theme.DevmailDarkTheme { CallScreenContent(client, inPip, onMinimize, onClose) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -371,14 +371,10 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
     val dk = `in`.devh.mail.ui.design.rememberDK()
     val shape: androidx.compose.ui.graphics.Shape = if (dk?.sharp == true) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(if (compact) 12.dp else 18.dp)
     val tileBg = when (dk?.style) {
-        `in`.devh.mail.ui.design.DesignStyle.DECK -> dk.t.card
-        `in`.devh.mail.ui.design.DesignStyle.DAY -> dk.t.soft
         `in`.devh.mail.ui.design.DesignStyle.SHELL -> dk.t.line.copy(alpha = 0.35f)
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val ring = when (dk?.style) {
-        `in`.devh.mail.ui.design.DesignStyle.DECK -> dk.t.tag
-        `in`.devh.mail.ui.design.DesignStyle.DAY -> dk.t.ev
         `in`.devh.mail.ui.design.DesignStyle.SHELL -> dk.t.acc
         else -> MaterialTheme.colorScheme.tertiary
     }
@@ -395,8 +391,8 @@ private fun TileView(t: Tile, client: CallClient, modifier: Modifier, compact: B
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (dk != null) {
                     val sz = if (compact) 44.dp else 76.dp
-                    Box(Modifier.size(sz).clip(if (dk.sharp) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) dk.t.card3 else if (dk.sharp) dk.t.line else dk.t.acc.copy(alpha = 0.9f)).then(if (dk.sharp) Modifier.border(1.dp, dk.t.dim) else Modifier), contentAlignment = Alignment.Center) {
-                        DText(t.name.trim().take(1).uppercase().ifBlank { "?" }, if (compact) 18f else 30f, if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DAY) dk.t.accInk else dk.fg, weight = 700, family = dk.family)
+                    Box(Modifier.size(sz).clip(if (dk.sharp) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (dk.sharp) dk.t.line else dk.t.acc.copy(alpha = 0.9f)).then(if (dk.sharp) Modifier.border(1.dp, dk.t.dim) else Modifier), contentAlignment = Alignment.Center) {
+                        DText(t.name.trim().take(1).uppercase().ifBlank { "?" }, if (compact) 18f else 30f, dk.fg, weight = 700, family = dk.family)
                     }
                 } else AvatarCircle(photoUrl = null, displayName = t.name, size = if (compact) 44.dp else 76.dp, textStyle = MaterialTheme.typography.titleLarge)
             }
@@ -538,8 +534,8 @@ private fun ChatSheet(st: CallUiState, client: CallClient, onDismiss: () -> Unit
                             if (shell) DText("${if (m.mine) "you" else m.name.ifBlank { "?" }.lowercase()}> ${m.text}", 14f, if (m.mine) dk.t.acc else dk.onSurface, family = dk.family, lh = 1.4f)
                             else {
                                 if (!m.mine && m.name.isNotBlank()) DText(m.name, 11f, dk.onSurfaceDim, Modifier.padding(bottom = 2.dp), family = dk.family)
-                                Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (m.mine) (if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) dk.t.bg else dk.t.acc) else dk.t.line.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 9.dp)) {
-                                    DText(m.text, 14f, if (m.mine) (if (dk.style == `in`.devh.mail.ui.design.DesignStyle.DECK) androidx.compose.ui.graphics.Color.White else dk.t.accInk) else dk.onSurface, family = dk.family, lh = 1.35f)
+                                Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (m.mine) dk.t.acc else dk.t.line.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                    DText(m.text, 14f, if (m.mine) dk.t.accInk else dk.onSurface, family = dk.family, lh = 1.35f)
                                 }
                             }
                         }
@@ -635,7 +631,7 @@ private fun PersonRow(name: String, mic: Boolean, hand: Boolean, isHost: Boolean
             if (!shell) Box(Modifier.size(38.dp).clip(CircleShape).background(dk.t.line), contentAlignment = Alignment.Center) { DText(name.trim().take(1).uppercase().ifBlank { "?" }, 15f, dk.onSurface, weight = 700, family = dk.family) }
             Column(Modifier.weight(1f).padding(start = if (shell) 0.dp else 12.dp)) {
                 DText(if (shell) "${if (mic) "(on) " else "(off)"} $name" else name, 15f, dk.onSurface, weight = 600, family = dk.family, maxLines = 1)
-                if (isHost) DText(if (shell) "host" else "Host", 11f, dk.t.acc.takeIf { dk.style != `in`.devh.mail.ui.design.DesignStyle.DECK || dk.t.dark } ?: dk.t.bg, family = dk.family)
+                if (isHost) DText(if (shell) "host" else "Host", 11f, dk.t.acc, family = dk.family)
             }
             if (hand) DText(if (shell) "[hand]" else "Hand up", 12f, dk.onSurfaceDim, Modifier.padding(end = 8.dp), family = dk.family)
             if (!shell) DText(if (mic) "Mic on" else "Muted", 12f, dk.onSurfaceDim, family = dk.family)

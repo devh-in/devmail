@@ -26,10 +26,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.ui.components.AvatarCircle
+import `in`.devh.mail.theme.toConfig
 import kotlinx.coroutines.delay
 
 /** The incoming call, full screen (also over the lock screen): Decline, or Answer. */
+@dagger.hilt.android.AndroidEntryPoint
 class IncomingCallActivity : ComponentActivity() {
+    @javax.inject.Inject lateinit var themeStore: `in`.devh.mail.core.data.settings.ThemeStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
@@ -44,7 +48,8 @@ class IncomingCallActivity : ComponentActivity() {
         val title = intent.getStringExtra(IncomingCalls.EXTRA_TITLE).orEmpty()
         val expires = intent.getLongExtra(IncomingCalls.EXTRA_EXPIRES, System.currentTimeMillis() + 45_000)
         setContent {
-            `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK") {
+            val theme = themeStore.active.collectAsState().value ?: `in`.devh.mail.core.data.settings.ThemePrefs()
+            `in`.devh.mail.ui.theme.DevmailTheme(theme.toConfig().copy(mode = "DARK")) {
                 val stopped by IncomingCalls.stopped.collectAsState()
                 LaunchedEffect(stopped) { if (stopped == tag) finish() }
                 LaunchedEffect(Unit) { delay((expires - System.currentTimeMillis()).coerceAtLeast(1000)); finish() }
@@ -70,22 +75,25 @@ class IncomingCallActivity : ComponentActivity() {
 
 @Composable
 private fun IncomingCallUi(from: String, group: String?, video: Boolean, onDecline: () -> Unit, onAnswer: (voiceOnly: Boolean) -> Unit) {
-    val pulse = rememberInfiniteTransition(label = "ring").animateFloat(1f, 1.1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "p")
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF14161A), Color(0xFF0B3B2A))))) {
+    val c = MaterialTheme.colorScheme
+    val shell = `in`.devh.mail.ui.design.isShell
+    val pulse = rememberInfiniteTransition(label = "ring").animateFloat(1f, if (shell) 1f else 1.1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "p")
+    val bg = if (shell) Modifier.background(c.background) else Modifier.background(Brush.verticalGradient(listOf(c.surfaceContainerLowest, c.primaryContainer)))
+    Box(Modifier.fillMaxSize().then(bg)) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(48.dp))
-            Text(if (video) "devh video call" else "devh voice call", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleSmall)
+            Text(if (video) "devh video call" else "devh voice call", color = c.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(28.dp))
             Box(Modifier.scale(pulse.value)) { AvatarCircle(photoUrl = null, displayName = from, size = 128.dp, textStyle = MaterialTheme.typography.displayMedium) }
             Spacer(Modifier.height(24.dp))
-            Text(from, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            group?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp)) }
-            Text("Calling…", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 6.dp))
+            Text(from, color = c.onSurface, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+            group?.takeIf { it.isNotBlank() }?.let { Text(it, color = c.onSurfaceVariant, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp)) }
+            Text("Calling…", color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-                Round(Icons.Rounded.CallEnd, "Decline", Color(0xFFE5484D), onDecline)
-                if (video) Round(Icons.Rounded.Call, "Voice only", Color.White.copy(alpha = 0.2f)) { onAnswer(true) }
-                Round(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, "Answer", Color(0xFF2FB463)) { onAnswer(false) }
+                Round(Icons.Rounded.CallEnd, "Decline", c.error, c.onError, onDecline)
+                if (video) Round(Icons.Rounded.Call, "Voice only", c.secondaryContainer, c.onSecondaryContainer) { onAnswer(true) }
+                Round(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, "Answer", c.primary, c.onPrimary) { onAnswer(false) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -93,11 +101,12 @@ private fun IncomingCallUi(from: String, group: String?, video: Boolean, onDecli
 }
 
 @Composable
-private fun Round(icon: ImageVector, label: String, bg: Color, onClick: () -> Unit) {
+private fun Round(icon: ImageVector, label: String, bg: Color, fg: Color, onClick: () -> Unit) {
+    val shell = `in`.devh.mail.ui.design.isShell
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = Color.White, modifier = Modifier.size(32.dp))
+        Box(Modifier.size(72.dp).clip(if (shell) androidx.compose.ui.graphics.RectangleShape else `in`.devh.mail.ui.design.DevhShapes.group).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, label, tint = fg, modifier = Modifier.size(32.dp))
         }
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     }
 }

@@ -54,12 +54,7 @@ private sealed interface ChatRoute {
  */
 @Composable
 fun ChatHost(session: DevhSession, account: String, startConv: String?, onBack: () -> Unit, onMeet: () -> Unit) {
-    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
-    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (ds == `in`.devh.mail.ui.design.DesignStyle.MATERIAL) "SYSTEM" else if (light) "LIGHT" else "DARK", designStyle = ds) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ChatHostContent(session, account, startConv, onBack, onMeet) }
-    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ChatHostContent(session, account, startConv, onBack, onMeet) }
 }
 
 @Composable

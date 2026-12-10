@@ -27,10 +27,7 @@ private enum class Filter(val label: String) { ALL("All"), STARRED("Starred"), R
  */
 @Composable
 fun DocsHost(accountKey: String, credentials: DevhCredentials, startLink: String? = null, onBack: () -> Unit) {
-    val ds = LocalDesignStyle.current
-    val dd = LocalDesignDark.current
-    val light = ds != DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (light) "LIGHT" else "DARK", designStyle = ds) { DocsHostContent(accountKey, credentials, startLink, onBack) }
+    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) { DocsHostContent(accountKey, credentials, startLink, onBack) }
 }
 
 @Composable

@@ -224,7 +224,7 @@ private fun SmallRound(icon: androidx.compose.ui.graphics.vector.ImageVector, de
 private fun EndedScreen(e: CallEnded, onOpenChat: (String) -> Unit) {
     LaunchedEffect(e) { delay(if (e.direct) 2200 else 4000); if (CallManager.ended.value == e) CallManager.ended.value = null }
     BackHandler { CallManager.ended.value = null }
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) {
+    `in`.devh.mail.ui.theme.DevmailDarkTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 AvatarCircle(photoUrl = null, displayName = e.title, size = 96.dp, textStyle = MaterialTheme.typography.headlineMedium)

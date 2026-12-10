@@ -38,8 +38,6 @@ internal fun DesignSignIn(style: DesignStyle, m: SignInModel) {
     Box(Modifier.fillMaxSize().background(t.bg)) {
         when (style) {
             DesignStyle.SHELL -> ShellSignIn(t, m)
-            DesignStyle.DECK -> DeckSignIn(t, m)
-            DesignStyle.DAY -> DaySignIn(t, m)
             DesignStyle.MATERIAL -> Unit
         }
     }
@@ -92,59 +90,6 @@ private fun Modifier.dashed(c: Color): Modifier = this.drawBehind {
 
 
 
-@Composable
-private fun DeckSignIn(t: DesignTokens, m: SignInModel) {
-    val f = SpaceGrotesk
-    val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().imePadding().statusBarsPadding().padding(top = 12.dp)) {
-        Column(Modifier.weight(1f).padding(horizontal = 22.dp).verticalScroll(rememberScrollState())) {
-            if (m.onBack != null) Box(Modifier.size(44.dp).clip(CircleShape).press(m.onBack, "Back"), contentAlignment = Alignment.Center) { DText("←", 22f, t.onBg, family = f) }
-            DText("Devmail", 46f, t.onBg, Modifier.padding(top = 28.dp), weight = 700, family = f, ls = -0.04f, lh = 1f)
-            DText("Sign in and the pile starts at the top.", 15f, t.onBgDim, Modifier.padding(top = 8.dp), family = f)
-        }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(t.card).navigationBarsPadding().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(t.card2.copy(alpha = if (t.dark) .5f else .45f)).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                DText("Email address", 12f, t.dim, family = f)
-                DField(m.username, m.onUsername, "you@yourdomain", t.ink, t.dim, f, 17f, 500, Modifier.padding(top = 2.dp).heightIn(min = 28.dp), enabled = !m.busy, keyboard = emailKb(true), actions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }))
-            }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(t.card2.copy(alpha = if (t.dark) .5f else .45f)).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                DText("Password", 12f, t.dim, family = f)
-                DField(m.password, m.onPassword, "••••••••", t.ink, t.dim, f, 17f, 500, Modifier.padding(top = 2.dp).heightIn(min = 28.dp), enabled = !m.busy, password = true, keyboard = pwKb, actions = KeyboardActions(onDone = { if (m.canSubmit) m.onSubmit() }))
-            }
-            if (m.error != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(t.tag).padding(12.dp)) { DText(m.error, 13.5f, t.tagInk, weight = 600, family = f) }
-            DText("mail.devh.in · imap 993 · smtp 465 · tls", 12f, t.dim, family = f)
-            Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(30.dp)).background(if (m.canSubmit || m.busy) t.bg else t.line).press({ if (m.canSubmit) m.onSubmit() }), contentAlignment = Alignment.Center) {
-                DText(if (m.busy) "Connecting…" else "Sign in →", 17f, if (m.canSubmit || m.busy) Color.White else t.dim, weight = 600, family = f)
-            }
-        }
-    }
-}
 
-@Composable
-private fun DaySignIn(t: DesignTokens, m: SignInModel) {
-    val f = InstrumentSans
-    val focus = LocalFocusManager.current
-    val hour = remember { LocalTime.now().hour }
-    val greet = when { hour < 5 -> "Late night"; hour < 12 -> "Good morning"; hour < 18 -> "Good afternoon"; else -> "Good evening" }
-    Column(Modifier.fillMaxSize().imePadding().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 26.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Column {
-            if (m.onBack != null) Box(Modifier.size(44.dp).press(m.onBack, "Back"), contentAlignment = Alignment.CenterStart) { DText("←", 22f, t.ink, family = f) }
-            DText("Devmail", 14f, t.dim, Modifier.padding(top = 32.dp), family = f)
-            DText(greet, 44f, t.ink, weight = 700, family = f, ls = -0.03f, lh = 1.05f)
-            DText("Sign in to see what landed today.", 16f, t.dim, Modifier.padding(top = 10.dp), family = f)
-        }
-        Column(Modifier.padding(vertical = 26.dp)) {
-            DText("Email address", 13f, t.dim, family = f)
-            DField(m.username, m.onUsername, "you@yourdomain", t.ink, t.dim, f, 18f, 500, Modifier.padding(top = 6.dp).heightIn(min = 36.dp), enabled = !m.busy, keyboard = emailKb(true), actions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }), cursor = t.acc)
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(t.line))
-            DText("Password", 13f, t.dim, Modifier.padding(top = 22.dp), family = f)
-            DField(m.password, m.onPassword, "••••••••", t.ink, t.dim, f, 18f, 500, Modifier.padding(top = 6.dp).heightIn(min = 36.dp), enabled = !m.busy, password = true, keyboard = pwKb, actions = KeyboardActions(onDone = { if (m.canSubmit) m.onSubmit() }), cursor = t.acc)
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(t.line))
-            if (m.error != null) DText(m.error, 14f, t.acc, Modifier.padding(top = 16.dp), family = f, weight = 600)
-            DText("mail.devh.in · imap 993 · smtp 465 · tls", 12.5f, t.dim, Modifier.padding(top = 18.dp), family = f, tabular = true)
-        }
-        Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(if (m.canSubmit || m.busy) t.ink else t.soft).press({ if (m.canSubmit) m.onSubmit() }), contentAlignment = Alignment.Center) {
-            DText(if (m.busy) "Connecting…" else "Sign in", 16f, if (m.canSubmit || m.busy) t.bg else t.dim, weight = 600, family = f)
-        }
-    }
-}
+
+

@@ -31,6 +31,7 @@ import `in`.devh.mail.core.data.settings.SettingsDataStore
 import `in`.devh.mail.core.data.settings.SyncFrequency
 import `in`.devh.mail.ui.navigation.NavGraph
 import `in`.devh.mail.ui.theme.DevmailTheme
+import `in`.devh.mail.theme.toConfig
 import `in`.devh.mail.core.data.worker.EmailSyncWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var emailRepository: EmailRepository
     @Inject lateinit var settingsDataStore: SettingsDataStore
     @Inject lateinit var accountManager: AccountManager
+    @Inject lateinit var themeStore: `in`.devh.mail.core.data.settings.ThemeStore
 
 
     private fun handleCallLink(i: android.content.Intent?) {
@@ -160,6 +162,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val settings by settingsDataStore.settingsFlow.collectAsState()
+            // The active account's theme; null until read, which keeps the splash up.
+            val theme = themeStore.active.collectAsState().value ?: return@setContent
             val fontScaleMultiplier = when (settings.fontScale) {
                 FontScale.EXTRA_SMALL -> 0.8f
                 FontScale.SMALL       -> 0.9f
@@ -174,14 +178,7 @@ class MainActivity : ComponentActivity() {
                     fontScale = density.fontScale * fontScaleMultiplier
                 )
             ) {
-                DevmailTheme(
-                    themeMode = settings.themeMode.name,
-                    useSystemFont = settings.useSystemFont,
-                    cornerStyle = settings.cornerStyle.name,
-                    monochrome = settings.monochromeTheme,
-                    dynamicColor = settings.dynamicColor,
-                    designStyle = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle)
-                ) {
+                DevmailTheme(theme.toConfig(settings.useSystemFont)) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         NavGraph(
                             authManager = authManager,

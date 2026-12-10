@@ -240,20 +240,6 @@ internal fun EmailColorsRow(
     )
 }
 
-@Composable
-internal fun MonochromeToggleRow(
-    monochrome: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
-    SettingsToggleRow(
-        icon = Icons.Rounded.Palette,
-        title = "Monochrome Colors",
-        subtitle = if (monochrome) "Using black & white palette" else "Using dynamic color scheme",
-        checked = monochrome,
-        onCheckedChange = onToggle
-    )
-}
-
 private data class SelectorEntry(
     val label: String,
     val isSelected: Boolean,
@@ -1244,7 +1230,7 @@ private fun designHeaderLabel(text: String, topPad: Int): Unit? {
     val f = ds.family()
     when (ds) {
         `in`.devh.mail.ui.design.DesignStyle.SHELL -> `in`.devh.mail.ui.design.DText("# $text", 13f, t.acc, Modifier.fillMaxWidth().padding(start = 4.dp, top = topPad.dp, bottom = 6.dp), weight = 800, family = f)
-        else -> `in`.devh.mail.ui.design.DText(text, 13f, if (ds == `in`.devh.mail.ui.design.DesignStyle.DECK) t.onBgDim else t.dim, Modifier.fillMaxWidth().padding(start = 6.dp, top = topPad.dp, bottom = 6.dp), weight = 600, family = f)
+        else -> `in`.devh.mail.ui.design.DText(text, 13f, t.dim, Modifier.fillMaxWidth().padding(start = 6.dp, top = topPad.dp, bottom = 6.dp), weight = 600, family = f)
     }
     return Unit
 }

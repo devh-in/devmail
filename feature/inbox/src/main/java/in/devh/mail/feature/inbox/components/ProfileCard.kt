@@ -253,9 +253,9 @@ private fun DesignProfileCard(
     val t = k.t; val f = k.family
     val ordered = listOf(me) + accounts.filter { it.id != me.id }
     val shell = k.style == `in`.devh.mail.ui.design.DesignStyle.SHELL
-    val deck = k.style == `in`.devh.mail.ui.design.DesignStyle.DECK
-    val red = androidx.compose.ui.graphics.Color(0xFFD92D20)
-    val frame = Modifier.fillMaxWidth(0.92f).let { if (shell) it.background(t.bg).border(1.dp, t.line) else it.clip(k.shape).background(if (deck) t.card else t.soft) }
+    val deck = false
+    val red = t.ink
+    val frame = Modifier.fillMaxWidth(0.92f).let { if (shell) it.background(t.bg).border(1.dp, t.line) else it.clip(k.shape).background(t.line) }
     Column(frame.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
         if (shell) `in`.devh.mail.ui.design.DText("# accounts", 13f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), weight = 800, family = f)
         else `in`.devh.mail.ui.design.DText("Accounts", if (deck) 26f else 22f, k.onSurface, Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 8.dp), weight = 700, family = f, ls = -0.03f)
@@ -264,13 +264,13 @@ private fun DesignProfileCard(
             val name = a.displayName.ifBlank { a.email.substringBefore('@') }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = if (shell) 0.dp else 10.dp)
-                    .let { if (!shell) it.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (cur) (if (deck) t.card2 else t.bg) else Color.Transparent) else it.background(if (cur) t.line.copy(alpha = .5f) else Color.Transparent) }
+                    .let { if (!shell) it.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (cur) (t.bg) else Color.Transparent) else it.background(if (cur) t.line.copy(alpha = .5f) else Color.Transparent) }
                     .clickable { if (!cur) cb.onSwitchAccount(a.id) }
                     .padding(horizontal = if (shell) 18.dp else 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (shell) `in`.devh.mail.ui.design.DText(if (cur) ">" else " ", 14f, t.acc, Modifier.width(18.dp), weight = 800, family = f)
-                else Box(Modifier.size(42.dp).clip(CircleShape).background(if (cur) (if (deck) t.bg else t.acc) else (if (deck) t.card2 else t.line)), contentAlignment = Alignment.Center) {
+                else Box(Modifier.size(42.dp).clip(CircleShape).background(if (cur) (if (deck) t.bg else t.acc) else (t.line)), contentAlignment = Alignment.Center) {
                     `in`.devh.mail.ui.design.DText(name.take(1).uppercase(), 16f, if (cur) (if (deck) androidx.compose.ui.graphics.Color.White else t.accInk) else k.onSurface, weight = 700, family = f)
                 }
                 Column(Modifier.weight(1f).padding(start = if (shell) 0.dp else 12.dp)) {

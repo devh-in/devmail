@@ -242,7 +242,7 @@ fun EmailDetailScreen(
                 }
             }
         },
-        containerColor = if (dt != null) (if (designStyle == `in`.devh.mail.ui.design.DesignStyle.DECK) dt.card else dt.bg) else MaterialTheme.colorScheme.background,
+        containerColor = if (dt != null) dt.bg else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(
             top = if (designed) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = 0.dp
@@ -1263,7 +1263,7 @@ private fun EmailWebViewCard(
     // reacts to the system theme, which left a white block under a dark app on a light phone.
     val designStyleNow = LocalDesignStyle.current
     val appBg = if (designStyleNow != DesignStyle.MATERIAL) {
-        `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).let { if (designStyleNow == DesignStyle.DECK) it.card else it.bg }
+        `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).bg
     } else MaterialTheme.colorScheme.background
     val fgForDark = if (designStyleNow != DesignStyle.MATERIAL)
         `in`.devh.mail.ui.design.designTokens(designStyleNow, `in`.devh.mail.ui.design.LocalDesignDark.current).ink

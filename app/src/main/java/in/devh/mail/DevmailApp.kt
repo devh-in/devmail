@@ -17,6 +17,7 @@ class DevmailApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var actionQueueManager: ActionQueueManager
     @Inject lateinit var pushManager: PushNotificationManagerImpl
+    @Inject lateinit var themeSync: `in`.devh.mail.theme.ProfileThemeSync
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -34,6 +35,8 @@ class DevmailApp : Application(), Configuration.Provider {
 
         initializeMailcap()
         actionQueueManager.start()
+        // Per-account theme <-> profile.devh.in.
+        themeSync.start()
         // Renew push registration on every launch (also picks up a rotated FCM token).
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { pushManager.registerAll() }
 

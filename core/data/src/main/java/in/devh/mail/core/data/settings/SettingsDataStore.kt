@@ -69,7 +69,6 @@ data class EmailTemplate(
     val body: String
 )
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val fontScale: FontScale = FontScale.DEFAULT,
     val useSystemFont: Boolean = false,
     val showDividers: Boolean = false,
@@ -98,11 +97,7 @@ data class AppSettings(
     val showInlineImages: Boolean = true,
     val forceDarkMail: Boolean = true,
     val showInlineAttachments: Boolean = true,
-    val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
     val showMarkAllRead: Boolean = true,
-    val monochromeTheme: Boolean = false,
-    val dynamicColor: Boolean = true,
-    val designStyle: String = "SHELL",
     val swipeThreshold: Float = 0.40f,
     val addSignature: Boolean = true,
     val use24HourTime: Boolean = false,
@@ -157,7 +152,6 @@ class SettingsDataStore(private val context: Context) {
     private fun mapToSettings(prefs: Preferences): AppSettings {
         val dockConfigJson = prefs[Keys.DOCK_CONFIG]
         return AppSettings(
-            themeMode = prefs[Keys.THEME_MODE]?.let { ThemeMode.valueOf(it) } ?: ThemeMode.SYSTEM,
             fontScale = prefs[Keys.FONT_SCALE]?.let { FontScale.valueOf(it) } ?: FontScale.DEFAULT,
             useSystemFont = prefs[Keys.USE_SYSTEM_FONT] ?: false,
             showDividers = prefs[Keys.SHOW_DIVIDERS] ?: false,
@@ -199,10 +193,6 @@ class SettingsDataStore(private val context: Context) {
             showInlineImages = prefs[Keys.SHOW_INLINE_IMAGES] ?: true,
             forceDarkMail = prefs[Keys.FORCE_DARK_MAIL] ?: true,
             showInlineAttachments = prefs[Keys.SHOW_INLINE_ATTACHMENTS] ?: true,
-            cornerStyle = prefs[Keys.CORNER_STYLE]?.let { CornerStyle.valueOf(it) } ?: CornerStyle.ROUNDED,
-            monochromeTheme = prefs[Keys.MONOCHROME_THEME] ?: false,
-            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
-            designStyle = prefs[Keys.DESIGN_STYLE] ?: "SHELL",
             swipeThreshold = prefs[Keys.SWIPE_THRESHOLD]?.coerceIn(0.20f, 0.60f) ?: 0.40f,
             addSignature = prefs[Keys.ADD_SIGNATURE] ?: true,
             use24HourTime = prefs[Keys.USE_24_HOUR_TIME] ?: false,
@@ -249,9 +239,34 @@ class SettingsDataStore(private val context: Context) {
     val settingsFlow: StateFlow<AppSettings> = context.dataStore.data
         .map { mapToSettings(it) }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
-    suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    /**
+     * The look chosen before themes became per account (app-wide design, light/dark and wallpaper
+     * colour), or null if this install never chose one. Deck becomes Material; Day becomes
+     * Material in light mode, which is what Day looked like.
+     */
+    val legacyTheme: Flow<ThemePrefs?> = context.dataStore.data.map { p ->
+        val design = p[Keys.DESIGN_STYLE]
+        val mode = p[Keys.THEME_MODE]
+        val dyn = p[Keys.DYNAMIC_COLOR]
+        if (design == null && mode == null && dyn == null) return@map null
+        val d = ThemePrefs()
+        ThemePrefs(
+            style = if (design == "SHELL") "shell" else "material",
+            mode = if (design == "DAY") "light" else when (mode) { "LIGHT" -> "light"; "DARK" -> "dark"; else -> "system" },
+            amoled = false,
+            dynamic = (dyn ?: true) && p[Keys.MONOCHROME_THEME] != true,
+            seed = d.seed,
+        )
     }
+
+    /** Drops the app-wide theme keys once [ThemeStore] has taken them over. */
+    suspend fun clearLegacyTheme() {
+        context.dataStore.edit {
+            it.remove(Keys.DESIGN_STYLE); it.remove(Keys.THEME_MODE); it.remove(Keys.DYNAMIC_COLOR)
+            it.remove(Keys.MONOCHROME_THEME); it.remove(Keys.CORNER_STYLE)
+        }
+    }
+
     suspend fun setFontScale(scale: FontScale) {
         context.dataStore.edit { it[Keys.FONT_SCALE] = scale.name }
     }
@@ -342,20 +357,8 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setShowMarkAllRead(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_MARK_ALL_READ] = enabled }
     }
-    suspend fun setCornerStyle(style: CornerStyle) {
-        context.dataStore.edit { it[Keys.CORNER_STYLE] = style.name }
-    }
 
-    suspend fun setDesignStyle(name: String) {
-        context.dataStore.edit { it[Keys.DESIGN_STYLE] = name }
-    }
 
-    suspend fun setDynamicColor(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
-    }
-    suspend fun setMonochromeTheme(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.MONOCHROME_THEME] = enabled }
-    }
     suspend fun setSwipeThreshold(threshold: Float) {
         context.dataStore.edit { it[Keys.SWIPE_THRESHOLD] = threshold.coerceIn(0.20f, 0.60f) }
     }

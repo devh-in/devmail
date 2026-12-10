@@ -20,54 +20,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.devh.mail.core.designsystem.R
 
-/** The app's selectable designs. MATERIAL is the Material 3 Expressive design; the others are the four directions. */
+/** The app's two looks: Material 3 Expressive, and Shell (a black and white terminal). */
 enum class DesignStyle(val label: String, val blurb: String) {
-    MATERIAL("Material", "Material 3 Expressive with wallpaper colour"),
-    SHELL("Shell", "Mail as a terminal session: every list is a log, every action is a key"),
-    DECK("Deck", "One mail at a time, as a card: swipe it away, snooze it up, answer it right"),
-    DAY("Day", "Mail on a clock: today as a timeline, and every action asks when");
+    MATERIAL("Material", "Material 3 Expressive: wallpaper or your own colour, light or dark"),
+    SHELL("Shell", "A black and white terminal: every list is a log, every action is a key");
 
     companion object {
-        fun from(name: String?): DesignStyle = entries.firstOrNull { it.name == name } ?: SHELL
+        /** Older installs stored DECK and DAY; both are Material now. */
+        fun from(name: String?): DesignStyle = if (name.equals("SHELL", ignoreCase = true)) SHELL else MATERIAL
     }
 }
 
 val LocalDesignStyle = staticCompositionLocalOf { DesignStyle.MATERIAL }
 val LocalDesignDark = staticCompositionLocalOf { false }
 
-/** Every colour the four artboards use, per style and mode. Names follow the artboards' own tokens. */
+/**
+ * Shell's palette. Black, white and greys only: [acc] is the ink itself, so prompts, selections
+ * and primary actions stand out by weight, brackets and inversion, never by hue.
+ */
 data class DesignTokens(
     val bg: Color, val ink: Color, val dim: Color, val line: Color,
     val acc: Color, val accInk: Color,
-    // Deck
-    val onBg: Color = ink, val onBgDim: Color = dim,
-    val card: Color = bg, val card2: Color = bg, val card3: Color = bg,
-    val tag: Color = acc, val tagInk: Color = accInk, val cam: Color = bg,
-    // Day
-    val soft: Color = line, val ev: Color = acc, val evInk: Color = accInk,
     val dark: Boolean = false,
 )
 
 private fun c(hex: Long) = Color(0xFF000000 or hex)
 
-fun designTokens(style: DesignStyle, dark: Boolean): DesignTokens = when (style) {
-    DesignStyle.SHELL -> if (dark)
-        DesignTokens(bg = c(0x0f1113), ink = c(0xe6e8e6), dim = c(0x8d9592), line = c(0x262b2e), acc = c(0x9fb6ff), accInk = c(0x0b0f1f), dark = true)
-    else DesignTokens(bg = c(0xffffff), ink = c(0x101214), dim = c(0x5b6266), line = c(0xdfe2e3), acc = c(0x1d3fff), accInk = c(0xffffff))
-    DesignStyle.DECK -> if (dark)
-        DesignTokens(bg = c(0x141833), ink = c(0xeef0ff), dim = c(0xa3a9cf), line = c(0x363c66), acc = c(0xffd84d), accInk = c(0x1a1500),
-            onBg = c(0xeef0ff), onBgDim = c(0xa9afd6), card = c(0x1f2445), card2 = c(0x2a3060), card3 = c(0x353c78),
-            tag = c(0xffd84d), tagInk = c(0x1a1500), cam = c(0x0c0f22), dark = true)
-    else DesignTokens(bg = c(0x2433f0), ink = c(0x0d0f1c), dim = c(0x565b74), line = c(0xe1e3ee), acc = c(0x2433f0), accInk = c(0xffffff),
-        onBg = c(0xffffff), onBgDim = c(0xdfe2ff), card = c(0xffffff), card2 = c(0xc9cdff), card3 = c(0x8f97ff),
-        tag = c(0xffd84d), tagInk = c(0x1a1500), cam = c(0xe9ebf7))
-    DesignStyle.DAY -> if (dark)
-        DesignTokens(bg = c(0x0d100f), ink = c(0xeef1ef), dim = c(0x929b98), line = c(0x232a28), acc = c(0xff7043), accInk = c(0x1c0700),
-            soft = c(0x171c1a), ev = c(0x1f8a5b), evInk = c(0xf2fff8), dark = true)
-    else DesignTokens(bg = c(0xffffff), ink = c(0x0f1412), dim = c(0x596260), line = c(0xe6eae9), acc = c(0xe8460f), accInk = c(0xffffff),
-        soft = c(0xf2f4f3), ev = c(0x0d6b45), evInk = c(0xffffff))
-    DesignStyle.MATERIAL -> DesignTokens(bg = Color.White, ink = Color.Black, dim = Color.Gray, line = Color.LightGray, acc = Color.Blue, accInk = Color.White)
-}
+fun designTokens(style: DesignStyle, dark: Boolean): DesignTokens =
+    if (dark) DesignTokens(bg = c(0x0e0e0e), ink = c(0xebebeb), dim = c(0x9a9a9a), line = c(0x2c2c2c), acc = c(0xffffff), accInk = c(0x000000), dark = true)
+    else DesignTokens(bg = c(0xffffff), ink = c(0x111111), dim = c(0x5c5c5c), line = c(0xdcdcdc), acc = c(0x000000), accInk = c(0xffffff))
 
 // ── Fonts ────────────────────────────────────────────────────────────────────────────────────
 
@@ -79,43 +60,22 @@ private fun variable(resId: Int, weights: IntRange = 400..800): FontFamily = Fon
 )
 
 val JetBrainsMono: FontFamily by lazy { variable(R.font.jetbrains_mono) }
-val SpaceGrotesk: FontFamily by lazy { variable(R.font.space_grotesk, 500..700) }
-val InterFamily: FontFamily by lazy { variable(R.font.inter, 400..700) }
-val InstrumentSans: FontFamily by lazy { variable(R.font.instrument_sans, 400..700) }
 val FamiljenGrotesk: FontFamily by lazy { variable(R.font.familjen_grotesk, 500..700) }
 val PlexMono: FontFamily by lazy {
     FontFamily(Font(R.font.plex_mono_regular, FontWeight.Normal), Font(R.font.plex_mono_semibold, FontWeight.SemiBold), Font(R.font.plex_mono_semibold, FontWeight.Bold))
 }
 
 /** Display face (artboards' `.hd`) and body face for each style. */
-fun displayFont(style: DesignStyle): FontFamily? = when (style) {
-    DesignStyle.SHELL -> JetBrainsMono
-    DesignStyle.DECK -> SpaceGrotesk
-    DesignStyle.DAY -> InstrumentSans
-    DesignStyle.MATERIAL -> null
-}
+fun displayFont(style: DesignStyle): FontFamily? = if (style == DesignStyle.SHELL) JetBrainsMono else null
 
-fun bodyFont(style: DesignStyle): FontFamily? = when (style) {
-    DesignStyle.SHELL -> JetBrainsMono
-    DesignStyle.DECK -> InterFamily
-    DesignStyle.DAY -> InstrumentSans
-    DesignStyle.MATERIAL -> null
-}
+fun bodyFont(style: DesignStyle): FontFamily? = if (style == DesignStyle.SHELL) JetBrainsMono else null
 
 // ── Material mapping, so every screen (not just the bespoke ones) inherits the design ────────
 
+/** Shell as a Material scheme, so plain Material components drawn inside Shell stay monochrome. */
 fun designColorScheme(style: DesignStyle, dark: Boolean): ColorScheme {
     val t = designTokens(style, dark)
-    // Deck's page is the white (or navy) card; its blue and yellow are accents.
-    val page = if (style == DesignStyle.DECK) t.card else t.bg
-    val primary = when (style) {
-        DesignStyle.DECK -> if (dark) t.card3 else t.bg
-        else -> t.acc
-    }
-    val onPrimary = when (style) {
-        DesignStyle.DECK -> if (dark) t.ink else Color.White
-        else -> t.accInk
-    }
+    val page = t.bg
     val tint = if (dark) Color.White else Color.Black
     val c1 = overlay(page, tint.copy(alpha = 0.04f))
     val c2 = overlay(page, tint.copy(alpha = 0.07f))
@@ -123,47 +83,34 @@ fun designColorScheme(style: DesignStyle, dark: Boolean): ColorScheme {
     val c4 = overlay(page, tint.copy(alpha = 0.14f))
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
     return scheme.copy(
-        primary = primary, onPrimary = onPrimary,
-        primaryContainer = if (false) t.acc else if (style == DesignStyle.DECK) t.tag else c3,
-        onPrimaryContainer = if (false) t.accInk else if (style == DesignStyle.DECK) t.tagInk else t.ink,
-        secondary = t.acc, onSecondary = t.accInk,
-        secondaryContainer = if (style == DesignStyle.DAY) t.ev else c3,
-        onSecondaryContainer = if (style == DesignStyle.DAY) t.evInk else t.ink,
-        tertiary = t.acc, onTertiary = t.accInk,
-        tertiaryContainer = if (false) t.acc else c3,
-        onTertiaryContainer = if (false) t.accInk else t.ink,
+        primary = t.acc, onPrimary = t.accInk,
+        primaryContainer = c3, onPrimaryContainer = t.ink,
+        secondary = t.ink, onSecondary = page,
+        secondaryContainer = c3, onSecondaryContainer = t.ink,
+        tertiary = t.ink, onTertiary = page,
+        tertiaryContainer = c3, onTertiaryContainer = t.ink,
         background = page, onBackground = t.ink,
         surface = page, onSurface = t.ink,
         surfaceVariant = c3, onSurfaceVariant = t.dim,
         surfaceDim = page, surfaceBright = page,
         surfaceContainerLowest = page, surfaceContainerLow = c1, surfaceContainer = c2,
         surfaceContainerHigh = c3, surfaceContainerHighest = c4,
-        outline = if (false) t.ink else t.dim,
-        outlineVariant = t.line,
+        outline = t.dim, outlineVariant = t.line,
         inverseSurface = t.ink, inverseOnSurface = page,
-        inversePrimary = t.acc,
+        inversePrimary = t.ink,
         surfaceTint = Color.Transparent,
         scrim = Color.Black,
-        error = if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E), onError = if (dark) Color(0xFF3A0000) else Color.White,
-        errorContainer = if (dark) Color(0xFF5A1A17) else Color(0xFFFADAD5), onErrorContainer = if (dark) Color(0xFFFADAD5) else Color(0xFF410002),
+        // No red in Shell: errors are ink, and read as errors by their "!" text.
+        error = t.ink, onError = page,
+        errorContainer = c3, onErrorContainer = t.ink,
     )
 }
 
-fun designShapes(style: DesignStyle): Shapes = when (style) {
-    DesignStyle.SHELL -> Shapes(
-        extraSmall = RoundedCornerShape(0.dp), small = RoundedCornerShape(0.dp), medium = RoundedCornerShape(0.dp),
-        large = RoundedCornerShape(0.dp), extraLarge = RoundedCornerShape(0.dp),
-    )
-    DesignStyle.DECK -> Shapes(
-        extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(22.dp),
-        large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(34.dp),
-    )
-    DesignStyle.DAY -> Shapes(
-        extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(16.dp),
-        large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(30.dp),
-    )
-    DesignStyle.MATERIAL -> Shapes()
-}
+fun designShapes(style: DesignStyle): Shapes = if (style == DesignStyle.SHELL) Shapes(
+    extraSmall = RoundedCornerShape(0.dp), small = RoundedCornerShape(0.dp), medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp), largeIncreased = RoundedCornerShape(0.dp), extraLarge = RoundedCornerShape(0.dp),
+    extraLargeIncreased = RoundedCornerShape(0.dp), extraExtraLarge = RoundedCornerShape(0.dp),
+) else Shapes()
 
 fun designTypography(style: DesignStyle): Typography {
     val head = displayFont(style) ?: return Typography()
@@ -171,7 +118,7 @@ fun designTypography(style: DesignStyle): Typography {
     val d = FontWeight.Bold
     fun h(size: Int, lh: Int, ls: Double) = TextStyle(fontFamily = head, fontWeight = d, fontSize = size.sp, lineHeight = lh.sp, letterSpacing = ls.sp)
     fun b(size: Int, lh: Int, w: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = body, fontWeight = w, fontSize = size.sp, lineHeight = lh.sp)
-    val tight = when (style) {  DesignStyle.SHELL -> -0.03; else -> -0.03 }
+    val tight = -0.03
     return Typography(
         displayLarge = h(57, 60, tight * 57), displayMedium = h(45, 48, tight * 45), displaySmall = h(36, 40, tight * 36),
         headlineLarge = h(32, 36, tight * 32), headlineMedium = h(28, 32, tight * 28), headlineSmall = h(24, 28, tight * 24),

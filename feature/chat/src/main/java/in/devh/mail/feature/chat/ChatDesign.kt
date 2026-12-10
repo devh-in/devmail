@@ -31,7 +31,7 @@ import java.util.Date
 
 private val ONLINE = Color(0xFF2FB463)
 private fun Pal.shell() = k?.style == DesignStyle.SHELL
-private fun Pal.field() = if ((k?.style ?: DesignStyle.DECK) == DesignStyle.DECK) fg.copy(alpha = .08f) else line
+private fun Pal.field() = if (k == null) fg.copy(alpha = .08f) else line
 private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
 private fun initials(name: String): String {
     val w = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }

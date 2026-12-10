@@ -20,7 +20,7 @@ internal fun InboxSettingsScreen(
     onBack: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
-    val material = `in`.devh.mail.ui.design.DesignStyle.from(settings.designStyle) == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
+    val material = `in`.devh.mail.ui.design.LocalDesignStyle.current == `in`.devh.mail.ui.design.DesignStyle.MATERIAL
 
     ScrollableSettingsScaffold(title = "Inbox & navigation", onBack = onBack) {
         SettingsCard {

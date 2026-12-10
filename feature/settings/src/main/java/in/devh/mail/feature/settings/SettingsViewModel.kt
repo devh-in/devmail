@@ -17,11 +17,19 @@ import javax.inject.Inject
 enum class UpdateState { IDLE, CHECKING, UP_TO_DATE, UPDATE_AVAILABLE, ERROR }
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settingsDataStore: SettingsDataStore
+    private val settingsDataStore: SettingsDataStore,
+    private val themeStore: ThemeStore,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsDataStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
-    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsDataStore.setThemeMode(mode) }
+
+    /** The active account's theme (what the app is drawn with). Changes save now and sync to the profile. */
+    val theme: StateFlow<ThemePrefs?> = themeStore.active
+    fun setThemeStyle(style: String) = themeStore.update { it.copy(style = style) }
+    fun setThemeMode(mode: String) = themeStore.update { it.copy(mode = mode) }
+    fun setAmoled(on: Boolean) = themeStore.update { it.copy(amoled = on) }
+    fun setDynamicColor(on: Boolean) = themeStore.update { it.copy(dynamic = on) }
+    fun setSeed(hex: String) = themeStore.update { it.copy(seed = hex.lowercase(), dynamic = false) }
     fun setFontScale(scale: FontScale) = viewModelScope.launch { settingsDataStore.setFontScale(scale) }
     fun setUseSystemFont(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setUseSystemFont(enabled) }
     fun setShowDividers(show: Boolean) = viewModelScope.launch { settingsDataStore.setShowDividers(show) }
@@ -63,10 +71,6 @@ class SettingsViewModel @Inject constructor(
     fun setShowInlineImages(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setShowInlineImages(enabled) }
     fun setShowInlineAttachments(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setShowInlineAttachments(enabled) }
     fun setShowMarkAllRead(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setShowMarkAllRead(enabled) }
-    fun setDesignStyle(name: String) = viewModelScope.launch { settingsDataStore.setDesignStyle(name) }
-    fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setDynamicColor(enabled) }
-    fun setMonochromeTheme(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setMonochromeTheme(enabled) }
-    fun setCornerStyle(style: `in`.devh.mail.core.data.settings.CornerStyle) = viewModelScope.launch { settingsDataStore.setCornerStyle(style) }
     fun setSwipeThreshold(threshold: Float) = viewModelScope.launch { settingsDataStore.setSwipeThreshold(threshold) }
     fun setUse24HourTime(enabled: Boolean) = viewModelScope.launch { settingsDataStore.setUse24HourTime(enabled) }
     fun resetWelcomePrompt() = viewModelScope.launch {

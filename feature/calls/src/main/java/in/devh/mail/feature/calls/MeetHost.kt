@@ -56,10 +56,7 @@ internal fun fmtWhen(iso: String): String = runCatching {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeetHost(accountKey: String, credentials: DevhCredentials, startLink: String?, onBack: () -> Unit) {
-    val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
-    val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val light = ds != `in`.devh.mail.ui.design.DesignStyle.MATERIAL && !dd
-    `in`.devh.mail.ui.theme.DevmailTheme(themeMode = if (light) "LIGHT" else "DARK", designStyle = ds) { MeetHostContent(accountKey, credentials, startLink, onBack) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MeetHostContent(accountKey, credentials, startLink, onBack) }
 }
 
 /** Polls rooms for the meeting to show on the inbox. Null when signed out, offline or nothing is scheduled. */
@@ -323,12 +320,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
 
     val ds = `in`.devh.mail.ui.design.LocalDesignStyle.current
     val dd = `in`.devh.mail.ui.design.LocalDesignDark.current
-    val dtk = remember(ds, dd) { `in`.devh.mail.ui.design.designTokens(ds, dd) }
-    val lobbyBg = when (ds) {
-        `in`.devh.mail.ui.design.DesignStyle.DAY -> dtk.ev
-        `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> MaterialTheme.colorScheme.surfaceContainerLowest
-        else -> dtk.bg
-    }
+    val lobbyBg = MaterialTheme.colorScheme.background
     val dk = `in`.devh.mail.ui.design.rememberDK()
     val doJoin = {
         joining = true
@@ -346,10 +338,10 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
             Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).dSurface(kk).clip(kk.shape), contentAlignment = Alignment.Center) {
                 if (cam && camTrack != null) VideoSurface(camTrack, media.egl, mirror = media.frontCamera, modifier = Modifier.fillMaxSize(), diag = media)
                 else `in`.devh.mail.ui.design.DText((info?.you ?: "You").trim().take(1).uppercase().ifBlank { "Y" }, 96f, kk.onSurfaceDim.copy(alpha = .6f), weight = 700, family = kk.family)
-                camMsg?.let { `in`.devh.mail.ui.design.DText(it, 13f, Color(0xFFD92D20), Modifier.align(Alignment.TopCenter).padding(12.dp), family = kk.family) }
+                camMsg?.let { `in`.devh.mail.ui.design.DText(it, 13f, kk.fg, Modifier.align(Alignment.TopCenter).padding(12.dp), family = kk.family) }
                 if (camDenied) `in`.devh.mail.ui.design.DText("Camera access is off. You can still join with audio.", 13f, kk.onSurfaceDim, Modifier.align(Alignment.BottomCenter).padding(16.dp), family = kk.family)
             }
-            error?.let { `in`.devh.mail.ui.design.DText(it, 14f, Color(0xFFD92D20).let { c -> if (kk.style == `in`.devh.mail.ui.design.DesignStyle.DECK && !kk.t.dark) Color.White else c }, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), family = kk.family) }
+            error?.let { `in`.devh.mail.ui.design.DText(it, 14f, kk.fg, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), family = kk.family) }
             info?.let {
                 `in`.devh.mail.ui.design.DText(
                     if (it.live > 0) "${it.live} ${if (it.live == 1) "person is" else "people are"} in the call" else "Nobody else is here yet",
@@ -372,7 +364,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
     }
     Column(Modifier.fillMaxSize().background(lobbyBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = if (ds == `in`.devh.mail.ui.design.DesignStyle.DAY) dtk.evInk else MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface) }
             Text(info?.title ?: route.title.ifBlank { "Meeting" }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
@@ -400,13 +392,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
         Button(
             onClick = doJoin,
             enabled = info != null && !joining && error == null,
-            shape = if (ds == `in`.devh.mail.ui.design.DesignStyle.SHELL) RoundedCornerShape(0.dp) else RoundedCornerShape(50),
-            colors = when (ds) {
-                `in`.devh.mail.ui.design.DesignStyle.MATERIAL -> ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary)
-                `in`.devh.mail.ui.design.DesignStyle.DAY -> ButtonDefaults.buttonColors(containerColor = dtk.evInk, contentColor = dtk.ev)
-                `in`.devh.mail.ui.design.DesignStyle.DECK -> ButtonDefaults.buttonColors(containerColor = dtk.onBg, contentColor = dtk.bg)
-                else -> ButtonDefaults.buttonColors(containerColor = dtk.acc, contentColor = dtk.accInk)
-            },
+            shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(60.dp)
         ) { Text("Join now", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(16.dp))
@@ -417,7 +403,7 @@ private fun LobbyScreen(api: CallsApi, route: Route.Lobby, onBack: () -> Unit, o
 private fun LobbyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onClick: () -> Unit) {
     FilledIconButton(
         onClick = onClick, modifier = Modifier.size(56.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface, contentColor = if (on) MaterialTheme.colorScheme.onSurface else Color.Black)
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer, contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer)
     ) { Icon(icon, null) }
 }
 

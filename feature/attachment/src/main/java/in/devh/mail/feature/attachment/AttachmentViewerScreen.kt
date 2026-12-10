@@ -46,7 +46,7 @@ fun AttachmentViewerScreen(
 
         is AttachmentViewerState.Ready -> {
             when (s.category) {
-                AttachmentCategory.IMAGE -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) {
+                AttachmentCategory.IMAGE -> `in`.devh.mail.ui.theme.DevmailDarkTheme {
                     PhotoViewerScreen(
                         uri = s.uri,
                         name = s.name,
@@ -54,7 +54,7 @@ fun AttachmentViewerScreen(
                     )
                 }
 
-                AttachmentCategory.VIDEO -> `in`.devh.mail.ui.theme.DevmailTheme(themeMode = "DARK", designStyle = `in`.devh.mail.ui.design.LocalDesignStyle.current) {
+                AttachmentCategory.VIDEO -> `in`.devh.mail.ui.theme.DevmailDarkTheme {
                     VideoPlayerScreen(
                         uri = s.uri,
                         name = s.name,

@@ -43,6 +43,20 @@ object AppModule {
         SettingsDataStore(context)
 
     @Provides @Singleton
+    fun provideThemeStore(
+        @ApplicationContext context: Context,
+        settings: SettingsDataStore,
+        accountManager: AccountManager,
+    ): `in`.devh.mail.core.data.settings.ThemeStore = `in`.devh.mail.core.data.settings.ThemeStore(context, settings, accountManager)
+
+    @Provides @Singleton
+    fun provideProfileThemeSync(
+        @ApplicationContext context: Context,
+        accountManager: AccountManager,
+        themeStore: `in`.devh.mail.core.data.settings.ThemeStore,
+    ): `in`.devh.mail.theme.ProfileThemeSync = `in`.devh.mail.theme.ProfileThemeSync(context, accountManager, themeStore)
+
+    @Provides @Singleton
     fun provideSentEmailEvents(): MutableSharedFlow<SentEmailEvent> =
         MutableSharedFlow(replay = 1, extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
 

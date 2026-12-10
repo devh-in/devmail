@@ -148,7 +148,7 @@ internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignI
             Row(Modifier.widthIn(min = 190.dp).press(click).padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (shell) DText(if (on) ">" else " ", 14f, t.acc, Modifier.width(18.dp), weight = 800, family = f)
                 DText(if (shell && accent) ":${label.lowercase()}" else label, if (shell) 14f else 16f, if (accent && !shell) k.onSurfaceDim else k.onSurface, Modifier.weight(1f), weight = if (on) 700 else 500, family = f)
-                if (!shell && on) DText("●", 11f, if (k.style == DesignStyle.DECK) t.bg else t.acc, family = f)
+                if (!shell && on) DText("●", 11f, t.acc, family = f)
             }
         }
         if (shell) DText("# folders", 12f, t.acc, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), weight = 800, family = f)
@@ -165,11 +165,9 @@ internal fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, model: DesignI
 internal fun DesignInbox(style: DesignStyle, model: DesignInboxModel, actions: DesignInboxActions, modifier: Modifier = Modifier) {
     val dark = LocalDesignDark.current
     val t = remember(style, dark) { designTokens(style, dark) }
-    Box(modifier.fillMaxSize().background(if (style == DesignStyle.DECK) t.bg else t.bg)) {
+    Box(modifier.fillMaxSize().background(t.bg)) {
         when (style) {
             DesignStyle.SHELL -> ShellInbox(t, model, actions)
-            DesignStyle.DECK -> DeckInbox(t, model, actions)
-            DesignStyle.DAY -> DayInbox(t, model, actions)
             DesignStyle.MATERIAL -> Unit
         }
     }
