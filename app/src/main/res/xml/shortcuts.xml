@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: start a devh Docs note, or open My tasks. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="docs_quick_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_note_short"
+        android:shortcutLongLabel="@string/shortcut_note_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://docs.devh.in/note"
+            android:targetPackage="in.devh.mail"
+            android:targetClass="in.devh.mail.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="docs_my_tasks"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tasks"
+        android:shortcutShortLabel="@string/shortcut_tasks_short"
+        android:shortcutLongLabel="@string/shortcut_tasks_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://docs.devh.in/tasks"
+            android:targetPackage="in.devh.mail"
+            android:targetClass="in.devh.mail.MainActivity" />
+    </shortcut>
+</shortcuts>

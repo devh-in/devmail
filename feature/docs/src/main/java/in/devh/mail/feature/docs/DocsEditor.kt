@@ -152,7 +152,7 @@ internal fun TextFieldValue.mentionQuery(): Pair<Int, String>? {
 
 internal enum class SlashCmd(val label: String, val hint: String, val key: String) {
     H1("Heading 1", "Big section title", "h1 heading title"), H2("Heading 2", "Medium heading", "h2 heading"), H3("Heading 3", "Small heading", "h3 heading"),
-    BULLET("Bullet list", "Simple list", "bullet list ul"), NUMBER("Numbered list", "Ordered steps", "number numbered list ol"), TODO("To-do list", "Track tasks", "todo task check"),
+    BULLET("Bullet list", "Simple list", "bullet list ul"), NUMBER("Numbered list", "Ordered steps", "number numbered list ol"), TODO("To-do list", "Track tasks", "todo task check"), DUE("Due date", "📅 date on a to-do (shows in Calendar)", "due date deadline remind calendar"),
     QUOTE("Quote", "Pull out a line", "quote blockquote"), CODE("Code block", "Monospace with colours", "code block pre"), DIVIDER("Divider", "A horizontal rule", "divider rule hr line"),
     TABLE("Table", "Rows and columns", "table grid"), IMAGE("Image", "Upload from your phone", "image picture photo upload"), MENTION("Mention", "Notify someone", "mention person at"),
 }
@@ -163,6 +163,7 @@ internal fun TextFieldValue.runSlash(start: Int, cmd: SlashCmd): TextFieldValue 
     return when (cmd) {
         SlashCmd.H1 -> base.insert("# "); SlashCmd.H2 -> base.insert("## "); SlashCmd.H3 -> base.insert("### ")
         SlashCmd.BULLET -> base.insert("- "); SlashCmd.NUMBER -> base.insert("1. "); SlashCmd.TODO -> base.insert("- [ ] ")
+        SlashCmd.DUE -> base.insert((if (start > 0 && !base.text[start - 1].isWhitespace()) " " else "") + "📅 " + java.time.LocalDate.now().plusDays(1))
         SlashCmd.QUOTE -> base.insert("> ")
         SlashCmd.CODE -> base.insert("```\n\n```").let { it.copy(selection = TextRange(start + 4)) }
         SlashCmd.DIVIDER -> base.insert("---\n")

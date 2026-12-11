@@ -29,6 +29,7 @@ class DocsApiException(val status: Int, val code: String) : Exception(
         "not_found" -> "Page not found"
         "too_large" -> "That page is too large"
         "too_many_pages" -> "You've reached the page limit"
+        "task_changed" -> "That task changed in its page. Refreshed."
         else -> code.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 )
@@ -53,6 +54,11 @@ data class AuditItem(val id: Long, val actor: String, val actorEmail: String?, v
 data class AuditPage(val items: List<AuditItem>, val next: Long?)
 data class Version(val id: Long, val title: String, val by: String?, val at: String)
 data class TrashItem(val id: String, val title: String, val icon: String, val trashed: String)
+/** A checklist item from a page: assigned to me ([mine]) or given by me to someone else. [due] is local "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM" in [tz]. */
+data class DocTask(
+    val doc: String, val idx: Int, val text: String, val done: Boolean, val due: String?, val tz: String?,
+    val assigneeName: String?, val byName: String?, val assigned: Boolean, val pageTitle: String, val pageIcon: String, val mine: Boolean, val canCheck: Boolean
+)
 data class Comment(val id: Long, val sender: String, val senderName: String, val kind: String, val body: String, val created: String, val deleted: Boolean)
 
 /** devh Docs REST API. Bearer + X-Devh-Org on every request; never sends an Origin header. */
@@ -142,6 +148,21 @@ class DocsApi(val session: DevhSession) {
     suspend fun trash(id: String) { call("DELETE", "/api/docs/${enc(id)}") }
     suspend fun deleteForever(id: String) { call("DELETE", "/api/docs/${enc(id)}?forever=1") }
     suspend fun restore(id: String) { call("POST", "/api/docs/${enc(id)}/restore") }
+
+    suspend fun tasks(done: Boolean = false): List<DocTask> {
+        val j = JSONObject(call("GET", "/api/tasks" + if (done) "?done=true" else ""))
+        fun JSONObject.str(k: String) = optString(k).takeIf { it.isNotEmpty() && !isNull(k) }
+        return j.optJSONArray("tasks")?.map {
+            DocTask(it.getString("doc"), it.optInt("idx"), it.optString("text"), it.optBoolean("done"), it.str("due"), it.str("tz"),
+                it.str("assignee_name"), it.str("by_name"), it.str("assignee") != null, it.optString("page_title"), it.optString("page_icon"),
+                it.optBoolean("mine"), it.optBoolean("can_check"))
+        }.orEmpty()
+    }
+
+    /** Ticks a task in its page (live for people who have it open). */
+    suspend fun checkTask(t: DocTask, done: Boolean) {
+        call("POST", "/api/tasks/check", JSONObject().put("doc", t.doc).put("idx", t.idx).put("text", t.text).put("done", done))
+    }
 
     suspend fun trashList(): List<TrashItem> =
         JSONArray(session.keep("docs" + "/api/trash") { call("GET", "/api/trash") }).map { TrashItem(it.getString("id"), it.optString("title"), it.optString("icon"), it.optString("trashed")) }

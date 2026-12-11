@@ -22,7 +22,10 @@ import kotlinx.coroutines.launch
 
 private val PAGE_LINK = Regex("""docs\.devh\.in/(?:p/)?([0-9a-fA-F-]{36})""")
 
-private enum class Filter(val label: String) { ALL("All"), STARRED("Starred"), RECENT("Recent"), SHARED("Shared"), TRASH("Trash") }
+private enum class Filter(val label: String) { ALL("All"), TASKS("My tasks"), STARRED("Starred"), RECENT("Recent"), SHARED("Shared"), TRASH("Trash") }
+
+private fun isQuickNote(l: String?) = l?.trimEnd('/') == DocsDeepLinks.QUICK_NOTE
+private fun isMyTasks(l: String?) = l?.trimEnd('/') == DocsDeepLinks.MY_TASKS
 
 /**
  * The Docs tab: devh sign-in (silent, with the mail password), the page tree, search, starred / recent / shared / trash,
@@ -46,6 +49,18 @@ private fun DocsHostContent(accountKey: String, credentials: DevhCredentials, st
     LaunchedEffect(startLink) { startLink?.let { PAGE_LINK.find(it)?.groupValues?.get(1) }?.let { open = it } }
     var isAdmin by remember { mutableStateOf(false) }
     var admin by remember { mutableStateOf(false) }
+    // Launcher shortcuts: a new note opens ready to type; My tasks opens the tasks list.
+    var editNew by remember { mutableStateOf<String?>(null) }
+    var noteWanted by remember { mutableStateOf(isQuickNote(startLink)) }
+    var tasksWanted by remember { mutableIntStateOf(if (isMyTasks(startLink)) 1 else 0) }
+    LaunchedEffect(startLink) { if (isQuickNote(startLink)) noteWanted = true; if (isMyTasks(startLink)) { open = null; tasksWanted++ } }
+    var noteError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(noteWanted, ready) {
+        if (noteWanted && ready) {
+            noteWanted = false
+            runCatching { api.create(null, quickNoteTitle()) }.fold({ editNew = it; open = it }, { noteError = it.message })
+        }
+    }
 
     LaunchedEffect(session, reload) {
         val known = session.cachedUser
@@ -71,8 +86,9 @@ private fun DocsHostContent(accountKey: String, credentials: DevhCredentials, st
             if (k != null) DesignLoading(k, "Connecting") else CircularProgressIndicator()
         }
         admin -> AdminScreen(api, p, onBack = { admin = false })
-        id != null -> PageScreen(api, p, id, onBack = { open = null }, onOpen = { open = it })
-        else -> HomeScreen(api, p, onBack, onOpen = { open = it }, onAdmin = if (isAdmin) ({ admin = true }) else null)
+        id != null -> PageScreen(api, p, id, onBack = { open = null; editNew = null }, onOpen = { open = it }, startEditing = id == editNew)
+        else -> HomeScreen(api, p, onBack, onOpen = { open = it }, onAdmin = if (isAdmin) ({ admin = true }) else null,
+            onQuickNote = { noteWanted = true }, showTasks = tasksWanted, startError = noteError)
     }
 }
 
@@ -81,7 +97,7 @@ internal fun Text2(p: Pal, text: String, size: Float, weight: Int = 400, dim: Bo
     Txt(p, text, size, weight, dim, lh = 1.4f)
 
 @Composable
-private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String) -> Unit, onAdmin: (() -> Unit)?) {
+private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String) -> Unit, onAdmin: (() -> Unit)?, onQuickNote: () -> Unit, showTasks: Int, startError: String?) {
     val scope = rememberCoroutineScope()
     var pages by remember { mutableStateOf<Pages?>(null) }
     var trash by remember { mutableStateOf<List<TrashItem>?>(null) }
@@ -91,6 +107,17 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
     var creating by remember { mutableStateOf(false) }
     var confirmForever by remember { mutableStateOf<TrashItem?>(null) }
     var tick by remember { mutableIntStateOf(0) }
+    var tasks by remember { mutableStateOf<List<DocTask>?>(null) }
+    var showDone by remember { mutableStateOf(false) }
+    LaunchedEffect(showTasks) { if (showTasks > 0) filter = Filter.TASKS }
+    LaunchedEffect(startError) { if (startError != null) error = startError }
+    LaunchedEffect(filter, showDone, tick) {
+        if (filter == Filter.TASKS) runCatching { api.tasks(showDone) }.fold({ tasks = it; error = null }, { error = it.message })
+    }
+    fun check(t: DocTask, done: Boolean) {
+        tasks = tasks?.map { if (it.doc == t.doc && it.idx == t.idx) it.copy(done = done) else it }
+        scope.launch { runCatching { api.checkTask(t, done) }.onFailure { error = it.message; tick++ } }
+    }
 
     LaunchedEffect(tick) {
         if (pages == null) {
@@ -112,7 +139,10 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
 
     val shell = p.k?.style == DesignStyle.SHELL
     Column(Modifier.fillMaxSize().background(p.bg).navigationBarsPadding()) {
-        Header(p, "Docs", onBack) { if (onAdmin != null) Action(p, "Admin", onAdmin) }
+        Header(p, "Docs", onBack) {
+            Action(p, "Quick note", onQuickNote)
+            if (onAdmin != null) Action(p, "Admin", onAdmin)
+        }
         // search
         val dimSearch = p.dim.copy(alpha = if (shell) .55f else 1f)
         Row(
@@ -138,7 +168,7 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
                 filter == Filter.STARRED -> (mine + all.linked).distinctBy { it.id }.filter { it.starred }
                 filter == Filter.RECENT -> (mine + all.linked).distinctBy { it.id }.filter { it.opened != null }.sortedByDescending { it.opened }.take(30)
                 filter == Filter.SHARED -> all.linked
-                filter == Filter.TRASH -> emptyList()
+                filter == Filter.TRASH || filter == Filter.TASKS -> emptyList()
                 else -> ordered(mine.filter { it.parent == null || !byId.containsKey(it.parent) }, mine).also { l -> l.forEach { depths[it.id] = depth(it) } }
             }
         } else shown = emptyList()
@@ -147,7 +177,20 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)) {
             if (all == null && error == null) item { Txt(p, "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
             error?.let { e -> item { Txt(p, e, 13f, color = if (shell) p.action else MaterialErr(p), modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) } }
-            if (filter == Filter.TRASH && q.isEmpty()) {
+            if (filter == Filter.TASKS && q.isEmpty()) {
+                val t = tasks
+                item(key = "tasks:top") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Txt(p, "To-dos from your pages and ones people gave you. Dated ones are in your calendar too.", 13f, dim = true, modifier = Modifier.weight(1f), lh = 1.4f)
+                        Chip(p, "Done", showDone) { showDone = !showDone }
+                    }
+                }
+                if (t == null && error == null) item { Txt(p, "loading…", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
+                if (t != null && t.none { !it.done || showDone }) item {
+                    Txt(p, "No tasks. Add \"- [ ] \" to-dos to a page; type /due to give one a date and @name to give it to someone.", 14f, dim = true, modifier = Modifier.padding(20.dp), lh = 1.4f)
+                }
+                if (t != null) taskList(p, t, showDone, onOpen, ::check)
+            } else if (filter == Filter.TRASH && q.isEmpty()) {
                 val t = trash.orEmpty()
                 if (trash != null && t.isEmpty()) item { Txt(p, "Trash is empty. Pages stay here for 30 days.", 14f, dim = true, modifier = Modifier.padding(20.dp)) }
                 items(t, key = { it.id }) { x ->
@@ -183,6 +226,9 @@ private fun HomeScreen(api: DocsApi, p: Pal, onBack: () -> Unit, onOpen: (String
 
 @Composable
 private fun MaterialErr(p: Pal): androidx.compose.ui.graphics.Color = if (p.k == null) androidx.compose.material3.MaterialTheme.colorScheme.error else p.action
+
+private fun quickNoteTitle(): String =
+    "Note, " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
 
 /** Pages in tree order: each parent followed by its children (by position). */
 private fun ordered(roots: List<PageItem>, all: List<PageItem>): List<PageItem> {

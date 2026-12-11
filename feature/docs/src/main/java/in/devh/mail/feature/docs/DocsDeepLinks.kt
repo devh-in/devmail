@@ -5,5 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** docs.devh.in page links opened from outside (mail, browser, App Links) waiting to be opened in the app. */
 object DocsDeepLinks {
     val pending = MutableStateFlow<String?>(null)
-    fun isDocsLink(url: String?) = url != null && Regex("""^https://docs\.devh\.in/p/[0-9a-fA-F-]{36}""").containsMatchIn(url)
+    /** Launcher shortcuts (and the same addresses on the web): a new note, and My tasks. */
+    const val QUICK_NOTE = "https://docs.devh.in/note"
+    const val MY_TASKS = "https://docs.devh.in/tasks"
+    fun isDocsLink(url: String?) = url != null && (Regex("""^https://docs\.devh\.in/p/[0-9a-fA-F-]{36}""").containsMatchIn(url) || url.trimEnd('/') == QUICK_NOTE || url.trimEnd('/') == MY_TASKS)
 }

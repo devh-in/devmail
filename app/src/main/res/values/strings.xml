@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Devmail</string>
+    <string name="shortcut_note_short">Quick note</string>
+    <string name="shortcut_note_long">New note in devh Docs</string>
+    <string name="shortcut_tasks_short">My tasks</string>
+    <string name="shortcut_tasks_long">My tasks in devh Docs</string>
 </resources>

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, onOpen: (String) -> Unit, startEditing: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var meta by remember(id) { mutableStateOf<PageMeta?>(null) }
@@ -80,6 +80,15 @@ internal fun PageScreen(api: DocsApi, p: Pal, id: String, onBack: () -> Unit, on
         }
     }
     val locked = others.isNotEmpty()
+    // A quick note opens ready to type.
+    var autoEdit by remember(id) { mutableStateOf(startEditing) }
+    LaunchedEffect(meta, text, autoEdit) {
+        val mm = meta; val t = text
+        if (autoEdit && mm != null && t != null) {
+            autoEdit = false
+            if (mm.canEdit) { draftTitle = t.title.ifBlank { mm.title }; draftBody = TextFieldValue(t.markdown); editing = true }
+        }
+    }
     // Edits from other people show up while reading.
     LaunchedEffect(id, editing) {
         while (!editing) { kotlinx.coroutines.delay(20_000); if (!editing) runCatching { text = api.markdown(id); meta = api.meta(id) } }
