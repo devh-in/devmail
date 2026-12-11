@@ -103,6 +103,11 @@ interface EmailDao {
     @Query("UPDATE emails SET inInbox = 1, isSnoozed = 0, snoozedUntil = 0 WHERE threadId = :threadId AND accountId = :accountId")
     suspend fun unsnoozeThreadEmails(threadId: String, accountId: String)
 
+    @Query("SELECT id, isRead FROM emails WHERE accountId = :accountId AND id IN (:ids)")
+    suspend fun getEmailReadStatusesFor(accountId: String, ids: List<String>): List<EmailReadStatusProjection>
+    @Query("SELECT id, labels FROM emails WHERE accountId = :accountId AND id IN (:ids)")
+    suspend fun getLabelsFor(accountId: String, ids: List<String>): List<EmailLabelsProjection>
+
     @Query("SELECT id, isRead FROM emails WHERE accountId = :accountId")
     suspend fun getEmailReadStatuses(accountId: String): List<EmailReadStatusProjection>
 

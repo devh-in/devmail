@@ -331,8 +331,10 @@ class InboxViewModel @Inject constructor(
                 }
             }
         }
-        refresh()
+        val firstRefresh = refresh()
         viewModelScope.launch {
+            // The tab on screen goes first; the others fill in afterwards instead of queueing ahead of it.
+            firstRefresh.join()
             InboxTab.values().forEach { tab ->
                 if (tab != _currentTab.value && tab != InboxTab.UNIFIED) {
                     try { repository.refreshInbox(tab) } catch (e: Exception) {
@@ -462,7 +464,7 @@ class InboxViewModel @Inject constructor(
         if (_isBulkSelectMode.value) exitBulkSelectMode()
         refresh()
     }
-    fun refresh(showLoader: Boolean = true) {
+    fun refresh(showLoader: Boolean = true): kotlinx.coroutines.Job =
         viewModelScope.launch {
             val startedAt = System.currentTimeMillis()
             if (showLoader) _isRefreshing.value = true
@@ -487,7 +489,6 @@ class InboxViewModel @Inject constructor(
                 _isRefreshing.value = false
             }
         }
-    }
 
     private fun updatePageToken(token: String?) {
         if (pageTokens.size >= 50) {

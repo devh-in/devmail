@@ -82,6 +82,8 @@ class EmailRepository(
     data class DeepSyncProgress(val fraction: Float, val folder: String)
 
     companion object {
+        private const val REFRESH_RETRIES = 2
+        private const val REFRESH_RETRY_BASE_MS = 1500L
         private const val NO_ACTIVE_PROVIDER = "No active provider"
     }
     private fun getBodyFetchLimitMs(): Long? {
@@ -251,6 +253,34 @@ class EmailRepository(
         InboxTab.DRAFTS -> EmailFolder.DRAFT
     }
 
+    private class StoredState(
+        val snippets: Map<String, ThreadSnippetProjection>,
+        val threadRead: Map<String, Boolean>,
+        val emailRead: Map<String, Boolean>,
+        val threadFlags: Map<String, ThreadFolderFlagsProjection>,
+        val labels: Map<String, List<String>>,
+    )
+
+    /** What the database already holds for the threads and messages of one fetched page, and nothing else. Loading
+     *  the whole account here (every body, label and flag) on each refresh is what made syncing slow. */
+    private suspend fun loadStoredState(
+        accountId: String,
+        page: `in`.devh.mail.core.network.provider.ProviderThreadListResult,
+        withSnippets: Boolean,
+    ): StoredState {
+        val threadIds = page.threads.map { it.threadId }.distinct()
+        val emailIds = page.threads.flatMap { t -> t.messages.map { it.id } }.distinct()
+        val tc = threadIds.chunked(500)
+        val ec = emailIds.chunked(500)
+        return StoredState(
+            snippets = if (withSnippets) tc.flatMap { threadDao.getSnippetsFor(accountId, it) }.associateBy { it.threadId } else emptyMap(),
+            threadRead = tc.flatMap { threadDao.getReadStatusesFor(accountId, it) }.associate { it.threadId to it.isRead },
+            emailRead = ec.flatMap { emailDao.getEmailReadStatusesFor(accountId, it) }.associate { it.id to it.isRead },
+            threadFlags = tc.flatMap { threadDao.getThreadFolderFlagsFor(accountId, it) }.associateBy { it.threadId },
+            labels = ec.flatMap { emailDao.getLabelsFor(accountId, it) }.associate { it.id to it.labels },
+        )
+    }
+
     private fun buildThreadEntity(
         providerThread: `in`.devh.mail.core.network.provider.ProviderThread,
         targetAccountId: String,
@@ -392,11 +422,33 @@ class EmailRepository(
     /** When mail was last fetched from the server, by the screen, a push, the periodic worker or a deep sync. */
     val lastSyncedMillis: kotlinx.coroutines.flow.StateFlow<Long?> = _lastSyncedMillis.asStateFlow()
 
-    suspend fun refreshInbox(tab: InboxTab, pageToken: String? = null, query: String? = null, accountId: String? = null): Result<String?> =
-        refreshLocked(tab, pageToken, query, accountId).also {
-            // A search or an older page says nothing about whether new mail has been fetched.
-            if (it.isSuccess && query.isNullOrBlank() && pageToken == null) _lastSyncedMillis.value = System.currentTimeMillis()
+    suspend fun refreshInbox(tab: InboxTab, pageToken: String? = null, query: String? = null, accountId: String? = null): Result<String?> {
+        // A dropped connection or a slow answer is retried quietly before anyone sees an error.
+        var result = refreshLocked(tab, pageToken, query, accountId)
+        var attempt = 0
+        while (result.isFailure && attempt < REFRESH_RETRIES && result.exceptionOrNull().isTransientNetworkFailure()) {
+            kotlinx.coroutines.delay(REFRESH_RETRY_BASE_MS shl attempt)
+            attempt++
+            result = refreshLocked(tab, pageToken, query, accountId)
         }
+        // A search or an older page says nothing about whether new mail has been fetched.
+        if (result.isSuccess && query.isNullOrBlank() && pageToken == null) _lastSyncedMillis.value = System.currentTimeMillis()
+        return result
+    }
+
+    private fun Throwable?.isTransientNetworkFailure(): Boolean {
+        var cause = this
+        while (cause != null) {
+            if (cause is jakarta.mail.AuthenticationFailedException) return false
+            cause = cause.cause
+        }
+        cause = this
+        while (cause != null) {
+            if (cause is java.io.IOException || cause is jakarta.mail.MessagingException) return true
+            cause = cause.cause
+        }
+        return false
+    }
 
     private suspend fun refreshLocked(tab: InboxTab, pageToken: String?, query: String?, accountId: String?): Result<String?> = refreshMutex.withLock {
         return try {
@@ -438,24 +490,23 @@ class EmailRepository(
                 onProgress = null
             )
             if (listResponse.threads.isEmpty()) return Result.success(listResponse.nextPageToken)
-            val existingSnippets = if (provider.providerName == "imap") {
-                threadDao.getSnippetsForAccount(resolvedAccountId).associateBy { it.threadId }
-            } else emptyMap()
             val pendingThreadIds = pendingActionDao.getPendingForAccount(resolvedAccountId).map { it.threadId }.toSet()
-            val existingThreadReadStatuses = threadDao.getReadStatuses(resolvedAccountId).associate { it.threadId to it.isRead }
-            val existingEmailReadStatuses = emailDao.getEmailReadStatuses(resolvedAccountId).associate { it.id to it.isRead }
-
-            val existingThreadFlags = threadDao.getThreadFolderFlags(resolvedAccountId).associateBy { it.threadId }
-            val existingLabels = emailDao.getLabelsForAccount(resolvedAccountId).associate { it.id to it.labels }
+            val stored = loadStoredState(resolvedAccountId, listResponse, provider.providerName == "imap")
+            val existingSnippets = stored.snippets
+            val existingThreadReadStatuses = stored.threadRead
+            val existingEmailReadStatuses = stored.emailRead
+            val existingThreadFlags = stored.threadFlags
+            val existingLabels = stored.labels
 
             // A search returns only the messages that matched, so it must not rewrite a thread we already hold.
             val known = if (query.isNullOrBlank()) emptySet() else existingThreadReadStatuses.keys
             val entities = listResponse.threads.filter { it.threadId !in pendingThreadIds && it.threadId !in known }.map { pt ->
                 buildThreadEntity(pt, resolvedAccountId, existingSnippets, existingThreadReadStatuses, existingEmailReadStatuses.keys, existingThreadFlags)
             }
+            // Stored bodies, snippets and attachments are kept by preserveStoredEmailContent, per email.
             val allEmails = buildEmailEntities(listResponse, resolvedAccountId, existingEmailReadStatuses,
-                emailDao.getAttachmentJsonForAccount(resolvedAccountId).associate { it.id to it.attachmentsJson },
-                emailDao.getEmailBodyForAccount(resolvedAccountId).associate { it.id to it },
+                emptyMap(),
+                emptyMap(),
                 pendingThreadIds,
                 existingLabels
             )
@@ -565,20 +616,19 @@ class EmailRepository(
                 }
             )
             if (listResponse.threads.isEmpty()) break
-            val existingSnippets = if (provider.providerName == "imap") {
-                threadDao.getSnippetsForAccount(accountId).associateBy { it.threadId }
-            } else emptyMap()
             val pendingThreadIds = pendingActionDao.getPendingForAccount(accountId).map { it.threadId }.toSet()
-            val existingThreadReadStatuses = threadDao.getReadStatuses(accountId).associate { it.threadId to it.isRead }
-            val existingEmailReadStatuses = emailDao.getEmailReadStatuses(accountId).associate { it.id to it.isRead }
-            val existingThreadFlags = threadDao.getThreadFolderFlags(accountId).associateBy { it.threadId }
-            val existingLabels = emailDao.getLabelsForAccount(accountId).associate { it.id to it.labels }
+            val stored = loadStoredState(accountId, listResponse, provider.providerName == "imap")
+            val existingSnippets = stored.snippets
+            val existingThreadReadStatuses = stored.threadRead
+            val existingEmailReadStatuses = stored.emailRead
+            val existingThreadFlags = stored.threadFlags
+            val existingLabels = stored.labels
             val entities = listResponse.threads.filter { it.threadId !in pendingThreadIds }.map { pt ->
                 buildThreadEntity(pt, accountId, existingSnippets, existingThreadReadStatuses, existingEmailReadStatuses.keys, existingThreadFlags)
             }
             val allEmails = buildEmailEntities(listResponse, accountId, existingEmailReadStatuses,
-                emailDao.getAttachmentJsonForAccount(accountId).associate { it.id to it.attachmentsJson },
-                emailDao.getEmailBodyForAccount(accountId).associate { it.id to it },
+                emptyMap(),
+                emptyMap(),
                 pendingThreadIds,
                 existingLabels
             )

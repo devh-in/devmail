@@ -124,6 +124,13 @@ interface ThreadDao {
     @Query("DELETE FROM threads WHERE accountId = :accountId AND inSpam = 1")
     suspend fun emptySpam(accountId: String)
 
+    @Query("SELECT threadId, snippet FROM threads WHERE accountId = :accountId AND snippet != '' AND threadId IN (:threadIds)")
+    suspend fun getSnippetsFor(accountId: String, threadIds: List<String>): List<ThreadSnippetProjection>
+    @Query("SELECT threadId, isRead FROM threads WHERE accountId = :accountId AND threadId IN (:threadIds)")
+    suspend fun getReadStatusesFor(accountId: String, threadIds: List<String>): List<ThreadReadStatusProjection>
+    @Query("SELECT threadId, inInbox, inSent, inArchived, inTrash, inSpam, inDrafts FROM threads WHERE accountId = :accountId AND threadId IN (:threadIds)")
+    suspend fun getThreadFolderFlagsFor(accountId: String, threadIds: List<String>): List<ThreadFolderFlagsProjection>
+
     @Query("SELECT threadId, snippet FROM threads WHERE accountId = :accountId AND snippet != ''")
     suspend fun getSnippetsForAccount(accountId: String): List<ThreadSnippetProjection>
 

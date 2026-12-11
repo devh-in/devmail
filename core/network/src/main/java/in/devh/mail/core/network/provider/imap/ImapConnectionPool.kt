@@ -81,7 +81,9 @@ class ImapConnectionPool(
                     Log.d(tag, "Idle connection was dead, reconnecting")
                     continue
                 }
-                if (connectionFailure && attempt < STORE_RECONNECT_ATTEMPTS) {
+                // A read timeout means the server is busy with this very request: running it again at once
+                // only doubles the wait. The caller decides whether to try later.
+                if (connectionFailure && attempt < STORE_RECONNECT_ATTEMPTS && !isReadTimeout(e)) {
                     attempt++
                     val delayMs = STORE_RECONNECT_BASE_DELAY_MS shl (attempt - 1) // 2s, 4s, 8s, 16s
                     Log.w(tag, "Store disconnected, retrying in ${delayMs}ms (attempt $attempt/$STORE_RECONNECT_ATTEMPTS)")
@@ -180,6 +182,15 @@ class ImapConnectionPool(
 
     private fun discardStore(store: Store) = dropStore(store)
 
+    private fun isReadTimeout(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        while (cause != null) {
+            if (cause is SocketTimeoutException) return true
+            cause = cause.cause
+        }
+        return false
+    }
+
     private fun isConnectionFailure(error: Throwable): Boolean {
         var cause: Throwable? = error
         while (cause != null) {
@@ -209,7 +220,9 @@ class ImapConnectionPool(
 
         // Timeouts
         props["mail.$protocol.connectiontimeout"] = "10000"  // 10s connect
-        props["mail.$protocol.timeout"] = "10000"            // 10s read
+        // Read timeout: a server search over a large folder can take longer than 10s, and timing out
+        // there dropped the connection and started the same slow search again.
+        props["mail.$protocol.timeout"] = "45000"
         props["mail.$protocol.fetchsize"] = "65536"   // fetch content in 64KB chunks so a capped read stops the download early
 
         // Keep-alive
@@ -315,7 +328,7 @@ class ImapConnectionPool(
         /** Bounded reconnect attempts and linear backoff (2s, 4s, 6s) after a
          *  connection is dropped, so a server that is kicking us (Gmail `* BYE`)
          *  is not hammered with an instant-reconnect storm. */
-        private const val STORE_RECONNECT_ATTEMPTS = 4
+        private const val STORE_RECONNECT_ATTEMPTS = 3
         private const val STORE_RECONNECT_BASE_DELAY_MS = 2000L
         private const val LEASE_POLL_MS = 1000L
         private const val LEASE_WAIT_TIMEOUT_MS = 30_000L
