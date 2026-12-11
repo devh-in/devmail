@@ -974,7 +974,9 @@ private suspend fun openUnifiedHit(
             nav.popBackStack(Screen.Calendar.route, inclusive = true)
             nav.navigate(Screen.Calendar.createRoute(h.id)) { launchSingleTop = true }
         }
-        "calls" -> nav.navigate(Screen.Calls.createRoute(h.url)) { launchSingleTop = true }
+        "calls" -> r.optString("code").takeIf { it.isNotBlank() }?.let { code ->
+            nav.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true }
+        } ?: `in`.devh.mail.ui.design.DevhLinks.open(context, h.url)
         else -> `in`.devh.mail.ui.design.DevhLinks.open(context, h.url)
     }
 }
