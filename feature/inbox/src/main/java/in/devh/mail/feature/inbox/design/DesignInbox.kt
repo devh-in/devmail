@@ -100,6 +100,8 @@ internal class DesignInboxActions(
     /** The bottom bar / key row, saved with the theme (synced to the profile). */
     val onNavChange: (List<String>) -> Unit = {},
     val onServerSearch: (String) -> Unit = {},
+    /** Search every devh app (search.devh.in). */
+    val onSearchAll: (String) -> Unit = {},
     val onRetryOutbox: () -> Unit = {},
     val onDiscardOutbox: () -> Unit = {},
     val onScheduled: () -> Unit = {},
@@ -226,9 +228,9 @@ internal fun LoadMoreEffect(state: androidx.compose.foundation.lazy.LazyListStat
 }
 
 @Composable
-internal fun EmptyOrError(t: DesignTokens, model: DesignInboxModel, family: FontFamily?, ink: Color = t.ink, dim: Color = t.dim) {
+internal fun EmptyOrError(t: DesignTokens, model: DesignInboxModel, family: FontFamily?, ink: Color = t.ink, dim: Color = t.dim, onSearchAll: ((String) -> Unit)? = null) {
     if (model.threads.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             DText(
                 when {
                     model.isLoading -> "loading…"
@@ -237,6 +239,11 @@ internal fun EmptyOrError(t: DesignTokens, model: DesignInboxModel, family: Font
                     else -> "nothing here"
                 }, 15f, dim, family = family
             )
+            if (onSearchAll != null && model.query.isNotBlank() && !model.isLoading) {
+                Box(Modifier.padding(top = 12.dp).clickable { onSearchAll(model.query.trim()) }.padding(8.dp)) {
+                    DText("search all devh apps →", 15f, t.acc, family = family)
+                }
+            }
         }
     }
 }

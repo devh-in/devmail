@@ -82,6 +82,8 @@ data class InboxNavActions(
     val onJoinMeeting: (String) -> Unit = {},
     val onProfile: () -> Unit = {},
     val onAppearance: () -> Unit = onSettings,
+    /** Search every devh app (search.devh.in) for this text. */
+    val onSearchAll: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -330,6 +332,7 @@ fun InboxScreen(
                             onEmptyTrash = { showEmptyTrashDialog = true },
                             onNavChange = { viewModel.setNav(it) },
                             onServerSearch = { viewModel.searchServer(it) },
+                            onSearchAll = { navActions.onSearchAll(it) },
                             onRetryOutbox = { viewModel.retryOutbox() },
                             onDiscardOutbox = { viewModel.discardOutbox() },
                             onScheduled = { navActions.onScheduledClick() },
@@ -861,6 +864,13 @@ fun InboxScreen(
                                                         onClick = { viewModel.searchServer(searchFilters.query) },
                                                         shape = MaterialTheme.shapes.large
                                                     ) { Text("Search server for older emails") }
+                                                    }
+                                                }
+                                            }
+                                            item(key = "search_all_cta") {
+                                                Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), contentAlignment = Alignment.Center) {
+                                                    androidx.compose.material3.TextButton(onClick = { navActions.onSearchAll(searchFilters.query) }) {
+                                                        Text("Search all devh apps")
                                                 }
                                             }
                                         }
@@ -1052,6 +1062,7 @@ fun InboxScreen(
                             onDrive = { frameScope.launch { drawerState.close() }; navActions.onDrive() },
                             onForms = { frameScope.launch { drawerState.close() }; navActions.onForms() },
                             onDocs = { frameScope.launch { drawerState.close() }; navActions.onDocs() },
+                            onSearchAll = { frameScope.launch { drawerState.close() }; navActions.onSearchAll("") },
                             onSettings = { frameScope.launch { drawerState.close() }; navActions.onSettings() },
                             onAppearance = { frameScope.launch { drawerState.close() }; navActions.onAppearance() },
                         ),

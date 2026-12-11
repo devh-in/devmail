@@ -116,7 +116,7 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                         }
                     }
                 }
-                item { EmptyOrError(t, model.copy(threads = shown), mono) }
+                item { EmptyOrError(t, model.copy(threads = shown), mono, onSearchAll = actions.onSearchAll) }
             }
         }
         Column(Modifier.fillMaxWidth().bTop(1.dp, t.ink).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
@@ -132,7 +132,11 @@ internal fun ShellInbox(t: DesignTokens, model: DesignInboxModel, actions: Desig
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                         keyboardActions = KeyboardActions(onSearch = {
                             val q = model.query.trim()
-                            if (q.startsWith(":")) {
+                            val find = Regex("""^:(find|search)\b\s*(.*)$""", RegexOption.IGNORE_CASE).find(q)
+                            if (find != null) {
+                                actions.onSearchAll(find.groupValues[2])
+                                actions.onQuery("")
+                            } else if (q.startsWith(":")) {
                                 when (q.drop(1).lowercase()) {
                                     "c", "compose", "w" -> actions.onCompose()
                                     "m", "meet" -> actions.onMeet()

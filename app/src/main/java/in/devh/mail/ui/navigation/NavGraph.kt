@@ -94,6 +94,9 @@ sealed class Screen(val route: String) {
         fun createRoute(url: String? = null): String = if (url == null) "docs" else "docs?url=${Uri.encode(url)}"
     }
     object Inbox        : Screen("inbox")
+    object Search       : Screen("search?q={q}") {
+        fun createRoute(q: String = ""): String = if (q.isBlank()) "search" else "search?q=${Uri.encode(q)}"
+    }
     object ThreadDetail : Screen("thread/{accountId}/{threadId}?focusedId={focusedId}") {
         fun createRoute(accountId: String, threadId: String, focusedId: String? = null): String {
             val base = "thread/${Uri.encode(accountId)}/${Uri.encode(threadId)}"
@@ -488,6 +491,7 @@ fun NavGraph(
                                     onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
                                     onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onDrive = { navController.navigate(Screen.Drive.route) { launchSingleTop = true } },
+                                    onSearchAll = { q -> navController.navigate(Screen.Search.createRoute(q)) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
@@ -594,6 +598,7 @@ fun NavGraph(
                                     onCalendar = { navController.navigate(Screen.Calendar.createRoute()) { launchSingleTop = true } },
                                     onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onDrive = { navController.navigate(Screen.Drive.route) { launchSingleTop = true } },
+                                    onSearchAll = { q -> navController.navigate(Screen.Search.createRoute(q)) { launchSingleTop = true } },
                                     onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
@@ -870,6 +875,21 @@ fun NavGraph(
                     onSent = { navController.popBackStack() }
                 )
             }
+            composable(Screen.Search.route, arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                val acc by authManager.activeAccountFlow.collectAsState(initial = authManager.currentUser)
+                val a = acc
+                val ctx = LocalContext.current
+                val searchScope = androidx.compose.runtime.rememberCoroutineScope()
+                if (a != null) {
+                    val session = remember(a.id) { devhSessionOf(appContext, a) }
+                    `in`.devh.mail.ui.search.UnifiedSearchScreen(
+                        session = session,
+                        initialQuery = entry.arguments?.getString("q").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        onOpen = { h -> searchScope.launch { openUnifiedHit(h, a, ctx, navController, emailRepository) } },
+                    )
+                }
+            }
             composable(Screen.Scheduled.route) {
                 val vm: ScheduledMessagesViewModel = hiltViewModel()
                 val appSettings by settingsDataStore.settingsFlow.collectAsState()
@@ -910,6 +930,52 @@ fun NavGraph(
         }
         // The call, over every screen: full screen, or a small window while you use the app.
         `in`.devh.mail.feature.calls.CallOverlay(onOpenChat = { conv -> navController.navigate(Screen.Chat.createRoute(conv)) { launchSingleTop = true } })
+    }
+}
+
+/** Takes a unified search result to its app. */
+private suspend fun openUnifiedHit(
+    h: `in`.devh.mail.ui.search.UnifiedHit,
+    acc: `in`.devh.mail.core.data.auth.UserProfile,
+    context: android.content.Context,
+    nav: androidx.navigation.NavHostController,
+    emailRepository: EmailRepository,
+) {
+    val r = h.raw
+    when (h.app) {
+        "mail" -> {
+            val mid = r.optString("message_id").takeIf { it.isNotBlank() && it != "null" }
+            var thread = mid?.let { emailRepository.findThreadIdByMessageId(it, acc.id) }
+            if (thread == null && mid != null) {
+                // Not on the phone yet (older mail): fetch it from its folder, then open it.
+                val box = r.optString("mailbox").lowercase()
+                val tab = when {
+                    r.optBoolean("trash") || box.startsWith("trash") -> `in`.devh.mail.model.InboxTab.TRASH
+                    box.startsWith("sent") -> `in`.devh.mail.model.InboxTab.SENT
+                    box.startsWith("archive") -> `in`.devh.mail.model.InboxTab.ARCHIVED
+                    box.startsWith("draft") -> `in`.devh.mail.model.InboxTab.DRAFTS
+                    else -> `in`.devh.mail.model.InboxTab.INBOX
+                }
+                val subject = r.optString("subject").trim()
+                if (subject.isNotEmpty()) emailRepository.refreshInbox(tab, query = subject, accountId = acc.id)
+                thread = emailRepository.findThreadIdByMessageId(mid, acc.id)
+            }
+            if (thread != null) nav.navigate(Screen.ThreadDetail.createRoute(acc.id, thread)) { launchSingleTop = true }
+            else android.widget.Toast.makeText(context, "Couldn't open that message", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        "chat" -> nav.navigate(Screen.Chat.createRoute(r.optString("conv"))) { launchSingleTop = true }
+        "drive" -> {
+            val folder = if (r.optString("kind") == "folder") h.id else r.optString("parent").takeIf { it.isNotBlank() && it != "null" }
+            nav.popBackStack(Screen.Drive.route, inclusive = true)
+            nav.navigate(Screen.Drive.createRoute(folder)) { launchSingleTop = true }
+        }
+        "docs" -> nav.navigate(Screen.Docs.createRoute("https://docs.devh.in/p/${h.id}")) { launchSingleTop = true }
+        "calendar" -> {
+            nav.popBackStack(Screen.Calendar.route, inclusive = true)
+            nav.navigate(Screen.Calendar.createRoute(h.id)) { launchSingleTop = true }
+        }
+        "calls" -> nav.navigate(Screen.Calls.createRoute(h.url)) { launchSingleTop = true }
+        else -> `in`.devh.mail.ui.design.DevhLinks.open(context, h.url)
     }
 }
 

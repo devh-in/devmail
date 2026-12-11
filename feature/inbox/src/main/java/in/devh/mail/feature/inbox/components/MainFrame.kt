@@ -317,6 +317,7 @@ internal class DrawerActions(
     val onDocs: () -> Unit,
     val onSettings: () -> Unit,
     val onAppearance: () -> Unit,
+    val onSearchAll: () -> Unit = {},
 )
 
 @Composable
@@ -340,6 +341,7 @@ internal fun MailDrawer(
     listOf(InboxTab.ARCHIVED, InboxTab.SPAM, InboxTab.TRASH).forEach { t -> Folder(t, current == t, 0, unifiedInboxEnabled) { actions.onFolder(t) } }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     Text("Apps", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
+    Entry(Icons.Rounded.Search, "Search everything", false, 0, actions.onSearchAll)
     Entry(Icons.Rounded.CalendarMonth, "Calendar", false, 0, actions.onCalendar)
     Entry(Icons.Rounded.Folder, "Drive", false, 0, actions.onDrive)
     Entry(Icons.Rounded.Assignment, "Forms", false, 0, actions.onForms)
