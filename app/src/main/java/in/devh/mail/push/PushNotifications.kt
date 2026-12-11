@@ -121,16 +121,31 @@ object PushNotifications {
             }
     }
 
-    /** Call links open in the app's call screen, other https links in their app or the browser. */
+    /**
+     * devh links the app has a screen for (calls, chat, docs, events, forms, Drive, profile) open
+     * in the app itself: the intent is addressed to this package, so it never depends on App Links
+     * being verified. Other https links open in their app or the browser.
+     */
     private fun linkIntent(context: Context, url: String?, key: String): PendingIntent? {
         val uri = url?.takeIf { it.startsWith("https://") }?.let(Uri::parse) ?: return null
-        val intent = if (CallDeepLinks.isCallLink(url) || `in`.devh.mail.feature.calendar.CalDeepLinks.eventOf(url) != null || `in`.devh.mail.feature.forms.FormsDeepLinks.formOf(url) != null || `in`.devh.mail.feature.chat.ChatLinks.convOf(url) != null) {
+        val inApp = Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName)
+        val intent = if (opensInApp(url) || context.packageManager.queryIntentActivities(inApp, 0).isNotEmpty()) {
             Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
         } else {
             Intent(Intent.ACTION_VIEW, uri)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(context, key.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
+
+    /** Links [MainActivity] routes to a screen (see its handleCallLink). */
+    fun opensInApp(url: String): Boolean =
+        CallDeepLinks.isCallLink(url) ||
+            `in`.devh.mail.feature.calendar.CalDeepLinks.targetOf(url) != null ||
+            `in`.devh.mail.feature.forms.FormsDeepLinks.targetOf(url) != null ||
+            `in`.devh.mail.feature.drive.DriveDeepLinks.targetOf(url) != null ||
+            `in`.devh.mail.feature.chat.ChatLinks.convOf(url) != null ||
+            `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url) ||
+            `in`.devh.mail.feature.profile.ProfileDeepLinks.isProfileLink(url)
 
     private fun parseActions(raw: String?): List<JSONObject> {
         if (raw.isNullOrBlank()) return emptyList()

@@ -52,6 +52,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="docs.devh.in" android:pathPrefix="/p/" />
+                <data android:scheme="https" android:host="docs.devh.in" android:path="/tasks" />
+                <data android:scheme="https" android:host="docs.devh.in" android:path="/note" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="profile.devh.in" android:path="/" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

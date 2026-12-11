@@ -322,6 +322,13 @@ fun NavGraph(
             navController.navigate(Screen.Docs.createRoute(l)) { launchSingleTop = true }
         }
     }
+    val pendingProfile by `in`.devh.mail.feature.profile.ProfileDeepLinks.pending.collectAsState()
+    LaunchedEffect(pendingProfile, isAuthenticated, isLoading) {
+        if (pendingProfile && isAuthenticated && !isLoading) {
+            `in`.devh.mail.feature.profile.ProfileDeepLinks.pending.value = false
+            navController.navigate(Screen.Profile.route) { launchSingleTop = true }
+        }
+    }
     val pendingMailLink by `in`.devh.mail.core.data.push.MailDeepLinks.pending.collectAsState()
     LaunchedEffect(pendingMailLink, isAuthenticated, isLoading) {
         val link = pendingMailLink

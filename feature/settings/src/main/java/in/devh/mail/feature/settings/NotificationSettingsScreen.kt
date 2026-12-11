@@ -35,11 +35,13 @@ internal fun NotificationSettingsScreen(
     ScrollableSettingsScaffold(title = "Notifications", onBack = onBack) {
         val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
         var batteryExempt by remember { mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true) }
+        var linksOff by remember { mutableStateOf(devhLinksOff(context)) }
         val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
         DisposableEffect(lifecycleOwner) {
             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                     batteryExempt = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+                    linksOff = devhLinksOff(context)
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
@@ -56,6 +58,32 @@ internal fun NotificationSettingsScreen(
                 )
             }
             Spacer(Modifier.height(16.dp))
+        }
+
+        if (linksOff > 0) {
+            GroupLabel(text = "devh links", modifier = Modifier.padding(horizontal = 16.dp))
+            SettingsCard {
+                InfoRow(
+                    icon = Icons.Rounded.Link,
+                    title = "Open devh links in this app",
+                    value = "Turn on",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
+            Text(
+                "Docs, chat, calendar, Drive, forms and call links open in the browser until \"Open supported links\" is on and the devh links are checked.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
+            Spacer(Modifier.height(8.dp))
         }
 
         if (accounts.isNotEmpty()) {
@@ -193,5 +221,16 @@ internal fun NotificationSettingsScreen(
             )
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** How many devh hosts Android won't open in this app (App Links not verified nor chosen by the person). 0 before Android 12. */
+internal fun devhLinksOff(context: android.content.Context): Int {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0
+    val dvm = context.getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java) ?: return 0
+    val state = runCatching { dvm.getDomainVerificationUserState(context.packageName) }.getOrNull() ?: return 0
+    if (!state.isLinkHandlingAllowed) return state.hostToStateMap.size.coerceAtLeast(1)
+    return state.hostToStateMap.count { (host, st) ->
+        host.endsWith(".devh.in") && st == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE
     }
 }

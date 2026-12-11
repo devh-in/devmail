@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
         if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.docs.DocsDeepLinks.isDocsLink(url)) {
             `in`.devh.mail.feature.docs.DocsDeepLinks.pending.value = url
         }
+        if (i?.action == android.content.Intent.ACTION_VIEW && `in`.devh.mail.feature.profile.ProfileDeepLinks.isProfileLink(url)) {
+            `in`.devh.mail.feature.profile.ProfileDeepLinks.pending.value = true
+        }
     }
 
     /** Answering a ring, calling back from a missed call, or opening a chat from a notification. */
