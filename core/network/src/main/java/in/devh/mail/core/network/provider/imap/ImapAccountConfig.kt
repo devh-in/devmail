@@ -1,5 +1,7 @@
 package `in`.devh.mail.core.network.provider.imap
 
+import `in`.devh.mail.core.model.Brand
+
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 
@@ -56,8 +58,8 @@ data class ImapAccountConfig(
         fun fromJson(json: String): ImapAccountConfig = Gson().fromJson(json, ImapAccountConfig::class.java)
 
         fun devh(username: String): ImapAccountConfig = ImapAccountConfig(
-            imapHost = "mail.devh.in", imapPort = 993, imapSsl = true, imapStartTls = false,
-            smtpHost = "mail.devh.in", smtpPort = 465, smtpSsl = true, smtpStartTls = false,
+            imapHost = "mail.${Brand.DOMAIN}", imapPort = 993, imapSsl = true, imapStartTls = false,
+            smtpHost = "mail.${Brand.DOMAIN}", smtpPort = 465, smtpSsl = true, smtpStartTls = false,
             username = username
         )
     }

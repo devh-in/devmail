@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -196,7 +198,7 @@ class CallClient(
 
     private suspend fun connect() {
         if (closed || ws != null) return
-        val url = "wss://calls.devh.in/ws/${java.net.URLEncoder.encode(code, "UTF-8")}?as=${if (asGuest) "guest" else "user"}&client=$clientId" + (waitKey?.let { "&key=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+        val url = "wss://calls.${Brand.DOMAIN}/ws/${java.net.URLEncoder.encode(code, "UTF-8")}?as=${if (asGuest) "guest" else "user"}&client=$clientId" + (waitKey?.let { "&key=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
         val req = Request.Builder().url(url).apply { if (asGuest) header("X-Devh-Client", "android") }.build()
         lastSeen = System.currentTimeMillis() // the 12 s dead-socket timer must not fire before the first frame
         val socket = try {
@@ -526,7 +528,7 @@ class CallClient(
     }
 
     /** The link others can use to join this room. */
-    val joinLink: String get() = "https://calls.devh.in/c/$code"
+    val joinLink: String get() = "https://calls.${Brand.DOMAIN}/c/$code"
     /** Ask the server to start/stop recording (hosts only; the server answers with a "recording" broadcast). */
     fun setRecording(on: Boolean) = send(JSONObject().put("type", "recording").put("on", on))
     fun sendChat(text: String) { text.trim().takeIf { it.isNotEmpty() }?.let { send(JSONObject().put("type", "chat").put("text", it)) } }

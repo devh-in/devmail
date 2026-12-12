@@ -1,5 +1,7 @@
 package `in`.devh.mail.ui.search
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +82,7 @@ data class UnifiedResult(val sections: List<UnifiedSection>, val failed: List<St
 
 /** search.devh.in: one query across every devh app, with the account's devh token. */
 object UnifiedSearchApi {
-    private const val BASE = "https://search.devh.in/api/search"
+    private const val BASE = "https://search.${Brand.DOMAIN}/api/search"
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
 
     suspend fun search(session: DevhSession, q: String): UnifiedResult = withContext(Dispatchers.IO) {

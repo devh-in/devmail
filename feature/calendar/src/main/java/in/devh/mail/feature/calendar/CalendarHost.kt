@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calendar
 
+import `in`.devh.mail.core.model.Brand
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat as AndroidDateFormat
@@ -418,7 +420,7 @@ private fun Details(api: CalApi, e: Occ, onDismiss: () -> Unit, onOpenLink: (Str
             }
             Spacer(Modifier.height(12.dp))
             if (e.url.isNotBlank()) {
-                val call = e.url.contains("calls.devh.in")
+                val call = e.url.contains("calls.${Brand.DOMAIN}")
                 if (call && k != null) DesignButton(k, "join call", { onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth())
                 else if (call) Button({ onOpenLink(e.url); onDismiss() }, Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Join call")

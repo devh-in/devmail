@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.profile
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -48,7 +50,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 
-private const val WEB = "https://profile.devh.in"
+private const val WEB = "https://profile.${Brand.DOMAIN}"
 
 /** Everything the screen shows and does, shared by the Material and Shell renderings. */
 private class ProfileModel(
@@ -336,7 +338,7 @@ private fun MaterialProfile(m: ProfileModel, a: ProfileActions) {
                     ListItem(
                         leadingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = scheme.onSurfaceVariant) },
                         headlineContent = { Text("Open profile on the web") },
-                        supportingContent = { Text("profile.devh.in") },
+                        supportingContent = { Text("profile.${Brand.DOMAIN}") },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable(onClick = a.onWeb),
                     )
@@ -460,7 +462,7 @@ private fun ShellProfile(m: ProfileModel, a: ProfileActions) {
                 }
                 item {
                     ShellSection(c, "web")
-                    DText("open profile.devh.in ->", 14f, c.ink, Modifier.fillMaxWidth().clickable(onClick = a.onWeb).padding(horizontal = 20.dp, vertical = 10.dp), weight = 700, family = f)
+                    DText("open profile.${Brand.DOMAIN} ->", 14f, c.ink, Modifier.fillMaxWidth().clickable(onClick = a.onWeb).padding(horizontal = 20.dp, vertical = 10.dp), weight = 700, family = f)
                 }
             }
         }

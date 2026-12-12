@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.docs
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -21,7 +23,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-const val DOCS_BASE = "https://docs.devh.in"
+const val DOCS_BASE = "https://docs.${Brand.DOMAIN}"
 
 class DocsApiException(val status: Int, val code: String) : Exception(
     when (code) {

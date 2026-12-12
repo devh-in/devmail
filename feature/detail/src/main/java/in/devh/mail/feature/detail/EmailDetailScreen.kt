@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.detail
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.foundation.border
 import `in`.devh.mail.ui.design.DesignStyle
 import `in`.devh.mail.ui.design.LocalDesignStyle
@@ -1464,7 +1466,7 @@ internal fun linkDestinationLabel(uri: Uri): String = when (uri.scheme?.lowercas
 private fun openExternalLink(context: Context, uri: Uri) {
     if (!isSupportedExternalLink(uri)) return
     // devh links (calls, chat, docs, events, forms, drive folders) open in the app.
-    if (uri.scheme == "https" && uri.host?.endsWith(".devh.in") == true) { `in`.devh.mail.ui.design.DevhLinks.open(context, uri.toString()); return }
+    if (uri.scheme == "https" && uri.host?.endsWith(".${Brand.DOMAIN}") == true) { `in`.devh.mail.ui.design.DevhLinks.open(context, uri.toString()); return }
     try {
         context.startActivity(
             android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
@@ -2295,7 +2297,7 @@ private val CALL_LINK = Regex("""https://calls\.devh\.in/c/[A-Za-z0-9-]+""")
 private fun JoinCallBanner(link: String) {
     val handler = LocalCallLinkHandler.current
     val k = `in`.devh.mail.ui.design.rememberDK()
-    if (k != null) { ShellBanner(k, "call invitation", "calls.devh.in", "join") { handler(link) }; return }
+    if (k != null) { ShellBanner(k, "call invitation", "calls.${Brand.DOMAIN}", "join") { handler(link) }; return }
     Surface(
         shape = cornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -2309,7 +2311,7 @@ private fun JoinCallBanner(link: String) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Call invitation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
-                Text("calls.devh.in", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text("calls.${Brand.DOMAIN}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
             androidx.compose.material3.Button(onClick = { handler(link) }, shape = cornerShape(16.dp)) { Text("Join") }
         }

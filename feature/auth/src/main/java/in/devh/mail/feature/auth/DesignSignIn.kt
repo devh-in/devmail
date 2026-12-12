@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.auth
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -70,7 +72,7 @@ private fun ShellSignIn(t: DesignTokens, m: SignInModel) {
                 }
             }
             Column(Modifier.fillMaxWidth().dashed(t.line).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                listOf("imap  mail.devh.in:993  tls", "smtp  mail.devh.in:465  tls", "keys  android keystore").forEach { DText(it, 12.5f, t.dim, family = f, lh = 1.8f) }
+                listOf("imap  mail.${Brand.DOMAIN}:993  tls", "smtp  mail.${Brand.DOMAIN}:465  tls", "keys  android keystore").forEach { DText(it, 12.5f, t.dim, family = f, lh = 1.8f) }
             }
             if (m.error != null) DText("! ${m.error}", 12.5f, t.acc, family = f, lh = 1.5f)
         }

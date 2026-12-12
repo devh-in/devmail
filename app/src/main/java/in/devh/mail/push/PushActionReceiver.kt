@@ -1,5 +1,7 @@
 package `in`.devh.mail.push
 
+import `in`.devh.mail.core.model.Brand
+
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -50,7 +52,7 @@ class PushActionReceiver : BroadcastReceiver() {
                 if (text.isNullOrEmpty() || conv == null) return
                 val pending = goAsync()
                 val appContext = context.applicationContext
-                val call = Intent(intent).putExtra(EXTRA_URL, "https://chat.devh.in/api/convs/$conv/messages").putExtra(EXTRA_METHOD, "POST")
+                val call = Intent(intent).putExtra(EXTRA_URL, "https://chat.${Brand.DOMAIN}/api/convs/$conv/messages").putExtra(EXTRA_METHOD, "POST")
                     .putExtra(EXTRA_BODY, JSONObject().put("body", text).toString())
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
@@ -155,7 +157,7 @@ class PushActionReceiver : BroadcastReceiver() {
         fun isDevhUrl(url: String): Boolean {
             val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
             val host = uri.host?.lowercase() ?: return false
-            return uri.scheme == "https" && (host == "devh.in" || host.endsWith(".devh.in"))
+            return uri.scheme == "https" && (host == "${Brand.DOMAIN}" || host.endsWith(".${Brand.DOMAIN}"))
         }
 
         fun copyIntent(context: Context, tag: String, otp: String): PendingIntent {

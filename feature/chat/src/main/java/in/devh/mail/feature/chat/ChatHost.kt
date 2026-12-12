@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.chat
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -833,7 +835,7 @@ private fun fileMeta(context: android.content.Context, uri: android.net.Uri): Pa
 
 private fun openUrl(context: android.content.Context, url: String) {
     // devh links (another chat, a call, a doc, an event…) open in the app; the rest in the browser.
-    if (url.startsWith("https://") && ".devh.in/" in url && "/api/" !in url) `in`.devh.mail.ui.design.DevhLinks.open(context, url)
+    if (url.startsWith("https://") && ".${Brand.DOMAIN}/" in url && "/api/" !in url) `in`.devh.mail.ui.design.DevhLinks.open(context, url)
     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 

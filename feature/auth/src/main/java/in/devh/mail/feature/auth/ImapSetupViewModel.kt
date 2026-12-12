@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.auth
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
@@ -96,7 +98,7 @@ class ImapSetupViewModel @Inject constructor(
                 _testState.value = ImapTestState.Error("Wrong username or password")
             } catch (e: MessagingException) {
                 if (e.message?.contains("timed out") == true) {
-                    _testState.value = ImapTestState.Error("Connection to mail.devh.in timed out")
+                    _testState.value = ImapTestState.Error("Connection to mail.${Brand.DOMAIN} timed out")
                 } else {
                     _testState.value = ImapTestState.Error("Could not connect: ${e.message}")
                 }

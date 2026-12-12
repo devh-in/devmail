@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.core.model.Brand
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -9,7 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-const val CHAT_BASE = "https://chat.devh.in"
+const val CHAT_BASE = "https://chat.${Brand.DOMAIN}"
 
 /** Calls that belong to a chat conversation: devh Chat makes the room and rings everyone. */
 object ChatCalls {

@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calendar
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -16,7 +18,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
-const val CAL_BASE = "https://cal.devh.in"
+const val CAL_BASE = "https://cal.${Brand.DOMAIN}"
 
 class CalApiException(val status: Int, val code: String) : Exception(
     when (code) {

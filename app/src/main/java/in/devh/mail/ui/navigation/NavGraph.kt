@@ -1,5 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.ui.navigation
+
+import `in`.devh.mail.core.model.Brand
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -135,7 +137,7 @@ sealed class Screen(val route: String) {
 }
 
 private fun openLegalUrl(context: android.content.Context, type: String) {
-    val url = if (type == "privacy") "https://devh.in" else "https://devh.in"
+    val url = if (type == "privacy") Brand.WEBSITE else Brand.WEBSITE
     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
         .apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
     try { context.startActivity(intent) } catch (e: Exception) { android.util.Log.w("NavGraph", "Failed to open legal URL", e) }
@@ -157,7 +159,7 @@ private fun ReauthDialog(
         title = { Text("Sign in required") },
         text = {
             Text(
-                "Enter the password for ${reauth.email} to reconnect to mail.devh.in."
+                "Enter the password for ${reauth.email} to reconnect to mail.${Brand.DOMAIN}."
             )
         },
         confirmButton = {
@@ -457,7 +459,7 @@ fun NavGraph(
                             "calendar" -> `in`.devh.mail.feature.calendar.CalendarHost(
                                 session = session, startEvent = null, onBack = back,
                                 onOpenLink = { url ->
-                                    if (url.contains("calls.devh.in")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
+                                    if (url.contains("calls.${Brand.DOMAIN}")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
                                     else `in`.devh.mail.ui.design.DevhLinks.open(tabCtx, url)
                                 },
                             )
@@ -499,7 +501,7 @@ fun NavGraph(
                                     onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onDrive = { navController.navigate(Screen.Drive.route) { launchSingleTop = true } },
                                     onSearchAll = { q -> navController.navigate(Screen.Search.createRoute(q)) { launchSingleTop = true } },
-                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
+                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.${Brand.DOMAIN}/c/$code")) { launchSingleTop = true } },
                                     onEmailClick = { accountId, threadId, _ ->
                                         selectedAccountId = accountId
                                         selectedThreadId = threadId
@@ -606,7 +608,7 @@ fun NavGraph(
                                     onForms = { navController.navigate(Screen.Forms.createRoute()) { launchSingleTop = true } },
                                     onDrive = { navController.navigate(Screen.Drive.route) { launchSingleTop = true } },
                                     onSearchAll = { q -> navController.navigate(Screen.Search.createRoute(q)) { launchSingleTop = true } },
-                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true } },
+                                    onJoinMeeting = { code -> navController.navigate(Screen.Calls.createRoute("https://calls.${Brand.DOMAIN}/c/$code")) { launchSingleTop = true } },
                             onEmailClick = { accountId, threadId, focusedId ->
                                 navController.navigate(Screen.ThreadDetail.createRoute(accountId, threadId, focusedId)) { launchSingleTop = true }
                             },
@@ -825,7 +827,7 @@ fun NavGraph(
                         startEvent = entry.arguments?.getString("event"),
                         onBack = { navController.popBackStack() },
                         onOpenLink = { url ->
-                            if (url.contains("calls.devh.in")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
+                            if (url.contains("calls.${Brand.DOMAIN}")) navController.navigate(Screen.Calls.createRoute(url)) { launchSingleTop = true }
                             else `in`.devh.mail.ui.design.DevhLinks.open(ctx, url)
                         }
                     )
@@ -976,13 +978,13 @@ private suspend fun openUnifiedHit(
             nav.popBackStack(Screen.Drive.route, inclusive = true)
             nav.navigate(Screen.Drive.createRoute(folder)) { launchSingleTop = true }
         }
-        "docs" -> nav.navigate(Screen.Docs.createRoute("https://docs.devh.in/p/${h.id}")) { launchSingleTop = true }
+        "docs" -> nav.navigate(Screen.Docs.createRoute("https://docs.${Brand.DOMAIN}/p/${h.id}")) { launchSingleTop = true }
         "calendar" -> {
             nav.popBackStack(Screen.Calendar.route, inclusive = true)
             nav.navigate(Screen.Calendar.createRoute(h.id)) { launchSingleTop = true }
         }
         "calls" -> r.optString("code").takeIf { it.isNotBlank() }?.let { code ->
-            nav.navigate(Screen.Calls.createRoute("https://calls.devh.in/c/$code")) { launchSingleTop = true }
+            nav.navigate(Screen.Calls.createRoute("https://calls.${Brand.DOMAIN}/c/$code")) { launchSingleTop = true }
         } ?: `in`.devh.mail.ui.design.DevhLinks.open(context, h.url)
         else -> `in`.devh.mail.ui.design.DevhLinks.open(context, h.url)
     }

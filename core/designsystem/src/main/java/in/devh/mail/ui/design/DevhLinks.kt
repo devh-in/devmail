@@ -1,5 +1,7 @@
 package `in`.devh.mail.ui.design
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +13,7 @@ import android.net.Uri
 object DevhLinks {
     fun open(context: Context, url: String) {
         val uri = runCatching { Uri.parse(url.trim()) }.getOrNull() ?: return
-        if (uri.scheme == "https" && uri.host?.endsWith(".devh.in") == true) {
+        if (uri.scheme == "https" && uri.host?.endsWith(".${Brand.DOMAIN}") == true) {
             val inApp = Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (context.packageManager.queryIntentActivities(inApp, 0).isNotEmpty() && runCatching { context.startActivity(inApp) }.isSuccess) return
         }

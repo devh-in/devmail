@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.drive
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -25,7 +27,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
-const val DRIVE_BASE = "https://drive.devh.in"
+const val DRIVE_BASE = "https://drive.${Brand.DOMAIN}"
 
 class DriveApiException(val status: Int, val code: String) : Exception(
     when (code) {
@@ -75,7 +77,7 @@ class DriveApi(val session: DevhSession) {
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(5, TimeUnit.MINUTES)
         .addInterceptor { chain ->
             val req = chain.request()
-            if (!req.url.host.endsWith("drive.devh.in")) return@addInterceptor chain.proceed(req)
+            if (!req.url.host.endsWith("drive.${Brand.DOMAIN}")) return@addInterceptor chain.proceed(req)
             chain.proceed(req.newBuilder().header("Authorization", "Bearer " + runBlocking { session.accessToken() }).build())
         }
         .authenticator(Authenticator { _, response ->

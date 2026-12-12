@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.settings
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -231,6 +233,6 @@ internal fun devhLinksOff(context: android.content.Context): Int {
     val state = runCatching { dvm.getDomainVerificationUserState(context.packageName) }.getOrNull() ?: return 0
     if (!state.isLinkHandlingAllowed) return state.hostToStateMap.size.coerceAtLeast(1)
     return state.hostToStateMap.count { (host, st) ->
-        host.endsWith(".devh.in") && st == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE
+        host.endsWith(".${Brand.DOMAIN}") && st == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE
     }
 }

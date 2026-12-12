@@ -44,52 +44,52 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="calls.devh.in" android:pathPrefix="/c/" />
-                <data android:scheme="https" android:host="calls.devh.in" android:pathPrefix="/j/" />
+                <data android:scheme="https" android:host="calls.${devhDomain}" android:pathPrefix="/c/" />
+                <data android:scheme="https" android:host="calls.${devhDomain}" android:pathPrefix="/j/" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="docs.devh.in" android:pathPrefix="/p/" />
-                <data android:scheme="https" android:host="docs.devh.in" android:path="/tasks" />
-                <data android:scheme="https" android:host="docs.devh.in" android:path="/note" />
+                <data android:scheme="https" android:host="docs.${devhDomain}" android:pathPrefix="/p/" />
+                <data android:scheme="https" android:host="docs.${devhDomain}" android:path="/tasks" />
+                <data android:scheme="https" android:host="docs.${devhDomain}" android:path="/note" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="profile.devh.in" android:path="/" />
+                <data android:scheme="https" android:host="profile.${devhDomain}" android:path="/" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="chat.devh.in" android:pathPrefix="/c/" />
+                <data android:scheme="https" android:host="chat.${devhDomain}" android:pathPrefix="/c/" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="cal.devh.in" android:path="/" />
-                <data android:scheme="https" android:host="cal.devh.in" android:path="/invitations" />
+                <data android:scheme="https" android:host="cal.${devhDomain}" android:path="/" />
+                <data android:scheme="https" android:host="cal.${devhDomain}" android:path="/invitations" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="forms.devh.in" android:path="/forms" />
-                <data android:scheme="https" android:host="forms.devh.in" android:pathPrefix="/forms/" />
+                <data android:scheme="https" android:host="forms.${devhDomain}" android:path="/forms" />
+                <data android:scheme="https" android:host="forms.${devhDomain}" android:pathPrefix="/forms/" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="drive.devh.in" android:path="/" />
-                <data android:scheme="https" android:host="drive.devh.in" android:pathPrefix="/folder/" />
-                <data android:scheme="https" android:host="drive.devh.in" android:path="/recent" />
-                <data android:scheme="https" android:host="drive.devh.in" android:path="/shared" />
-                <data android:scheme="https" android:host="drive.devh.in" android:path="/trash" />
+                <data android:scheme="https" android:host="drive.${devhDomain}" android:path="/" />
+                <data android:scheme="https" android:host="drive.${devhDomain}" android:pathPrefix="/folder/" />
+                <data android:scheme="https" android:host="drive.${devhDomain}" android:path="/recent" />
+                <data android:scheme="https" android:host="drive.${devhDomain}" android:path="/shared" />
+                <data android:scheme="https" android:host="drive.${devhDomain}" android:path="/trash" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

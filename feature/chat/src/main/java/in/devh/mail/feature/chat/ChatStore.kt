@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.chat
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,7 +104,7 @@ class ChatStore private constructor(val api: ChatApi) {
         if (ws != null || !ChatState.foreground) return
         scope.launch {
             val token = runCatching { api.session.accessToken() }.getOrNull() ?: run { later(); return@launch }
-            val req = Request.Builder().url("wss://chat.devh.in/ws").header("Authorization", "Bearer $token").build()
+            val req = Request.Builder().url("wss://chat.${Brand.DOMAIN}/ws").header("Authorization", "Bearer $token").build()
             // Gone to the background or released while the token was fetched.
             synchronized(this@ChatStore) {
             if (ws != null || users <= 0 || !ChatState.foreground) return@launch

@@ -1,4 +1,6 @@
 package `in`.devh.mail
+
+import `in`.devh.mail.core.model.Brand
 import android.app.Application
 import android.webkit.WebView
 import androidx.hilt.work.HiltWorkerFactory
@@ -23,7 +25,7 @@ class DevmailApp : Application(), Configuration.Provider, coil.ImageLoaderFactor
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).okHttpClient {
         okhttp3.OkHttpClient.Builder().addNetworkInterceptor { chain ->
             val res = chain.proceed(chain.request())
-            if (chain.request().url.host != "profile.devh.in" || !res.isSuccessful) res
+            if (chain.request().url.host != "profile.${Brand.DOMAIN}" || !res.isSuccessful) res
             else res.newBuilder().removeHeader("Pragma").removeHeader("Expires").header("Cache-Control", "max-age=86400").build()
         }.build()
     }.build()

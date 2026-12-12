@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.auth
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -20,7 +22,7 @@ private class Page(val tag: String, val title: String, val body: String, val she
 private val designPages = listOf(
     Page("01", "Mail, the moment it lands.", "Push notifications with reply, archive and mark-read built in. No polling, no waiting.", listOf("push   on", "reply  from the shade", "poll   never")),
     Page("02", "Read it, then be done.", "Clear type, a calm list and swipes that get out of your way. Your inbox, edited.", listOf("a   archive", "s   snooze", "r   reply")),
-    Page("03", "Yours alone.", "Devmail talks only to its own mail server. Your password is encrypted on this device and never leaves it.", listOf("server  mail.devh.in", "tls     required", "keys    android keystore")),
+    Page("03", "Yours alone.", "Devmail talks only to its own mail server. Your password is encrypted on this device and never leaves it.", listOf("server  mail.${Brand.DOMAIN}", "tls     required", "keys    android keystore")),
 )
 
 @Composable

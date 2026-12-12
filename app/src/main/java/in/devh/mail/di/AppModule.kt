@@ -1,5 +1,7 @@
 package `in`.devh.mail.di
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import `in`.devh.mail.ScheduledEmailEvent
 import `in`.devh.mail.SentEmailEvent
@@ -82,8 +84,8 @@ object AppModule {
         val configJson = SecurityUtil.decryptString(profile.accessToken)
             ?: throw IllegalStateException("Cannot decrypt IMAP config")
         val stored = ImapAccountConfig.fromJson(configJson)
-        require(stored.imapHost == "mail.devh.in" && stored.smtpHost == "mail.devh.in") {
-            "Sign in again to connect to mail.devh.in"
+        require(stored.imapHost == "mail.${Brand.DOMAIN}" && stored.smtpHost == "mail.${Brand.DOMAIN}") {
+            "Sign in again to connect to mail.${Brand.DOMAIN}"
         }
         val config = ImapAccountConfig.devh(profile.email)
         val password = SecurityUtil.decryptString(profile.refreshToken)

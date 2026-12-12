@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.profile
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -18,7 +20,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
-const val PROFILE_BASE = "https://profile.devh.in"
+const val PROFILE_BASE = "https://profile.${Brand.DOMAIN}"
 
 class ProfileApiException(val status: Int, val code: String) : Exception(
     when (code) {
@@ -142,8 +144,8 @@ class FakeProfileBackend(private val email: String) : ProfileBackend {
     private var me = Me(email.substringBefore('@'), email, email.substringBefore('@').replaceFirstChar { it.uppercase() }, null)
     private val list = mutableListOf(
         Device("app-1", "app", "Pixel 8", "devh Mail for Android", "okhttp", "10.0.2.2", Instant.now().minusSeconds(86_400 * 3), Instant.now(), true),
-        Device("web-1", "browser", "Firefox on Linux", "mail.devh.in, chat.devh.in", "Mozilla/5.0", "203.0.113.5", Instant.now().minusSeconds(86_400 * 20), Instant.now().minusSeconds(3 * 3600), false),
-        Device("web-2", "browser", "Safari on iPhone", "calls.devh.in", "Mozilla/5.0", "198.51.100.7", Instant.now().minusSeconds(86_400 * 40), Instant.now().minusSeconds(86_400 * 6), false),
+        Device("web-1", "browser", "Firefox on Linux", "mail.${Brand.DOMAIN}, chat.${Brand.DOMAIN}", "Mozilla/5.0", "203.0.113.5", Instant.now().minusSeconds(86_400 * 20), Instant.now().minusSeconds(3 * 3600), false),
+        Device("web-2", "browser", "Safari on iPhone", "calls.${Brand.DOMAIN}", "Mozilla/5.0", "198.51.100.7", Instant.now().minusSeconds(86_400 * 40), Instant.now().minusSeconds(86_400 * 6), false),
     )
     private suspend fun pause() = kotlinx.coroutines.delay(400)
     override suspend fun me(): Me { pause(); return me }

@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.forms
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.feature.calls.DevhSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -16,7 +18,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
-const val FORMS_BASE = "https://forms.devh.in"
+const val FORMS_BASE = "https://forms.${Brand.DOMAIN}"
 
 class FormsApiException(val status: Int, val code: String) : Exception(
     when (code) {

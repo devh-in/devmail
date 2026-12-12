@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.inbox
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1111,7 +1113,7 @@ fun InboxScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "v$versionName · Fast, quiet mail for mail.devh.in",
+                    text = "v$versionName · Fast, quiet mail for mail.${Brand.DOMAIN}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1178,7 +1180,7 @@ fun InboxScreen(
                                 type = "text/plain"
                                 putExtra(
                                     android.content.Intent.EXTRA_TEXT,
-                                    "Check out Devmail - a private, open-source email client: https://devh.in"
+                                    "Check out Devmail - a private, open-source email client: ${Brand.WEBSITE}"
                                 )
                             }
                             context.startActivity(android.content.Intent.createChooser(intent, "Share Devmail"))
@@ -1187,7 +1189,7 @@ fun InboxScreen(
                     TooltipIconButton(
                         icon = Icons.Rounded.BugReport,
                         contentDescription = "Report Issue",
-                        onClick = { uriHandler.openUri("https://devh.in") }
+                        onClick = { uriHandler.openUri(Brand.WEBSITE) }
                     )
                     TooltipIconButton(
                         icon = Icons.Rounded.AccountBalanceWallet,
@@ -2099,7 +2101,7 @@ private val allReleaseNotes = listOf(
     )),
     ReleaseNotes(version = "1.7.24", changes = listOf(
         "Optimized build times with configuration caching",
-        "Email and password sign-in for mail.devh.in",
+        "Email and password sign-in for mail.${Brand.DOMAIN}",
         "Enhanced FAB positioning in dock bar",
         "Improved Discord icon theming",
         "Various UI polish and bug fixes"

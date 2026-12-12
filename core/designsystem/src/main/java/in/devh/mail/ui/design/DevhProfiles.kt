@@ -1,5 +1,7 @@
 package `in`.devh.mail.ui.design
 
+import `in`.devh.mail.core.model.Brand
+
 import android.net.Uri
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +17,7 @@ data class DevhProfile(val sub: String, val email: String, val name: String, val
  * feature/profile fills and persists it; anything can read it.
  */
 object DevhProfiles {
-    const val BASE = "https://profile.devh.in"
+    const val BASE = "https://profile.${Brand.DOMAIN}"
 
     private val byEmail = mutableStateMapOf<String, DevhProfile>()
     /** Avatar URLs that answered 404 (or failed) this run: not asked again. */
@@ -47,7 +49,7 @@ object DevhProfiles {
         val e = email?.trim()?.lowercase()?.takeIf { it.contains('@') } ?: return null
         get(e)?.let { return it.avatar }
         val domain = e.substringAfterLast('@')
-        if (domain != "devh.in" && byEmail.keys.none { it.substringAfterLast('@') == domain }) return null
+        if (domain != "${Brand.DOMAIN}" && byEmail.keys.none { it.substringAfterLast('@') == domain }) return null
         return "$BASE/api/avatar?email=${Uri.encode(e)}".takeUnless { it in misses }
     }
 

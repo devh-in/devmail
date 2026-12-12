@@ -1,5 +1,7 @@
 package `in`.devh.mail.push
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.core.graphics.drawable.IconCompat
 import coil.imageLoader
 import kotlinx.coroutines.runBlocking
@@ -84,7 +86,7 @@ object IncomingCalls {
     fun declineIntent(context: Context, data: Map<String, String>, tag: String): PendingIntent? {
         val action = runCatching { JSONArray(data["actions"].orEmpty()) }.getOrNull()?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == "decline" || it.has("url") }
-        } ?: data["ring"]?.let { JSONObject().put("id", "decline").put("url", "https://calls.devh.in/api/rings/$it/answer").put("method", "POST").put("body", JSONObject().put("accept", false)) }
+        } ?: data["ring"]?.let { JSONObject().put("id", "decline").put("url", "https://calls.${Brand.DOMAIN}/api/rings/$it/answer").put("method", "POST").put("body", JSONObject().put("accept", false)) }
         return action?.let { PushActionReceiver.callIntent(context, tag, data["account"], it) }
     }
 

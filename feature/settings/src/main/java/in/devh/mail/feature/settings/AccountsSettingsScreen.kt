@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.settings
 
+import `in`.devh.mail.core.model.Brand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -71,7 +73,7 @@ internal fun AccountsSettingsScreen(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "mail.devh.in",
+                                    text = "mail.${Brand.DOMAIN}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -163,7 +165,7 @@ private fun AccountIdentityHeader(account: UserProfile, isReauthNeeded: Boolean)
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
                 )
                 Text(
-                    text = "· ${"mail.devh.in"}",
+                    text = "· ${"mail.${Brand.DOMAIN}"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = MonoOpacity.secondary)
                 )

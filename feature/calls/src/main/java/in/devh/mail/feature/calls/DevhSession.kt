@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -14,7 +16,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-const val DEVH_AUTH_BASE = "https://mail.devh.in/webmail/devh"
+const val DEVH_AUTH_BASE = "https://mail.${Brand.DOMAIN}/webmail/devh"
 const val DEVH_CLIENT_ID = "devh-android"
 
 data class DevhOrg(val id: String, val owner: Boolean)

@@ -1,5 +1,7 @@
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.core.model.Brand
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -16,7 +18,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-const val CALLS_BASE = "https://calls.devh.in"
+const val CALLS_BASE = "https://calls.${Brand.DOMAIN}"
 
 class CallsApiException(val status: Int, val code: String) : Exception(
     when (code) {

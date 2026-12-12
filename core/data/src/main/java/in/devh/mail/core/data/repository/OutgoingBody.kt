@@ -1,6 +1,8 @@
 package `in`.devh.mail.core.data.repository
 
-private const val SIGNATURE = "<br><br><p>Sent by <a href=\"https://devh.in\">Devmail</a></p>"
+import `in`.devh.mail.core.model.Brand
+
+private const val SIGNATURE = "<br><br><p>Sent by <a href=\"${Brand.WEBSITE}\">Devmail</a></p>"
 private const val QUOTE_OPEN = "<br><br><blockquote>"
 private const val QUOTE_CLOSE = "</blockquote>"
 

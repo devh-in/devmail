@@ -14,9 +14,12 @@ val secrets = Properties()
 if (secretsFile.exists()) {
     secrets.load(FileInputStream(secretsFile))
 }
-// devh push backend (push.devh.in); override with PUSH_BACKEND_URL in secrets.properties.
+// The workspace domain this build is for (core/model Brand.kt; branding/whitelabel.py rewrites it).
+val brandDomain: String = Regex("""const val DOMAIN = "([^"]+)"""")
+    .find(rootProject.file("core/model/src/main/java/in/devh/mail/core/model/Brand.kt").readText())!!.groupValues[1]
+// devh push backend (push.<domain>); override with PUSH_BACKEND_URL in secrets.properties.
 val pushBackendUrl = secrets.getProperty("PUSH_BACKEND_URL")?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
-    ?: "https://push.devh.in"
+    ?: "https://push.$brandDomain"
 
 val keystoreFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties()
@@ -38,6 +41,7 @@ android {
         versionCode = 133
         versionName = "2.0.33"
         buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
+        manifestPlaceholders["devhDomain"] = brandDomain
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

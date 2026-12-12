@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package `in`.devh.mail.feature.calls
 
+import `in`.devh.mail.core.model.Brand
+
 import `in`.devh.mail.ui.design.press
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -178,7 +180,7 @@ private fun MemberMenu(open: Boolean, dismiss: () -> Unit, m: Member, roomId: St
                             DropdownMenuItem({ Text("New guest code") }, onClick = { dismiss(); act { api.newMemberCode(roomId, m.id) } })
                             m.code?.let { c -> DropdownMenuItem({ Text("Share guest link") }, onClick = {
                                 dismiss()
-                                val link = "https://calls.devh.in/j/${url.substringAfterLast('/')}#$c"
+                                val link = "https://calls.${Brand.DOMAIN}/j/${url.substringAfterLast('/')}#$c"
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share guest link"))
                             }) }
                         }

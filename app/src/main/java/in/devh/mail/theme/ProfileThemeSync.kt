@@ -1,5 +1,7 @@
 package `in`.devh.mail.theme
 
+import `in`.devh.mail.core.model.Brand
+
 import android.content.Context
 import android.util.Log
 import `in`.devh.mail.core.data.auth.AccountManager
@@ -199,7 +201,7 @@ class ProfileThemeSync(
 
     private companion object {
         const val TAG = "ProfileThemeSync"
-        const val PROFILE_BASE = "https://profile.devh.in"
+        const val PROFILE_BASE = "https://profile.${Brand.DOMAIN}"
         val JSON = "application/json".toMediaType()
     }
 }
