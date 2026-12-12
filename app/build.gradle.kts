@@ -38,8 +38,8 @@ android {
         applicationId = "in.devh.mail"
         minSdk = 26
         targetSdk = 37
-        versionCode = 133
-        versionName = "2.0.33"
+        versionCode = 134
+        versionName = "2.0.34"
         buildConfigField("String", "PUSH_BACKEND_URL", "\"$pushBackendUrl\"")
         manifestPlaceholders["devhDomain"] = brandDomain
         ndk { abiFilters += "arm64-v8a" }
